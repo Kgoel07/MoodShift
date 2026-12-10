@@ -22,6 +22,7 @@ interface LiveCapture {
   effects: AudioEffectState;
   revision: number;
   monitor: MonitorMode;
+  monitorRequest: number;
   features: AudioFeatures;
   stem: StemStatus;
   stemStream?: StemStream;
@@ -212,7 +213,7 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
     if (track?.readyState !== 'live') throw new Error('The tab did not provide a live audio track.');
     const context = new AudioContext({ latencyHint: 'interactive' });
     const capture: LiveCapture = {
-      session, stream, context, effects: { ...neutralEffects }, monitor: 'modified',
+      session, stream, context, effects: { ...neutralEffects }, monitor: 'modified', monitorRequest: 0,
       revision: 0, features: silentFeatures, stem: { phase: 'idle', mode: 'full' }, stemRequest: 0,
       reverb: { ...defaultReverb, speed: { state: 'idle' } },
       tuning,
@@ -306,6 +307,7 @@ async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>):
     return { ok: false, message: detail };
   }
   const request = ++capture.stemRequest;
+  const monitorRequest = capture.monitorRequest;
   const revision = ++capture.revision;
   if (!capture.stemStream) {
     capture.stem = { phase: 'loading', mode };
@@ -334,9 +336,9 @@ async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>):
       return { ok: false, message: detail };
     }
     stream.select(mode);
-    capture.monitor = 'modified';
+    if (capture.monitorRequest === monitorRequest) capture.monitor = 'modified';
     engine.setStemActive(true);
-    engine.setMonitor('modified');
+    engine.setMonitor(capture.monitor);
     await syncSpeed(capture);
     await new Promise(resolve => setTimeout(resolve, 60));
     if (live !== capture || request !== capture.stemRequest) return { ok: false, message: 'Stem selection changed.' };
@@ -395,6 +397,7 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
         }
         if (message.monitor !== 'original' && message.monitor !== 'modified') throw new Error('Invalid monitor mode.');
         if (capture.monitor !== message.monitor) capture.revision++;
+        capture.monitorRequest++;
         capture.engine.setMonitor(message.monitor);
         capture.monitor = message.monitor;
         await syncSpeed(capture);

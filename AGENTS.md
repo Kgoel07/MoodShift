@@ -14,7 +14,7 @@ Do not implement downloads/recording, native audio routing, complicated framewor
 
 ## Fixed technology choices
 
-- **Extension:** TypeScript + minimal HTML/CSS + Web Audio API; no React or unnecessary UI dependencies. Manifest V3, `minimum_chrome_version: "116"`. Build with `esbuild` into `extension/dist/` for `chrome://extensions` → **Load unpacked**. No remote JS in extension.
+- **Extension:** TypeScript + minimal HTML/CSS + Web Audio API; no React or unnecessary UI dependencies. Manifest V3, `minimum_chrome_version: "116"`. Build with `esbuild` into `extension/dist-full/` for `chrome://extensions` → **Load unpacked**. No remote JS in extension.
 - **UI:** Chrome `sidePanel` persistent control interface; toolbar `action` has **no `default_popup`**. Clicking the action icon on the intended audio tab is the explicit capture-start gesture and opens the panel. Clicking again on the same active tab should show panel / preserve session, not create a second capture. Clicking on a different tab switches source cleanly.
 - **Audio owner:** extension offscreen document, `chrome.offscreen.createDocument({ reasons: ['USER_MEDIA'], ... })`, long-lived MediaStream + AudioContext, not panel or service worker.
 - **Background:** MV3 service worker solely coordinates tab selection, capture startup, offscreen creation, stop/switch, messages and state reconciliation. Assume the service worker can be suspended.
@@ -176,7 +176,7 @@ Finish minimalist side panel; README; error states; browser/manual test checklis
 - Run: `npm install`, `npm run build:extension`, `npm run typecheck`, `npm test`, `npm run dev:server` / `/health` smoke check. Correct failing commands.
 - Manual Chrome test list from `PRD.md` must be included in `README.md` and `TEST_RESULTS.md`. Explicitly distinguish `PASS (automated)`, `PASS (manual)`, `FAIL`, and `NOT RUN`.
 - Document a simple local signal fixture/test tab if helpful; never replace the real YouTube capture acceptance test with it.
-- Source must be installable as unpacked Chrome extension from `extension/dist` and must work on authorized YouTube audio without API keys for local presets.
+- Source must be installable as unpacked Chrome extension from `extension/dist-full` and must work on authorized YouTube audio without API keys for local presets.
 - Avoid fake simulation layers, APIs that don't exist, broad wildcard permissions, credentials in bundle, and unauthorized DRM workarounds. No Spotify-specific code in MVP.
 
 ## User instructions to produce in README
@@ -185,7 +185,7 @@ Finish minimalist side panel; README; error states; browser/manual test checklis
 2. Copy `server/.env.example` → `server/.env`, paste local `GEMINI_API_KEY` there (never in extension or Git). Set model if different.
 3. `npm run dev:server` in one terminal.
 4. `npm run build:extension` (and document watch command if implemented).
-5. Chrome → `chrome://extensions` → Developer mode → Load unpacked → choose `extension/dist`.
+5. Chrome → `chrome://extensions` → Developer mode → Load unpacked → choose `extension/dist-full`.
 6. Play authorized music on YouTube, click extension toolbar icon **on that tab**, check the side panel, apply a local preset, enter a Gemini prompt, then A/B and Stop.
 7. Troubleshooting: capture silent, Chrome audio permissions, AI server not running, expired model/credits, background tab, extension reload after rebuild. Extension reload may terminate current capture and requires re-clicking action icon.
 8. State the actual scope: Chrome Windows/macOS and selected tab only; Spotify web playback possible but unverified / protected playback may fail; not standalone apps; no tempo rewrite.

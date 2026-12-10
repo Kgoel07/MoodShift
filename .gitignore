@@ -15,5 +15,7 @@ extension/dist-cloud/
 .video-tools/
 video-output/
 /MoodShift redesign.pdf
-/extension/dist/THIRD_PARTY_LICENSES.txt
 /extension/moodshift-chrome-store.zip
+extension/dist/
+extension/dist-full/
+extension/dist-full-cloud/

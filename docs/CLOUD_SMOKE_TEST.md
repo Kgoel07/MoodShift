@@ -50,6 +50,6 @@ Verify HTTP 200 and a bass-only patch that preserves reverb. Then use the instal
    npm run build:extension -- --mode production
    ```
 
-3. In Chrome reload `extension/dist-cloud` and refresh the authorized YouTube tab. Start playback, click MoodShift, and [provision the access code](DEPLOY_VERCEL.md#provision-the-installed-extension) on a fresh installation. Verify the neutral mix and then Dreamy, Original/Modified, and an acknowledged Gemini prompt. Check Lyrics, Chords, and My Presets independently.
+3. In Chrome reload `extension/dist-full-cloud` and refresh the authorized YouTube tab. Start playback, click MoodShift, and [provision the access code](DEPLOY_VERCEL.md#provision-the-installed-extension) on a fresh installation. Verify the neutral mix and then Dreamy, Original/Modified, and an acknowledged Gemini prompt. Check Lyrics, Chords, and My Presets independently.
 4. Enable Instrumental, listen through the displayed buffer delay, switch to Vocals, and confirm Original still plays the live mix. Adjust the shared lyrics/chords offset by ear if needed. While a stream is active, a second authorized client should receive busy feedback. Stop or disable the worker and confirm the panel reports the failure and Full Mix stays audible. Restart it, reconnect, and try **Stop processing**.
 5. Clear the saved code using the blank field and check that the next interpretation or stem request requires it. Confirm local DSP controls and saved presets remain usable. Stop or terminate the EC2 instance after the demo.

@@ -261,6 +261,7 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     });
   }`);
   const measure = () => evaluate(audio, 'audioProbe.measure()');
+  const compare = () => evaluate(audio, 'audioProbe.compare()');
   const toneMatches = (signal, semitones) => signal.every(({ rms, hz, finite }, channel) =>
     finite && rms > 0.002 && Math.abs(hz - [440, 660][channel] * 2 ** (semitones / 12)) < 8.5);
   const audible = (signal) => signal.every(({ rms, peak, finite }) => finite && rms > 0.002 && peak < 1);
@@ -431,7 +432,16 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     await startStemHelper(id);
     await click(view, '#reverb-enabled');
     await click(view, '#pitch-enabled');
-    assert.equal((await command('SET_STEM', { mode: 'vocals' })).ok, true);
+    const pendingStem = command('SET_STEM', { mode: 'vocals' });
+    await until(state, s => s.stem.phase === 'loading' || s.stem.phase === 'buffering', 'Vocals are preparing');
+    assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
+    assert.equal((await pendingStem).ok, true);
+    const bypassedStem = await state();
+    assert.equal(bypassedStem.stem.mode, 'vocals');
+    assert.equal(bypassedStem.monitor, 'original');
+    assert.equal(bypassedStem.audioTiming.processingSeconds, 0);
+    await until(compare, signal => signal.rms > 0.01 && signal.difference < 0.00001, 'Buffered vocals cannot replace Original');
+    assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
     const vocals = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'vocals'
       && s.audioTiming.pitch.phase === 'active', 'Vocals + pitch + EQ', 60);
     assert.equal(vocals.audioTiming.stemSeconds, 2.8);
@@ -443,12 +453,16 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     assert.equal((await command('SET_STEM', { mode: 'instrumental' })).ok, true);
     const instrumental = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'instrumental'
       && s.effects.reverbMix === 0.24, 'Instrumental + EQ + reverb', 60);
-    assert.equal(instrumental.audioTiming.processingSeconds, 2.806);
+    assert.ok(Math.abs(instrumental.audioTiming.processingSeconds - 2.806) < 1e-9);
     assert.ok(instrumental.tuning.eq.enabled);
     await until(measure, audible, 'Instrumental + EQ + reverb output');
+    assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
+    await until(compare, signal => signal.rms > 0.01 && signal.difference < 0.00001, 'Original bypasses active stem, EQ and reverb');
+    assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
+    await until(compare, signal => signal.difference > 0.01, 'Returning to Modified restores the separated mix');
     assert.equal((await command('SET_STEM', { mode: 'full' })).ok, true);
     await stopStemHelper();
-    console.log('Vocal and instrumental worklet routes and their 2.8 s buffer passed with the test PCM worker.');
+    console.log('Original bypassed loading and active stems. Modified restored the vocal and instrumental worklet output.');
   }
   // Original must be sample-aligned with the captured input after its short transition,
   // even with pitch/EQ/reverb and every base effect still configured on the other path.
@@ -459,7 +473,6 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     delayMix: 0.22, delayFeedback: 0.18, distortion: 0.21, outputGainDb: -3,
   } })).ok, true);
   const loaded = await state();
-  const compare = () => evaluate(audio, 'audioProbe.compare()');
   await until(compare, signal => signal.difference > 0.01, 'Modified output differs from captured input');
   assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
   await until(compare, signal => signal.rms > 0.01 && signal.difference < 0.00001, 'Original matches captured waveform with all effects configured');

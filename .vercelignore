@@ -22,3 +22,5 @@ scripts/
 deploy/
 docs/
 tests/
+extension/dist-full/
+extension/dist-full-cloud/

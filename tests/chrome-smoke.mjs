@@ -20,7 +20,7 @@ const localStemsWithCloudApi = process.env.MOODSHIFT_CLOUD_BUILD_TEST === 'loopb
 const cloudBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === '1' || localStemsWithCloudApi;
 const smokeCode = 'cloud-smoke-placeholder-' + 'x'.repeat(32);
 const cloudConfig = cloudBuild ? parse(await readFile(localStemsWithCloudApi ? 'extension/.env.local' : 'extension/.env.example')) : {};
-let extensionPath = resolve(localStemsWithCloudApi ? 'extension/dist-cloud' : 'extension/dist');
+let extensionPath = resolve(localStemsWithCloudApi ? 'extension/dist-full-cloud' : 'extension/dist-full');
 if (stemPort || (cloudBuild && !localStemsWithCloudApi)) {
   if (stemPort) {
     assert.match(stemPort, /^[1-9][0-9]{3,4}$/);
@@ -625,7 +625,9 @@ try {
       await until(() => evaluate(song, 'performance.timeOrigin').catch(() => 0), value => value > documentStarted, 'YouTube document reloaded');
       await until(() => evaluate(song, "Boolean(document.querySelector('#movie_player video'))"), Boolean, 'Reloaded YouTube player');
       await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
-      await until(readLyrics, synced, 'Synchronized lyrics after YouTube refresh', 160);
+      await until(readMedia, result => Math.abs(result.duration - duration) < 12 && !result.ad,
+        'Expected YouTube recording after refresh', 480);
+      await until(readLyrics, synced, 'Synchronized lyrics after YouTube refresh', 56);
       assert.equal((await evaluate(sw, read)).status.session.id, capture.session.id);
       console.log('Live lyrics recovered after a YouTube refresh on the original capture.');
     }

@@ -18,7 +18,7 @@ const fileEnv = values.mode === 'production'
     }))
   : {};
 const config = deploymentFromEnv(values.mode, { ...process.env, ...fileEnv });
-const outdir = resolve(values.outdir ?? (config.mode === 'production' ? 'extension/dist-cloud' : 'extension/dist'));
+const outdir = resolve(values.outdir ?? (config.mode === 'production' ? 'extension/dist-full-cloud' : 'extension/dist-full'));
 const workspacePath = relative(process.cwd(), outdir);
 if (!workspacePath || workspacePath.startsWith('..') || isAbsolute(workspacePath)) {
   throw new Error('Choose a build output directory inside the MoodShift project.');

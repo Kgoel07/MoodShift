@@ -5,7 +5,7 @@ This feature was created on `feature/reverb-audio-effects` directly from `featur
 ## Try it in Chrome
 
 1. Run `npm run build:extension`. If you use the production extension, run `npm run build:extension -- --mode production` instead.
-2. Reload your existing MoodShift entry in `chrome://extensions`. Its unpacked directory must be `extension/dist` for development or `extension/dist-cloud` for production. Reload an already-open YouTube page to install its updated content script.
+2. Reload your existing MoodShift entry in `chrome://extensions`. Its unpacked directory must be `extension/dist-full` for development or `extension/dist-full-cloud` for production. Reload an already-open YouTube page to install its updated content script.
 3. Play a local audio file in a browser tab, or play authorized audio on YouTube. Click the MoodShift toolbar icon on that tab.
 4. Open **Shape → Space**. Select a reverb preset, adjust Amount and Duration, and toggle Enable reverb. The feature works with no proxy or stem worker running.
 5. Try Original and Modified. Original routes the captured audio directly to the output. Modified restores all configured effects, including the selected reverb. Full Mix, Instrumental and Vocals keep the reverb settings when switched.
@@ -82,4 +82,4 @@ Modified implementation files: `extension/src/audio-engine.ts`, `extension/src/o
 
 New test files: `tests/reverb.test.ts`, `tests/reverb-browser.mjs`, `tests/reverb_stem_fixture.py`. Modified test files: `tests/saved-presets.test.ts`, `tests/chrome-smoke.mjs`.
 
-Documentation: this guide, `README.md`, `TEST_RESULTS.md`. Rebuilt tracked artifacts: `extension/dist/background.js`, `extension/dist/offscreen.js`, `extension/dist/sidepanel.js`, `extension/dist/sidepanel.html`, `extension/dist/sidepanel.css`, `extension/dist/youtube-playback.js`. The production output in `extension/dist-cloud` remains gitignored.
+Documentation: this guide, `README.md`, `TEST_RESULTS.md`. Build outputs: `extension/dist-full/background.js`, `extension/dist-full/offscreen.js`, `extension/dist-full/sidepanel.js`, `extension/dist-full/sidepanel.html`, `extension/dist-full/sidepanel.css`, `extension/dist-full/youtube-playback.js`. The production output in `extension/dist-full-cloud` remains gitignored.

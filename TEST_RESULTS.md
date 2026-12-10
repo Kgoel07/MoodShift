@@ -5,10 +5,13 @@ December 10, 2026 · Windows · Chrome 158. The following results cover the refi
 - Development and production builds, TypeScript, and 136 Vitest tests passed.
 - Chrome verified the live spectrum reacts to input and clears on silence, long titles retain their tooltip and fit through all five tested widths, and retired layout data does not restore pinned controls.
 - Chrome measured the captured and final waveforms. Original matched the input with all ten effects configured independently and together. Modified restored the configured settings. Reverb was tested using Web Audio impulse measurements and live captured tails.
-- Live LRCLIB synchronized lyrics passed for Code Monkey and Never Gonna Give You Up. The browser suite verified seeking, pause, playback rate, offset, panel reopen, and same-tab track changes. The local stem helper and real separated PCM passed capture, switching and fallback checks.
-- Browser command tests used mocked backend responses and an emulated microphone; this run did not change the Vercel deployment or verify its authenticated commands. Hardware listening and macOS remain manual checks.
+- Live LRCLIB synchronized lyrics passed for Code Monkey and Never Gonna Give You Up. The browser suite verified seeking, pause, playback rate, offset, panel reopen, same-tab changes and full refresh recovery on the Rick Astley track using the original capture session. Live Songle estimates, diagrams, timing and cache passed on the documented example.
+- Chrome sent text and a synthetic microphone recording through the loopback proxy to live Gemini. Both changed the active pitch, and the voice check preserved other DSP settings. Separate mocked tests covered microphone denial, cancellation, stale responses and command acknowledgment. Authenticated hosted commands, hardware microphone, subjective listening and macOS were not run.
+- The local stem helper and real separated PCM passed capture, switching and fallback checks. Chrome also measured the raw waveform when Original was selected during stem buffering and during active instrumental output. Modified restored the separated route, using a deterministic PCM worker for those switch checks.
 
-Build with `npm run build:extension`. Run `node tests/chrome-smoke.mjs` with `MOODSHIFT_REDESIGN_TEST=1` or `MOODSHIFT_TUNING_TEST=1`. To test live lyrics, use `MOODSHIFT_LYRICS_TEST=1`, with `MOODSHIFT_LYRICS_SECOND=1` for the second track or `MOODSHIFT_LYRICS_RELOAD=1` to exercise refresh.
+Build with `npm run build:extension`. The full outputs are `extension/dist-full` and `extension/dist-full-cloud`. Run `node tests/chrome-smoke.mjs` with `MOODSHIFT_REDESIGN_TEST=1` or `MOODSHIFT_TUNING_TEST=1`. To test live lyrics, use `MOODSHIFT_LYRICS_TEST=1`, with `MOODSHIFT_LYRICS_SECOND=1` for the second track or `MOODSHIFT_LYRICS_RELOAD=1` to exercise refresh.
+
+The preset-recall and tuning-persistence checks used separate Chrome profiles. Recalling the saved preset changes the active EQ, which otherwise overrides the tuning fixture's expected state before its restart check.
 
 # UI redesign verification
 

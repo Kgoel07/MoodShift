@@ -37,6 +37,6 @@ Branch `feature/cloud-deployment` starts from the working chords, presets, and S
    npm run build:extension -- --mode production
    ```
 
-2. Load `extension/dist-cloud` at `chrome://extensions`, copy its ID, configure the [Vercel environment](docs/DEPLOY_VERCEL.md), and deploy. For the CLI use `npx vercel@latest link`, the documented environment commands, and `npx vercel@latest deploy --prod`. Verify `/health` and the API smoke checks.
+2. Load `extension/dist-full-cloud` at `chrome://extensions`, copy its ID, configure the [Vercel environment](docs/DEPLOY_VERCEL.md), and deploy. For the CLI use `npx vercel@latest link`, the documented environment commands, and `npx vercel@latest deploy --prod`. Verify `/health` and the API smoke checks.
 3. Launch your NVIDIA Ubuntu EC2 instance with SSH restricted to your IP. Copy the worker archive and run `sudo bash deploy/aws/install-stem.sh`. Run the GPU gate, then the private SSH link gate at both sample rates. Keep the worker unexposed if deadlines fail. After both pass, configure Caddy and the exact production extension origin, and test the secure link.
 4. Rebuild with the actual HTTPS and WSS origins and measured delay. Load the unpacked output, save the private demo code, and run the [Chrome listening checks](docs/CLOUD_SMOKE_TEST.md#3-public-wss-and-final-chrome-demo).
