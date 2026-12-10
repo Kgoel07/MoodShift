@@ -16,7 +16,6 @@ const now = () => performance.timeOrigin + performance.now();
 export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlayback | null, sourcePlayback: PlayerPlayback | null, nextLine?: LyricLine) => void) {
   const form = root.querySelector<HTMLFormElement>('#lyrics-search')!;
   const options = root.querySelector<HTMLDetailsElement>('#lyric-options')!;
-  const details = root as HTMLDetailsElement;
   const title = root.querySelector<HTMLInputElement>('#lyrics-title')!;
   const artist = root.querySelector<HTMLInputElement>('#lyrics-artist')!;
   const search = root.querySelector<HTMLButtonElement>('#lyrics-submit')!;
@@ -29,7 +28,9 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
 
   let source: CaptureSession | undefined;
   let connection: chrome.runtime.Port | undefined;
-  let connecting: string | undefined;
+  let connecting: symbol | undefined;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let reconnectAttempts = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
   let edited = false;
@@ -215,7 +216,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       title.value = update.song.title.slice(0, 200);
       artist.value = update.song.artist.slice(0, 200);
     }
-    if (!update.song.duration) {
+    if (update.ad || !update.song.duration) {
       status.textContent = update.ad ? 'Lyrics will resume after the ad.' : 'Lyrics will appear when the track starts.';
       return;
     }
@@ -241,31 +242,48 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
 
   async function connect(): Promise<void> {
     if (!source || connection || connecting) return;
+    clearTimeout(reconnectTimer);
     const { id, tabId } = source;
-    connecting = id;
+    const attempt = connecting = Symbol();
     const target = { tabId, frameIds: [0] };
     await Promise.allSettled([
       chrome.scripting.executeScript({ target, func: installMediaSessionBridge, world: 'MAIN' }),
       chrome.scripting.executeScript({ target, files: ['youtube-playback.js'] }),
     ]);
-    if (connecting !== id || source?.id !== id) return;
+    if (connecting !== attempt || source?.id !== id) return;
     connecting = undefined;
     const port = chrome.tabs.connect(tabId, { name: youtubePlaybackPort, frameId: 0 });
     connection = port;
     port.onMessage.addListener((update: PlayerPlayback | null) => {
-      if (connection === port) receive(id, update);
+      if (connection !== port) return;
+      reconnectAttempts = 0;
+      receive(id, update);
     });
     port.onDisconnect.addListener(() => {
       const failed = chrome.runtime.lastError;
       if (connection !== port) return;
       connection = undefined;
       receive(id, null);
-      if (failed) status.textContent = 'Click MoodShift on the playing tab to look for lyrics.';
+      if (failed && reconnectAttempts++ < 3) reconnectTimer = setTimeout(() => void connect(), 400 * reconnectAttempts);
+      else if (failed) status.textContent = 'Couldn’t read this player. Click MoodShift on the playing tab to reconnect.';
     });
   }
 
   chrome.tabs.onUpdated.addListener((tabId, change) => {
-    if (tabId === source?.tabId && change.status === 'complete') void connect();
+    if (tabId !== source?.tabId) return;
+    if (change.status === 'loading') {
+      clearTimeout(reconnectTimer);
+      const previous = connection;
+      connection = undefined;
+      connecting = undefined;
+      reconnectAttempts = 0;
+      previous?.disconnect();
+      receive(source.id, null);
+    }
+    if (change.status === 'complete') {
+      reconnectAttempts = 0;
+      void connect();
+    }
   });
 
   for (const input of [title, artist]) {
@@ -302,13 +320,10 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   });
 
   let savedOffset: number | undefined;
-  let displayReady = false;
   observeDisplay(preference => {
     if (savedOffset !== preference.lyricsOffset) offset.value = String(preference.lyricsOffset);
     savedOffset = preference.lyricsOffset;
     follow.checked = preference.lyricsFollow;
-    details.open = preference.lyricsOpen;
-    displayReady = true;
     highlight();
     centerActive();
   });
@@ -322,9 +337,6 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   follow.addEventListener('change', () => {
     centerActive();
     void setDisplay('lyrics.follow', follow.checked).catch(() => undefined);
-  });
-  details.addEventListener('toggle', () => {
-    if (displayReady) void setDisplay('lyrics.open', details.open).catch(() => undefined);
   });
   function pauseFollow(): void {
     if (!follow.checked || follow.disabled) return;
@@ -350,6 +362,8 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       connection = undefined;
       connecting = undefined;
       old?.disconnect();
+      clearTimeout(reconnectTimer);
+      reconnectAttempts = 0;
       source = next;
       session.setSource(next?.id);
       timeline.reset();

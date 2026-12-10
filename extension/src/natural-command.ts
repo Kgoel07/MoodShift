@@ -1,5 +1,5 @@
 import { apiConnectionDetail, apiErrorDetail, apiRequest, CloudAccessError, olderBackendMessage, releaseBackendMessage } from './api-client';
-import { deployment } from './shared/deployment';
+import { deployment, storeCommandVersion } from './shared/deployment';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
 import { editLocalPreference, promptPreferences } from './local-preferences';
 import { controlPresetLimit, parseControlResult, type ControlAction, type ControlResult } from './shared/controls';
@@ -74,7 +74,7 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
       const health = await fetch(new URL('/health', deployment.apiBaseUrl), {
         credentials: 'omit', redirect: 'error', signal,
       }).catch(() => undefined);
-      if (health?.ok && !health.headers.has('X-MoodShift-Release')) throw new CommandFeedbackError(releaseBackendMessage);
+      if (health?.ok && health.headers.get('X-MoodShift-Release') !== storeCommandVersion) throw new CommandFeedbackError(releaseBackendMessage);
     }
     if (!response.ok) throw new CommandFeedbackError(await apiErrorDetail(response));
     const body = await response.json();

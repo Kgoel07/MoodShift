@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { rangeFill, readHomeLayout } from '../extension/src/shared/home-layout';
+import { rangeFill } from '../extension/src/range-control';
+import { readDisplay } from '../extension/src/shared/display-settings';
 import { platformFor, trackTitle, youtubeArtwork } from '../extension/src/shared/track';
 
-describe('Home layout', () => {
-  it('defaults to lyrics and equalizer and ignores retired Home flags', () => {
-    expect(readHomeLayout(undefined)).toEqual({ lyrics: true, reverb: false, controls: false, presets: false, pitch: false, equalizer: true });
-    expect(readHomeLayout({ lyrics: false, reverb: true, stems: true, extra: true }))
-      .toEqual({ lyrics: false, reverb: true, controls: false, presets: false, pitch: false, equalizer: true });
-    expect(readHomeLayout({ pitch: true, equalizer: false })).toMatchObject({ pitch: true, equalizer: false });
-    expect(readHomeLayout([])).toEqual(readHomeLayout(null));
-    expect(readHomeLayout(Object.create({ lyrics: false })).lyrics).toBe(true);
+describe('display settings', () => {
+  it('ignores legacy layout data and continues to restore lyric controls', () => {
+    expect(readDisplay({ moodshiftHomeLayout: { pitch: true }, moodshiftDisplayOptions: { lyricsOpen: false } }))
+      .toEqual({ lyricsOffset: 0, lyricsFollow: true, lyricsOpen: false, chordsOpen: false });
   });
 
   it('fills negative and fractional ranges without changing slider values', () => {

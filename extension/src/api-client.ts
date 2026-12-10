@@ -1,4 +1,4 @@
-import { demoCodePattern, deployment, type DeploymentConfig } from './shared/deployment';
+import { demoCodePattern, deployment, storeCommandVersion, type DeploymentConfig } from './shared/deployment';
 
 export const demoCodeKey = 'moodshiftDemoAccessCode';
 export const cloudAccessMessage = 'Online processing isn’t set up for this installation. Contact whoever provided MoodShift.';
@@ -38,7 +38,7 @@ const apiErrors: Record<string, string> = {
   gemini_upstream: 'Gemini returned a temporary service error. Try again shortly.',
 };
 
-export const releaseBackendMessage = 'This backend needs the Chrome release command API. Contact whoever provided MoodShift.';
+export const releaseBackendMessage = 'Gemini is unavailable for this Store build because its server needs an update. Your audio controls still work.';
 export const olderBackendMessage = 'Pitch and other newer commands need an updated MoodShift backend. Redeploy the API from the current branch.';
 
 export async function apiErrorDetail(response: Response, config = deployment): Promise<string> {
@@ -71,7 +71,7 @@ export async function apiConnectionDetail(signal: AbortSignal, config = deployme
     if (response.ok) {
       const health = await response.json();
       if (health.aiConfigured === false) return apiErrors.gemini_not_configured;
-      if (health.ok === true && config.mode === 'production' && !response.headers.has('X-MoodShift-Release')) return releaseBackendMessage;
+      if (health.ok === true && config.mode === 'production' && response.headers.get('X-MoodShift-Release') !== storeCommandVersion) return releaseBackendMessage;
       if (health.ok === true && !response.headers.has('X-MoodShift-Controls')) return olderBackendMessage;
       return 'The backend responds, but the command request failed. Check the extension origin allowlist and try again.';
     }

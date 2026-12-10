@@ -21,7 +21,7 @@ The production ZIP is a release candidate. The checks below distinguish what was
 ## Production backend
 
 - [x] The release retains the Vercel origin and server-side credential model. The code checks exact browser origins and the authorization token, caps body sizes, validates inputs/outputs, times out the provider and has per-process limits. The configured Vercel alias returned HTTP 200 on `/health`.
-- [ ] Validate a separately authorized release API deployment advertising `X-MoodShift-Release: 1`. The existing alias checked during this release advertised Controls 2 and Voice 1 without the release marker. Its older client request contract expects fields removed from this release. Validate text and voice with the assigned Store extension ID, actual authorization and the intended Gemini model.
+- [ ] Validate a separately authorized release API deployment advertising `X-MoodShift-Release: 2`. The existing alias checked during this release advertised Controls 2 and Voice 1 without the release marker. Its older client request contract expects fields removed from this release. Validate text and voice with the assigned Store extension ID, actual authorization and the intended Gemini model.
 - [ ] Resolve public Gemini access and scalable quota protection. The existing shared private-demo token and per-process limits are for operator-provisioned tests. Set an approved public access and abuse-control model, establish spending controls, and review logging and retention settings. Keep credentials on the server. [Vercel setup](docs/DEPLOY_VERCEL.md)
 
 ## Rights and provider terms

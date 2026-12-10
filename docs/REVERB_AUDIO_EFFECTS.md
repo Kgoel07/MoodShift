@@ -6,7 +6,7 @@
 2. Reload your existing MoodShift entry in `chrome://extensions`. Its unpacked directory must be `extension/dist` for development or `extension/dist-cloud` for production. Reload an already-open YouTube page to install its updated content script.
 3. Play a local audio file in a browser tab, or play authorized audio on YouTube. Click the MoodShift toolbar icon on that tab.
 4. Open **Shape → Space**. Select a reverb preset, adjust Amount and Duration, and toggle Enable reverb. The feature works with no proxy running.
-5. Try Original and Modified. Reverb applies to both; Original still bypasses the other DSP controls. Disable reverb for a dry A/B comparison.
+5. Try Original and Modified. Original sends the raw capture to the output. Modified restores the selected reverb and other configured effects.
 6. On YouTube, note the current playback speed, then choose Slowed + Reverb. The status reports the actual applied speed. Change presets, disable reverb, Stop, or switch capture to another tab and verify the previous speed returns.
 7. Close and reopen the side panel, pause/resume the source, and save a customized result under My Presets. Change the reverb and reapply that saved preset.
 
@@ -23,10 +23,9 @@ Amount uses the existing safe 0–55% reverb-mix range. Duration ranges from 0.4
 The existing offscreen document remains the audio owner. Each capture uses one AudioContext. The existing `reverbMix` effect field remains authoritative for audible amount; the old fixed reverb branch was replaced rather than duplicated.
 
 ```text
-Captured source → Original branch ─────────────────────────┐
-Captured source → existing DSP → Modified ┤
-                                                         ↓
-                     monitor mix → pitch → EQ → local reverb → master/mute → limiter → speakers
+Captured source → Original fader ────────────────────────────┐
+Captured source → configured effects → limiter → Modified fader ┤
+                                                                └─→ master mute → speakers
 ```
 
 There is one dry route through the reverb stage. Stereo impulse responses are generated locally with distinct predelay, tonal damping and decay. Constant-power-style dry/wet gains are conservative, with reduced wet return level. No music or effect request goes to a server. Reflection predelay affects the wet signal. Physical speaker latency has not been measured.
@@ -43,7 +42,7 @@ Speed control is intentionally limited to the existing YouTube watch-page conten
 
 On supported YouTube playback, MoodShift requests 85% of the source's prior rate, so 1.0× becomes 0.85× and 1.25× becomes 1.0625×. Pitch behavior remains the browser's native behavior; no pitch-shift effect is promised. The script avoids ads and unsupported player speeds. If the user changes speed in the player, that choice takes priority. Re-select the preset to explicitly enable slowing again.
 
-The offscreen capture renews a short speed lease every two seconds while slowing is active, independently of the panel. Normal disable, preset change, Stop and source switch request restoration immediately. The page restores the prior rate after seven seconds without renewal, covering extension reload/crash. Navigation releases the current video. Restoration does not overwrite a newer user-selected rate. A busy player has a bounded 1.2-second acknowledgment deadline, and the audio effect remains usable when speed control fails. Reload an existing YouTube page if the updated content script is unavailable.
+The offscreen capture renews a short speed lease every two seconds while slowing is active, independently of the panel. Original, disable, preset change, Stop and source switch request restoration immediately. The page restores the prior rate after seven seconds without renewal, covering extension reload/crash. Navigation releases the current video. Restoration does not overwrite a newer user-selected rate. A busy player has a bounded 1.2-second acknowledgment deadline, and the audio effect remains usable when speed control fails. Reload an existing YouTube page if the updated content script is unavailable.
 
 Lyrics follow the player’s actual playback rate. Local chord estimates follow the captured signal as the source slows down.
 

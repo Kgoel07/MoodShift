@@ -46,7 +46,6 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
     'Page caption fallback on a non-YouTube player', 60);
   await click(panel, '#nav-lyrics');
   await click(panel, '#view-tab-chords');
-  await evaluate(panel, "document.querySelector('#chords').open = true");
   await until(() => evaluate(panel, `({
     chord: document.querySelector('#chord-current').textContent,
     status: document.querySelector('#chords-status').textContent,
@@ -86,7 +85,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal(state.reverb.duration, 1.6);
   assert.equal(await evaluate(page, "document.querySelector('audio').playbackRate"), 1);
   if (process.env.MOODSHIFT_LIVE_COMMAND_TEST) {
-    const feedback = await submit('Lower pitch by 2 semitones. Keep all other settings.');
+    const feedback = await submit('Set pitch to exactly -3 semitones as an absolute target. Keep all other settings.');
     const http = await evaluate(panel, 'commandRequest.http');
     assert.match(feedback, /^Applied ✓/, `Live Gemini transport HTTP ${http ?? 'no response'} · ${feedback}`);
     state = await capture();
@@ -118,6 +117,25 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   await until(voiceStatus, text => /Microphone access was blocked/.test(text), 'Native microphone denial');
   await send('Browser.setPermission', { ...permission, setting: 'granted' });
   assert.equal(await evaluate(voice, 'typeof MediaRecorder'), 'function');
+  if (process.env.MOODSHIFT_LIVE_VOICE_TEST === '1') {
+    assert.ok(process.env.MOODSHIFT_TEST_VOICE_WAV, 'Provide a WAV recording asking to lower pitch by 2 semitones');
+    await change(panel, '#pitch-value', 0);
+    const before = await until(capture, state => state.tuning.pitch.semitones === 0, 'Neutral pitch before voice recording');
+    await listen();
+    await until(voiceStatus, text => /Listening/.test(text), 'Live voice recording started');
+    await wait(6800);
+    await listen();
+    const feedback = await until(voiceStatus, text => !/Listening|Interpreting|Applying/.test(text), 'Live voice command completed', 120);
+    assert.match(feedback, /^Applied ✓/);
+    assert.match(await evaluate(voice, "document.querySelector('#voice-transcript')?.textContent ?? ''"), /pitch/i);
+    const after = await capture();
+    assert.equal(after.session.id, before.session.id);
+    assert.equal(after.tuning.pitch.semitones, before.tuning.pitch.semitones - 2);
+    assert.deepEqual(after.tuning.eq, before.tuning.eq);
+    assert.deepEqual(after.effects, before.effects);
+    assert.deepEqual(after.reverb, before.reverb);
+    console.log('Chrome recorded the spoken fixture, received a live Gemini result, and updated only pitch.');
+  }
   const spokenBasePitch = (await capture()).tuning.pitch.semitones;
   await evaluate(voice, `{
     window.voiceProbe = { streams: [], requests: [] };
@@ -155,7 +173,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   };
   const actions = [set('preset', 'Warm'), set('eq.preset', 'bass'), { ...set('eq.frequency', 4), frequency: 200 },
     { ...set('eq.bandwidth', 2.4), frequency: 200 }, set('pitch.semitones', 3), set('reverb.enabled', false),
-    set('home.pitch', true), set('lyrics.follow', false), set('chords.open', false)];
+    set('lyrics.follow', false), set('chords.open', true), set('lyrics.offset', 0.5)];
   await evaluate(voice, `voiceProbe.result = ${JSON.stringify({ actions, summary: 'Warm, EQ and pitch applied.', unsupported: [] })}`);
   await say();
   assert.match(await until(voiceStatus, text => /^Applied ✓/.test(text), 'Spoken command applied'), /^Applied/);
@@ -172,8 +190,8 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal(state.effects.bassDb, 2);
   assert.equal(state.effects.reverbMix, 0);
   assert.ok(state.tuning.eq.bands.some(band => band.frequency === 200 && band.gain === 4 && band.q === 2.4));
-  await until(() => evaluate(panel, `document.querySelector('[data-pin=pitch]').checked
-    && !document.querySelector('#lyrics-follow').checked && !document.querySelector('#chords').open`), Boolean, 'Voice updates shared Display controls');
+  await until(() => evaluate(panel, `!document.querySelector('#lyrics-follow').checked
+    && !document.querySelector('#view-chords').hidden && Number(document.querySelector('#lyrics-offset').value) === 0.5`), Boolean, 'Voice updates shared Display controls');
   const revision = state.revision;
   await evaluate(voice, "voiceProbe.result = { actions: [], summary: 'That adjustment is unavailable.', unsupported: ['Isolate drums'] }");
   await say();
@@ -199,7 +217,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.match(await submit('Reset the whole audio mix', [{ control: 'audio.reset', operation: 'reset' }]), /^Applied ✓/);
   state = await capture();
   assert.equal(state.session.id, initial.session.id);
-  assert.equal(state.audioTiming.processingSeconds, 0);
+  assert.equal(state.audioTiming.processingSeconds, 0.006);
   assert.equal(state.tuning.eq.bands.length, 6);
   assert.equal(state.tuning.pitch.semitones, 0);
   assert.equal(await evaluate(page, "document.querySelector('audio').playbackRate"), 1);

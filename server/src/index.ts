@@ -1,3 +1,4 @@
+import { storeCommandVersion } from '../../extension/src/shared/deployment.js';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import type { ZodType } from 'zod';
 import { interpret, interpretControls, interpretVoice, ProxyError, type ModelConfig } from './interpret.js';
@@ -30,7 +31,7 @@ export function createApp(config: ModelConfig, fetcher: typeof fetch = fetch,
   });
 
   app.get('/health', (_req, res) => {
-    res.set('X-MoodShift-Release', '1');
+    res.set('X-MoodShift-Release', storeCommandVersion);
     res.set('X-MoodShift-Controls', '2');
     res.set('X-MoodShift-Voice', '1');
     res.json({ ok: true, aiConfigured: Boolean(config.apiKey), model: config.model });

@@ -35,6 +35,9 @@ export function mountPitch(root: HTMLElement, client: TuningClient): void {
       case 'starting': text = 'Starting pitch control…'; break;
       case 'unavailable': text = 'Pitch could not start. Turn it off and on to try again.'; break;
     }
+    if (status.phase === 'capturing' && status.monitor === 'original' && pitch.enabled && pitch.semitones !== 0) {
+      text = 'Pitch bypassed in Original.';
+    }
     if (notice.textContent !== text) notice.textContent = text;
   });
 }

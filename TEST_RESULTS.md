@@ -1,3 +1,18 @@
+# UI refinement verification
+
+December 10, 2026. Windows, Node 22 and isolated Chrome 158, using the unpacked Store build.
+
+| Check | Observed result |
+| --- | --- |
+| Install, type check, Vitest, development and production | Passed. 123 tests across 14 files. |
+| Panel and spectrum | Real captured signal changed the meter and silence cleared it. Old pin preferences loaded without errors. Now Applied still opens the controls. The four pages fit at 320, 360, 375, 400 and 500 px, including titles with features and long unbroken strings. Settings, editor, microphone and Stop controls opened and rendered in Chrome. |
+| Audio | Original matched the raw waveform with each of ten effects and all ten together. Modified restored the configured mix and reverb tail. Stereo pitch, EQ, pause, source switching, settings persistence, and capture behind a closed panel passed. |
+| Live lyrics and chords | Real YouTube recordings of “Code Monkey” and “Never Gonna Give You Up” returned synchronized LRCLIB lyrics. Pause, seek, rate, offset, panel reopen and same-tab changes passed. A retry on the Rick Astley recording recovered after a full YouTube refresh on the original capture. The first Code Monkey refresh timed out during pre-roll. Local estimates and diagrams rendered on a separate real YouTube capture. |
+| Store bundle | Passed. ZIP matches the clean production build. Twenty files, root manifest and third-party notices. Store first-render Chords content is local. No Songle or stem executables, references, permissions or credentials in the package. |
+| Live Gemini on loopback | Passed from the unpacked development extension. Typed and Chrome-recorded synthetic commands each reached Gemini and changed the live pitch. Voice preserved the other DSP settings. A first recording was mistranscribed and a relative text request was interpreted as an absolute value. The passing checks used a clearer 48 kHz recording and an explicit absolute target for text. |
+| Production API | The configured alias returned HTTP 200 with Controls 2 and Voice 1, with no Store marker. The Store loopback health endpoint returned contract 2. Hosted Store text and voice need an authorized dedicated deployment and the assigned extension origin. |
+| Manual listening and hardware | Headphone listening, hardware microphone, macOS and Store submission were not run. |
+
 # UI redesign verification
 
 December 10, 2026. These results cover the redesigned Chrome Store branch on Windows and Chrome 158. Earlier release verification follows below.

@@ -10,6 +10,14 @@ const code = 'test-code-' + 'z'.repeat(32);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('extension deployment settings', () => {
+  it('prefers a dedicated Store API only for production', () => {
+    expect(deploymentFromEnv('production', {
+      API_BASE_URL: 'https://full.example.com', STORE_API_BASE_URL: 'https://store.example.com',
+    }).apiBaseUrl).toBe('https://store.example.com');
+    expect(deploymentFromEnv('development', {
+      STORE_API_BASE_URL: 'https://store.example.com',
+    }).apiBaseUrl).toBe('http://127.0.0.1:8787');
+  });
   it('uses fixed local defaults and validates secure remote URLs', () => {
     expect(local).toEqual({
       mode: 'development', apiBaseUrl: 'http://127.0.0.1:8787',

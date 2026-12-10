@@ -53,3 +53,39 @@ export class AudioFeaturesMeter {
     return average;
   }
 }
+
+const visualBins = 30;
+const emptyBands = Array<number>(visualBins).fill(0);
+
+export class SpectrumMeter {
+  private readonly spectrum: Float32Array<ArrayBuffer>;
+  private readonly timeDomain: Float32Array<ArrayBuffer>;
+  private readonly ranges: [number, number][];
+  private reference = -36;
+
+  constructor(private readonly analyser: AnalyserNode, rate: number) {
+    this.spectrum = new Float32Array(analyser.frequencyBinCount);
+    this.timeDomain = new Float32Array(analyser.fftSize);
+    const binHz = rate / analyser.fftSize;
+    const edge = (i: number) => Math.round(55 * (12000 / 55) ** (i / visualBins) / binHz);
+    this.ranges = emptyBands.map((_, i) => [Math.max(1, edge(i)), Math.min(this.spectrum.length, Math.max(edge(i) + 1, edge(i + 1)))]);
+  }
+
+  sample(active: boolean): number[] {
+    if (!active) return emptyBands;
+    this.analyser.getFloatTimeDomainData(this.timeDomain);
+    let peak = 0;
+    for (const value of this.timeDomain) peak = Math.max(peak, Math.abs(value));
+    if (peak < 0.0015) return emptyBands;
+
+    this.analyser.getFloatFrequencyData(this.spectrum);
+    const peaks = this.ranges.map(([start, end]) => {
+      let db = -100;
+      for (let bin = start; bin < end; bin++) db = Math.max(db, this.spectrum[bin]);
+      return db;
+    });
+    const target = Math.max(-65, Math.max(...peaks) + 5);
+    this.reference += (target - this.reference) * (target > this.reference ? 0.42 : 0.035);
+    return peaks.map(db => Math.min(1, Math.max(0, (db - this.reference + 42) / 42)));
+  }
+}

@@ -1,3 +1,4 @@
+export const storeCommandVersion = '2';
 export const demoCodePattern = /^[A-Za-z0-9_-]{32,128}$/;
 export type DeploymentConfig = {
   mode: 'development' | 'production';
@@ -25,8 +26,9 @@ function endpoint(raw: string, name: string, protocol: string, local: boolean): 
 export function deploymentFromEnv(mode: string, env: Record<string, string | undefined>): DeploymentConfig {
   if (mode !== 'development' && mode !== 'production') throw new Error('Build mode must be development or production.');
   const local = mode === 'development';
-  const api = endpoint(env.API_BASE_URL ?? (local ? 'http://127.0.0.1:8787' : ''),
-    'API_BASE_URL', local ? 'http:' : 'https:', local);
+  const storeOrigin = local ? undefined : env.STORE_API_BASE_URL;
+  const api = endpoint(storeOrigin ?? env.API_BASE_URL ?? (local ? 'http://127.0.0.1:8787' : ''),
+    storeOrigin === undefined ? 'API_BASE_URL' : 'STORE_API_BASE_URL', local ? 'http:' : 'https:', local);
   return { mode, apiBaseUrl: api.origin };
 }
 

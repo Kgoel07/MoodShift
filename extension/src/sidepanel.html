@@ -20,8 +20,8 @@
           <p id="track-artist">Click the MoodShift icon on the tab.</p>
         </div>
         <div id="monitor" role="group" aria-label="Audio monitor">
-          <button type="button" data-mode="original" aria-label="A — Original" title="A · Original" aria-pressed="false">A</button>
-          <button type="button" data-mode="modified" aria-label="B — Modified" title="B · Modified" aria-pressed="true">B</button>
+          <button type="button" data-mode="original" aria-label="Original" title="Original — Listen without effects." aria-pressed="false">Original</button>
+          <button type="button" data-mode="modified" aria-label="Modified" title="Modified — Listen with your effects." aria-pressed="true">Modified</button>
         </div>
         <button id="open-settings" class="icon-button" type="button" aria-label="Settings and stop processing" title="Settings and stop processing"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
@@ -54,7 +54,6 @@
           <span class="preview-copy"><span id="preview-label">Up next in lyrics</span><strong id="preview-lyric">Lyrics appear as the track plays.</strong></span>
           <span id="preview-chord" hidden><small id="preview-chord-label"></small><strong id="preview-chord-value"></strong></span>
         </button>
-        <div id="pinned-controls"></div>
       </section>
 
       <section id="page-shape" class="panel-page" role="tabpanel" aria-labelledby="nav-shape" hidden>
@@ -95,7 +94,6 @@
             <button type="button" data-reset-effect="tone" >Reset Tone</button>
             <button type="button" class="primary" data-save-effect="tone">Save as preset</button>
           </div>
-          <label class="pin-control"><input type="checkbox" data-pin="tone" disabled> Pin Tone to Listen</label>
         </section>
         <section id="shape-space" role="tabpanel" aria-labelledby="effect-tab-space" hidden>
           <div id="shape-controls-space" class="effect-slot">
@@ -113,7 +111,7 @@
               <input id="reverb-duration" type="range" min="0.4" max="4" step="0.1" value="2.4">
             </label>
           </fieldset>
-          <p class="setting-help">Reverb also applies in Original.</p>
+          <p class="setting-help">Reverb and playback slowing apply in Modified.</p>
           <p id="reverb-status" class="setting-help" role="status"></p>
         </details>
       </div>
@@ -124,7 +122,6 @@
             <button type="button" data-reset-effect="space" >Reset Space</button>
             <button type="button" class="primary" data-save-effect="space">Save as preset</button>
           </div>
-          <label class="pin-control"><input type="checkbox" data-pin="space" disabled> Pin Space to Listen</label>
         </section>
         <section id="shape-pitch" role="tabpanel" aria-labelledby="effect-tab-pitch" hidden>
           <div id="shape-controls-pitch" class="effect-slot">
@@ -150,7 +147,6 @@
             <button type="button" data-reset-effect="pitch" id="pitch-reset">Reset Pitch</button>
             <button type="button" class="primary" data-save-effect="pitch">Save as preset</button>
           </div>
-          <label class="pin-control"><input type="checkbox" data-pin="pitch" disabled> Pin Pitch to Listen</label>
         </section>
         <section id="shape-grit" role="tabpanel" aria-labelledby="effect-tab-grit" hidden>
           <div id="shape-controls-grit" class="effect-slot">
@@ -161,7 +157,6 @@
             <button type="button" data-reset-effect="grit" >Reset Grit</button>
             <button type="button" class="primary" data-save-effect="grit">Save as preset</button>
           </div>
-          <label class="pin-control"><input type="checkbox" data-pin="grit" disabled> Pin Grit to Listen</label>
         </section>
       </section>
 
@@ -172,8 +167,7 @@
         </div>
         <section id="view-words" role="tabpanel" aria-labelledby="view-tab-words">
       <div id="settings-lyrics">
-        <details id="lyrics" open>
-          <summary>Lyrics</summary>
+        <section id="lyrics" aria-label="Lyrics">
           <p class="setting-help">MoodShift sends the song title and artist to LRCLIB for matching lyrics.</p>
           <p id="lyrics-status" role="status">Select a playing tab with the MoodShift icon.</p>
           <div id="lyrics-viewport" role="region" aria-label="Song lyrics" tabindex="0" hidden></div>
@@ -194,20 +188,19 @@
               <button id="lyrics-submit" type="submit" disabled>Search lyrics</button>
             </form>
           </details>
-        </details>
+        </section>
       </div>
         </section>
         <section id="view-chords" role="tabpanel" aria-labelledby="view-tab-chords" hidden>
-      <details id="chords">
-        <summary>Chords</summary>
-        <p id="chords-status" role="status">Select a playing tab with the MoodShift icon.</p>
+      <section id="chords" aria-label="Locally estimated chords">
+        <p id="chords-status" role="status">Local chord estimates appear after you select a playing tab.</p>
         <button type="button" id="chords-retry" hidden>Try again</button>
         <div id="chords-content" hidden>
-          <p>Current Chord: <strong id="chord-current">—</strong> · Next: <strong id="chord-next">—</strong></p>
-          <div id="chord-progression" aria-label="Chord progression" tabindex="0"></div>
+          <p>Current estimate <strong id="chord-current">—</strong></p>
+          <div id="chord-progression" aria-label="Recent chord estimates" tabindex="0"></div>
           <div id="chord-diagrams" aria-label="Chord diagrams"></div>
         </div>
-      </details>
+      </section>
         </section>
       </section>
 
@@ -219,7 +212,7 @@
       <div id="settings-presets">
         <details id="saved-presets" open>
           <summary>My Presets</summary>
-          <p class="setting-help">Save the current effects, tuning and A/B mode as one preset.</p>
+          <p class="setting-help">Save the current effects, tuning and monitoring mode as one preset.</p>
           <div class="saved-preset-fields">
             <label for="saved-preset-list">Saved presets</label>
             <select id="saved-preset-list"><option value="">No saved presets</option></select>
@@ -256,10 +249,14 @@
 
     <dialog id="settings-dialog" aria-labelledby="settings-title">
       <div class="section-heading"><h2 id="settings-title">Settings</h2><form method="dialog"><button aria-label="Close settings">×</button></form></div>
-      <div class="saved-preset-actions">
-        <button id="stop" type="button" disabled>Stop processing</button>
+      <section class="settings-section" aria-labelledby="effects-controls-title">
+        <h3 id="effects-controls-title">Effects</h3>
         <button id="reset-effects" type="button" disabled>Reset effects</button>
-      </div>
+      </section>
+      <section class="settings-section" aria-labelledby="capture-controls-title">
+        <h3 id="capture-controls-title">Audio session</h3>
+        <button id="stop" type="button" disabled>Stop processing</button>
+      </section>
       <details id="personalization">
         <summary>Sound Preferences</summary>
         <label><input id="memory-enabled" type="checkbox" disabled> Use remembered sound preferences</label>

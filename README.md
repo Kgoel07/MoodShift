@@ -11,7 +11,7 @@ Use Chrome 116+ on Windows or macOS and Node.js 22.
 3. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose `extension/dist`.
 4. Play authorized music on YouTube, click MoodShift on that tab, then try **Dreamy**, a Gemini command, **Original / Modified**, and **Stop**.
 
-For a production build, copy `extension/.env.example` to `extension/.env.local` if needed, set `API_BASE_URL` to the existing Vercel HTTPS origin, and run:
+For a production build, copy `extension/.env.example` to `extension/.env.local` if needed, set `STORE_API_BASE_URL` to the dedicated Store API HTTPS origin, and run:
 
 ```powershell
 npm run build:extension -- --mode production
@@ -20,12 +20,12 @@ Compress-Archive -Path extension/dist-cloud/* -DestinationPath extension/moodshi
 
 Load `extension/dist-cloud` for an unpacked production test. On macOS, run `(cd extension/dist-cloud && zip -r ../moodshift-chrome-store.zip .)` with a fresh archive path. The ZIP must contain `manifest.json` and `THIRD_PARTY_LICENSES.txt` at its root. Use a fresh `--outdir` inside the project when a previous build folder contains extra files. Output folders and ZIPs are generated and ignored by Git.
 
-The production extension connects over HTTPS to Vercel for Gemini. The existing deployment requires operator-provisioned access. The updated release API advertises `X-MoodShift-Release: 1` on `/health`. See [Vercel setup](docs/DEPLOY_VERCEL.md) and the [Chrome Web Store checklist](CHROME_STORE_CHECKLIST.md) for release blockers.
+The production extension connects over HTTPS to Vercel for Gemini. The existing deployment requires operator-provisioned access. The updated release API advertises `X-MoodShift-Release: 2` on `/health`. See [Vercel setup](docs/DEPLOY_VERCEL.md) and the [Chrome Web Store checklist](CHROME_STORE_CHECKLIST.md) for release blockers.
 
 ## Side panel navigation
 
-- **Listen** shows the live input meter, four moods, the Gemini command card, Now Applied and a playback preview. Select an effect chip to adjust it. Use **A / B** in the header to compare Original and Modified.
-- **Shape** contains Tone, Space, Pitch and Grit. Reset one category at a time, pin live controls to Listen, or open Presets to save the complete mix. Existing pinned effect choices carry over from the previous Home layout.
+- **Listen** shows the live input meter, four moods, the Gemini command card, Now Applied and a playback preview. Select an effect chip to adjust it. Choose **Original** for the raw capture or **Modified** for the configured mix.
+- **Shape** contains Tone, Space, Pitch and Grit. Reset one category at a time, open a setting from Now Applied, or save the complete mix in Presets.
 - **Lyrics** includes synchronized lyrics and a **Chords** view for locally estimated chords and instrument diagrams.
 - **Presets** contains built-in moods and saved configurations. Select a preset to apply it or manage its name, settings and description.
 - The header menu opens **Settings**, with **Stop processing** and Sound Preferences.
@@ -35,8 +35,8 @@ The production extension connects over HTTPS to Vercel for Gemini. The existing 
 - **Pitch Control** uses the packaged Signalsmith Stretch worklet and changes pitch by up to ±6 semitones in 0.1-semitone steps. Zero takes the dry path.
 - **Equalizer** has six bands, built-in and custom EQ presets, and a detailed **Domain Expansion** graph for custom frequency, gain, and bandwidth points.
 - **Reverb** includes Dreamy Reverb, Concert Hall, and Slowed + Reverb, with amount and duration controls. Slowed + Reverb can change supported YouTube watch playback to 85% of the previous speed and restores it when disabled or when you stop capture. [Reverb guide](docs/REVERB_AUDIO_EFFECTS.md)
-- **Audio Controls** includes bass, treble, high-pass and low-pass filters, echo, distortion, and gain. **Original** bypasses these controls. Pitch, EQ, and Reverb are shared across Original and Modified. Disable all three for a dry comparison.
-- **My Presets** saves audio, tuning, reverb, and monitoring settings locally. **Pin to Listen** lets you keep selected effect controls on Listen. Existing records keep their supported settings on upgrade.
+- **Audio Controls** includes bass, treble, high-pass and low-pass filters, echo, distortion, and gain. **Original** bypasses all effects and restores the player’s original speed. **Modified** restores the configured mix.
+- **My Presets** saves audio, tuning, reverb, and monitoring settings locally. Saved presets and lyric preferences remain usable on upgrade.
 
 ## Text, voice, and preferences
 

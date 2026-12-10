@@ -3,7 +3,6 @@ import { clampEffects, effectKeys, effectSpecs, type EffectKey } from '../../ext
 import { parseInterpretation } from '../../extension/src/shared/types.js';
 import { preferenceContextLimit, preferenceLimit, preferenceTextPattern } from '../../extension/src/shared/preferences.js';
 import { controlActionLimit, controlIds, controlOperations, controlPresetLimit, parseControlResult } from '../../extension/src/shared/controls.js';
-import { homeSectionKeys } from '../../extension/src/shared/home-layout.js';
 import { lyricOffsetRange } from '../../extension/src/shared/display-settings.js';
 import { validateReverb } from '../../extension/src/shared/reverb.js';
 import { validateTuning } from '../../extension/src/shared/tuning.js';
@@ -75,7 +74,6 @@ export const controlRequestSchema = requestSchema.extend({
     reverb: settings(validateReverb),
     monitor: z.enum(['original', 'modified']),
     display: z.strictObject({
-      home: z.strictObject(Object.fromEntries(homeSectionKeys.map(key => [key, z.boolean()])) as Record<typeof homeSectionKeys[number], z.ZodBoolean>),
       lyricsOffset: z.number().min(lyricOffsetRange.min).max(lyricOffsetRange.max),
       lyricsFollow: z.boolean(), lyricsOpen: z.boolean(), chordsOpen: z.boolean(),
     }),

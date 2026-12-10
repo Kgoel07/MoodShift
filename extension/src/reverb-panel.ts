@@ -37,7 +37,8 @@ export function mountReverb(root: HTMLElement, change: (patch: ReverbPatch) => v
       paintRange(amount);
       paintRange(duration);
       const speed = capture?.reverb?.speed;
-      notice.textContent = mix > 0 && settings.preset === 'slowed'
+      notice.textContent = mix > 0 && capture?.monitor === 'original' ? 'Reverb bypassed in Original.'
+        : mix > 0 && settings.preset === 'slowed'
         ? speed?.state === 'active' ? `Playback slowed to ${Number(speed.rate!.toFixed(2))}×` : speed?.message ?? 'Reverb active. Playback slowing is unavailable.' : '';
     },
   };

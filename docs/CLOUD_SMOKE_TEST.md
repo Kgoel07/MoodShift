@@ -1,6 +1,6 @@
 # Cloud API smoke test
 
-Run this against an authorized Vercel release deployment with the installed extension’s exact origin. It verifies the release version, preflight and denied requests without invoking Gemini.
+Run this against the dedicated Store API with the installed extension’s exact origin. It verifies release contract 2, preflight and denied requests without invoking Gemini.
 
 ```powershell
 node scripts/smoke-cloud-api.mjs https://YOUR-PROJECT.vercel.app chrome-extension://YOUR_EXTENSION_ID

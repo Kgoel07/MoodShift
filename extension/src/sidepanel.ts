@@ -7,7 +7,7 @@ import { mountPersonalization } from './personalization-panel';
 import { mountPanelTabs } from './panel-tabs';
 import { mountReverb } from './reverb-panel';
 import { explicitPreference } from './shared/preferences';
-import { meterChannel, toWorker, type MeterUpdate, type StatusChanged, type WorkerCommand } from './shared/messages';
+import { visualMeterPort, type VisualMeterFrame, meterChannel, toWorker, type MeterUpdate, type StatusChanged, type WorkerCommand } from './shared/messages';
 import { silentFeatures, type AudioFeatures, type CaptureStatus, type MonitorMode } from './shared/types';
 import { mountNowPlaying } from './now-playing';
 import { defaultReverb } from './shared/reverb';
@@ -29,7 +29,7 @@ const previewChordLabel = document.querySelector('#preview-chord-label')!;
 const chords = mountChords(document.querySelector<HTMLElement>('#chords')!, (chord, upcoming) => {
   previewChord.hidden = !chord;
   previewChordValue.textContent = chord ?? '';
-  previewChordLabel.textContent = upcoming ? 'At next line' : 'Current chord';
+  previewChordLabel.textContent = upcoming ? 'At next line' : 'Current estimate';
 });
 const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
   nowPlaying.setPlayback(playback);
@@ -43,7 +43,42 @@ const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
 const meter = document.querySelector<HTMLMeterElement>('#meter')!;
 const segments = Array.from({ length: 30 }, () => document.createElement('span'));
 document.querySelector('#segments')!.append(...segments);
-const levelHistory = Array<number>(segments.length).fill(0);
+const shownBands = Array<number>(segments.length).fill(0);
+let visualPort: chrome.runtime.Port | undefined;
+
+function paintBands(bands?: number[]): void {
+  const quiet = !bands?.some(level => level > 0);
+  for (const [i, segment] of segments.entries()) {
+    const target = quiet ? 0 : bands![i] ?? 0;
+    shownBands[i] = quiet ? 0 : shownBands[i] + (target - shownBands[i]) * (target > shownBands[i] ? 0.72 : 0.38);
+    segment.style.setProperty('--level', String(shownBands[i]));
+    segment.toggleAttribute('data-live', shownBands[i] > 0.025);
+  }
+}
+
+function connectMeter(): void {
+  if (status.phase !== 'capturing' || document.hidden) {
+    const old = visualPort;
+    visualPort = undefined;
+    old?.disconnect();
+    paintBands();
+    return;
+  }
+  if (visualPort) return;
+  const port = visualPort = chrome.runtime.connect({ name: visualMeterPort });
+  port.onMessage.addListener((frame: VisualMeterFrame) => {
+    if (visualPort !== port || status.phase !== 'capturing' || frame.sessionId !== status.session.id) return;
+    paintBands(frame.bands);
+  });
+  port.onDisconnect.addListener(() => {
+    void chrome.runtime.lastError;
+    if (visualPort !== port) return;
+    visualPort = undefined;
+    paintBands();
+  });
+}
+document.addEventListener('visibilitychange', connectMeter);
+
 const inputStatus = document.querySelector<HTMLParagraphElement>('#input-status')!;
 const feedback = document.querySelector<HTMLParagraphElement>('#feedback')!;
 new MutationObserver(() => feedback.toggleAttribute('data-compact', feedback.textContent === 'Applied ✓'))
@@ -107,18 +142,9 @@ function cancelInterpretation(): void {
   updateApply();
 }
 
-function renderMeter(features: AudioFeatures, sample = false): void {
+function renderMeter(features: AudioFeatures): void {
   const capture = status.phase === 'capturing' ? status : undefined;
   meter.value = capture && !capture.session.muted && !capture.outputPaused ? Math.sqrt(features.rms) : 0;
-  if (!meter.value) levelHistory.fill(0);
-  else if (sample) {
-    levelHistory.shift();
-    levelHistory.push(meter.value);
-  }
-  if (sample || !meter.value) segments.forEach((segment, index) => {
-    segment.style.height = (3 + Math.round(12 * levelHistory[index])) + 'px';
-    segment.toggleAttribute('data-live', levelHistory[index] > 0);
-  });
   inputStatus.textContent = capture?.outputPaused ? 'Audio paused. Click MoodShift on the playing tab to resume.'
     : capture?.session.muted ? 'Source tab muted.'
     : capture && features.isSilent ? 'Paused or silent input.' : '';
@@ -215,18 +241,18 @@ function showApplied(capture: CaptureStatus): void {
     const original = capture.monitor === 'original';
     const pitch = capture.tuning?.pitch;
     if (pitch?.semitones) chips.push({ label: 'Pitch', value: (pitch.semitones > 0 ? '+' : '−') + Math.abs(pitch.semitones) + ' st',
-      group: 'pitch', target: 'pitch-value', bypassed: !pitch.enabled || capture.audioTiming?.pitch.phase !== 'active' });
+      group: 'pitch', target: 'pitch-value', bypassed: original || !pitch.enabled || capture.audioTiming?.pitch.phase !== 'active' });
     const eq = capture.tuning?.eq;
-    if (eq?.bands.some(band => band.gain !== 0)) chips.push({ label: 'EQ', value: 'Custom curve', group: 'tone', target: 'eq-enabled', bypassed: !eq.enabled });
+    if (eq?.bands.some(band => band.gain !== 0)) chips.push({ label: 'EQ', value: 'Custom curve', group: 'tone', target: 'eq-enabled', bypassed: original || !eq.enabled });
     for (const key of effectKeys) {
       if (capture.effects[key] === neutralEffects[key]) continue;
       const name = { bassDb: 'Bass', trebleDb: 'Treble' }[key as 'bassDb' | 'trebleDb'] ?? effectSpecs[key].label;
       const echoOff = key.startsWith('delay') && !(capture.effects.delayMs && capture.effects.delayMix);
       chips.push({ label: name, value: displayValue(capture.effects[key], effectSpecs[key].unit),
-        group: effectGroup.get(key)!, target: 'effect-' + key, bypassed: (original && key !== 'reverbMix') || echoOff });
+        group: effectGroup.get(key)!, target: 'effect-' + key, bypassed: original || echoOff });
     }
 
-    chipStatus.textContent = original ? 'A · Original' : chips.some(chip => !chip.bypassed) ? '• Applied' : '';
+    chipStatus.textContent = original ? 'Original · Effects bypassed' : chips.some(chip => !chip.bypassed) ? 'Modified · Effects applied' : '';
   } else chipStatus.textContent = '';
   const signature = JSON.stringify(chips);
   if (chipSignature === signature) return;
@@ -301,6 +327,7 @@ function render(next: CaptureStatus): void {
     feedback.textContent = '';
   }
   status = next;
+  connectMeter();
   tuning.accept(next);
   nowPlaying.setStatus(next);
   chords.setCapture(nextId);
@@ -474,7 +501,7 @@ meterUpdates.addEventListener('message', (event: MessageEvent<MeterUpdate>) => {
   if (status.phase === 'capturing' && status.session.id === event.data.sessionId) {
     status.features = event.data.features;
     lyrics.setTiming(event.data.audioTiming);
-    renderMeter(event.data.features, true);
+    renderMeter(event.data.features);
   }
 });
 void refresh();

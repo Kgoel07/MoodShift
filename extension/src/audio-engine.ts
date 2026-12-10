@@ -15,14 +15,15 @@ export class AudioEngine {
   readonly analyser = this.track(this.context.createAnalyser());
   private readonly original = this.gain(0);
   private readonly modified = this.gain(1);
+  private readonly limiter = this.track(this.context.createDynamicsCompressor());
   private readonly master = this.gain(1);
-  private readonly monitorOut = this.gain(1);
+  private readonly processed = this.gain(1);
   private readonly pitchOut = this.gain(1);
   readonly equalizerOutput = this.gain(1);
-  private readonly pitch = new PitchStage(this.context, this.monitorOut, this.pitchOut,
+  private readonly pitch = new PitchStage(this.context, this.processed, this.pitchOut,
     chrome.runtime.getURL('pitch-processor.mjs'), this.onTimingChange);
   private readonly equalizer = new EqualizerStage(this.context, this.pitchOut, this.equalizerOutput);
-  private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.master);
+  private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.limiter);
   private tuning?: TuningSettings;
   private reverbSettings: ReverbSettings = { ...defaultReverb };
   private readonly outputGain = this.gain(1);
@@ -49,14 +50,15 @@ export class AudioEngine {
   constructor(private readonly context: AudioContext, private readonly stream: MediaStream,
     private readonly onTimingChange: () => void) {
     this.source.connect(this.analyser);
-    this.source.connect(this.original).connect(this.monitorOut);
-    const limiter = this.track(context.createDynamicsCompressor());
+    this.source.connect(this.original).connect(this.master);
+    const limiter = this.limiter;
     limiter.threshold.value = -3;
     limiter.knee.value = 0;
     limiter.ratio.value = 16;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.12;
-    this.master.connect(limiter).connect(context.destination);
+    limiter.connect(this.modified).connect(this.master);
+    this.master.connect(context.destination);
 
     this.source.connect(this.bass).connect(this.treble);
     this.treble.connect(this.highpassDry).connect(this.highpassOut);
@@ -79,7 +81,7 @@ export class AudioEngine {
     this.delay.delayTime.value = 0.01;
     this.effectsInput.connect(this.delaySend).connect(this.delay).connect(this.delayReturn).connect(this.outputGain);
     this.delay.connect(this.feedback).connect(this.delay);
-    this.outputGain.connect(this.modified).connect(this.monitorOut);
+    this.outputGain.connect(this.processed);
   }
 
   private track<T extends AudioNode>(node: T): T {
@@ -121,8 +123,11 @@ export class AudioEngine {
   }
 
   setMonitor(mode: MonitorMode): void {
-    this.ramp(this.original.gain, mode === 'original' ? 1 : 0);
-    this.ramp(this.modified.gain, mode === 'modified' ? 1 : 0);
+    const now = this.context.currentTime;
+    for (const [gain, active] of [[this.original.gain, mode === 'original'], [this.modified.gain, mode === 'modified']] as const) {
+      gain.cancelAndHoldAtTime(now);
+      gain.linearRampToValueAtTime(active ? 1 : 0, now + 0.04);
+    }
   }
 
   setMuted(muted: boolean): void {

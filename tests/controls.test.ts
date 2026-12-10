@@ -61,10 +61,10 @@ describe('MoodShift command registry', () => {
   });
 
   it('keeps display preferences through an audio reset and tracks the requested mix order', () => {
-    const plan = applyControls(state(), [set('home.pitch', true), set('chords.open', true), set('lyrics.offset', 1.6),
+    const plan = applyControls(state(), [set('chords.open', true), set('lyrics.offset', 1.6),
       set('lyrics.follow', false), set('mix', 'modified'), set('mix', 'original')], libraries);
     expect(plan).toMatchObject({ monitor: 'original',
-      display: { home: { pitch: true }, chordsOpen: true, lyricsOffset: 1.6, lyricsFollow: false } });
+      display: { chordsOpen: true, lyricsOffset: 1.6, lyricsFollow: false } });
     const clean = applyControls(plan, [reset('audio.reset')], libraries);
     expect(clean).toMatchObject({ effects: neutralEffects, tuning: defaultTuning(), monitor: 'modified' });
     expect(clean.display).toBe(plan.display);

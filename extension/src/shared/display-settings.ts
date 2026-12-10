@@ -1,15 +1,12 @@
-import { homeLayoutKey, readHomeLayout, type HomeSection } from './home-layout.js';
-
 export const lyricsOffsetKey = 'lyricsManualCorrectionV2';
 const previousOffsetKey = 'lyricsManualCorrection';
 const sidepanelOffsetKey = 'lyricsOffset';
 export const displayOptionsKey = 'moodshiftDisplayOptions';
-export const displayKeys = [homeLayoutKey, lyricsOffsetKey, previousOffsetKey, sidepanelOffsetKey, displayOptionsKey];
+export const displayKeys = [lyricsOffsetKey, previousOffsetKey, sidepanelOffsetKey, displayOptionsKey];
 export const lyricsTimingCalibration = -1.2;
 export const lyricOffsetRange = { min: -10, max: 10 } as const;
 
 export interface DisplaySettings {
-  home: Record<HomeSection, boolean>;
   lyricsOffset: number;
   lyricsFollow: boolean;
   lyricsOpen: boolean;
@@ -29,7 +26,6 @@ export function restoreLyricsCorrection(saved: unknown, previous: unknown): numb
 export function readDisplay(values: Record<string, unknown>): DisplaySettings {
   const options = values[displayOptionsKey] as Partial<DisplaySettings> | undefined;
   return {
-    home: readHomeLayout(values[homeLayoutKey]),
     lyricsOffset: restoreLyricsCorrection(values[lyricsOffsetKey], values[sidepanelOffsetKey] ?? values[previousOffsetKey]),
     lyricsFollow: options?.lyricsFollow !== false,
     lyricsOpen: options?.lyricsOpen !== false,
@@ -39,7 +35,6 @@ export function readDisplay(values: Record<string, unknown>): DisplaySettings {
 
 export function storeDisplay(settings: DisplaySettings, previous: DisplaySettings): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
-  if (settings.home !== previous.home) patch[homeLayoutKey] = settings.home;
   if (settings.lyricsOffset !== previous.lyricsOffset) patch[lyricsOffsetKey] = settings.lyricsOffset;
   const { lyricsFollow, lyricsOpen, chordsOpen } = settings;
   if (lyricsFollow !== previous.lyricsFollow || lyricsOpen !== previous.lyricsOpen || chordsOpen !== previous.chordsOpen) {

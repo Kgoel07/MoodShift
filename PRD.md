@@ -10,7 +10,7 @@ Open a playing tab, click the MoodShift toolbar action, and continue hearing it 
 
 - The service worker creates one offscreen document for the selected tab. The offscreen document owns the live capture stream, context, graph and settings. Reconnect to offscreen truth on worker wake or reopening.
 - Preserve the existing bounded control ranges in the shared effect, EQ, reverb and pitch definitions. Start the base effects neutral and retain the user’s stored tuning preferences. Smooth transitions and use one output route.
-- Pitch shifting is stereo using packaged Signalsmith Stretch. The Original/Modified monitor feeds shared pitch, EQ and reverb. Slowed + Reverb can request a temporary change to supported YouTube player speed.
+- Pitch shifting is stereo using packaged Signalsmith Stretch. The Original/Modified monitor crossfades the raw source with the complete processed output. Slowed + Reverb can request a temporary change to supported YouTube player speed.
 - Locally estimate major/minor chords from the capture while Chords is visible. Label estimates, provide recent history and diagrams, account for output latency, and clear stale estimates on source changes, ads and detected seeks.
 - Fetch lyrics by song title and artist from LRCLIB. Keep matched-recording, synchronized display, local timing correction and caption fallback functionality. Preserve playback timing against pitch and device delay.
 

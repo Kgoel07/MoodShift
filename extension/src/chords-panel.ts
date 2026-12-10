@@ -1,7 +1,6 @@
 import { chordPositionAt, guitarFrets, livePlaybackChanged, liveChordPort, LiveChordTimeline, pianoNotes,
   type ChordEvent, type LiveChordSample } from './shared/chords';
 import { type PlayerPlayback } from './shared/lyrics';
-import { observeDisplay, setDisplay } from './display-client';
 
 const pianoKeys = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const element = (tag: string, content: string) => {
@@ -47,12 +46,10 @@ function guitar(chord: string): HTMLElement {
 }
 
 export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcoming?: boolean) => void) {
-  const details = root as HTMLDetailsElement;
   const status = root.querySelector('#chords-status')!;
   const content = root.querySelector<HTMLElement>('#chords-content')!;
   const progression = root.querySelector<HTMLElement>('#chord-progression')!;
   const current = root.querySelector('#chord-current')!;
-  const next = root.querySelector('#chord-next')!;
   const diagrams = root.querySelector('#chord-diagrams')!;
   const retry = root.querySelector<HTMLButtonElement>('#chords-retry')!;
   let playback: PlayerPlayback | null = null;
@@ -69,7 +66,7 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
   let highlighted = -1;
   let drawn = '';
 
-  const open = () => details.open && !document.hidden && !details.closest('[hidden]');
+  const open = () => !document.hidden && !root.closest('[hidden]');
 
   function disconnectLive(): void {
     const port = livePort;
@@ -110,10 +107,10 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
     const found = liveTimeline.events;
     const position = chordPositionAt(found, (performance.timeOrigin + performance.now()) / 1000 - outputDelay);
     retry.hidden = !visible || !liveUnavailable;
-    const message = !captureId ? 'Select a playing tab with the MoodShift icon.'
+    const message = !captureId ? 'Local chord estimates appear after you select a playing tab.'
       : playback?.ad ? 'Chord estimates will resume after the ad.'
       : liveUnavailable ? 'Could not start chord estimation. Try again.'
-      : position.current >= 0 ? 'Locally estimated chords' : 'Listening for chords…';
+      : position.current >= 0 ? 'Locally estimated chords' : 'Listening for local chord estimates…';
     if (status.textContent !== message) status.textContent = message;
 
     onPreview(visible ? found[position.current]?.chord : undefined);
@@ -141,7 +138,6 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
       if (hadFocus) buttons[pinnedIndex]?.focus({ preventScroll: true });
     }
     current.textContent = visible ? found[position.current]?.chord ?? '—' : '—';
-    next.textContent = visible ? found[position.next]?.chord ?? '—' : '—';
     if (!found.length || !visible) {
       showDiagram();
       return;
@@ -174,15 +170,8 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
     const active = open() || (preview && !document.hidden);
     if (!active || !captureId || playback?.ad) disconnectLive();
     else if (!livePort && !liveUnavailable) connectLive(captureId);
-    if (active) render();
-    else onPreview();
+    render();
   }
-  let displayReady = false;
-  observeDisplay(settings => { details.open = settings.chordsOpen; displayReady = true; sync(); });
-  details.addEventListener('toggle', () => {
-    sync();
-    if (displayReady) void setDisplay('chords.open', details.open).catch(() => undefined);
-  });
   const observer = new MutationObserver(sync);
   for (const id of ['page-lyrics', 'view-chords']) {
     const parent = document.getElementById(id);
