@@ -80,8 +80,8 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
     };`);
   let view = await attach((await find(t => t.url === origin + '/sidepanel.html', 'reverb panel')).targetId);
   const setupPanel = async () => {
-    await until(() => evaluate(view, "Boolean(document.querySelector('#settings-tab') && document.querySelector('#reverb-enabled') && !document.querySelector('#reverb-enabled').disabled)"), Boolean, 'Reverb panel ready');
-    await evaluate(view, `document.querySelector('#settings-tab').click(); document.querySelector('#audio-effects').open = true; window.reverbRequests = 0;
+    await until(() => evaluate(view, "Boolean(document.querySelector('#nav-shape') && document.querySelector('#reverb-enabled') && !document.querySelector('#reverb-enabled').disabled)"), Boolean, 'Reverb panel ready');
+    await evaluate(view, `document.querySelector('#nav-shape').click(); document.querySelector('#effect-tab-space').click(); window.reverbRequests = 0;
       window.fetch = () => { window.reverbRequests++; return Promise.reject(new Error('Reverb must be local')); };`);
   };
   await setupPanel();
@@ -172,9 +172,9 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
         image: document.querySelector('#song-artwork').getAttribute('src'),
         loaded: !document.querySelector('#song-artwork').hidden })`),
       track => track.platform === 'YouTube' && track.artist && track.image?.includes(`/${videoId}/`) && track.loaded, 'Current song artwork and artist', 40);
-      await evaluate(view, "document.querySelector('#home-tab').click()");
-      assert.equal(await evaluate(view, "document.querySelector('#home-lyrics').contains(document.querySelector('#lyrics'))"), true);
-      await evaluate(view, "document.querySelector('#settings-tab').click()");
+      await evaluate(view, "document.querySelector('#nav-listen').click()");
+      assert.equal(await evaluate(view, "document.querySelector('#page-lyrics').contains(document.querySelector('#lyrics'))"), true);
+      await evaluate(view, "document.querySelector('#nav-shape').click()");
       console.log('Live YouTube metadata, thumbnail loading and Home lyrics placement passed.');
     }
     await until(state, value => value.reverb?.speed.state === 'active', 'Slowed YouTube acknowledgment', 48);

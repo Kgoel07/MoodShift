@@ -1,80 +1,139 @@
-import { homeSectionKeys, homeSections, readHomeLayout, type HomeSection } from './shared/home-layout';
+
 import { observeDisplay, setDisplay } from './display-client';
+import { readHomeLayout, type HomeSection } from './shared/home-layout';
 
-const tabKey = 'moodshiftPanelTab';
+const pageKey = 'moodshiftPanelPage';
+const effectKey = 'moodshiftShapeEffect';
+const pinKeys: Record<string, HomeSection> = {
+  tone: 'equalizer', space: 'reverb', pitch: 'pitch', grit: 'controls',
+  stems: 'stems',
+};
 
-export function mountPanelTabs(): void {
-  const names = ['home', 'settings'] as const;
-  const tabs = names.map(name => document.querySelector<HTMLButtonElement>(`#${name}-tab`)!);
-  const panels = names.map(name => document.querySelector<HTMLElement>(`#${name}-panel`)!);
-  const controls = document.querySelector('#home-layout-controls')!;
-  const notice = document.querySelector('#home-layout-status')!;
-  let layout = readHomeLayout(undefined);
-  const pending = new Map<HomeSection, { checked: boolean }>();
-  let selected = 0;
-  const sections = homeSectionKeys.map(key => {
-    const home = document.querySelector<HTMLElement>(`#home-${key}`)!;
-    const settings = document.querySelector<HTMLElement>(`#settings-${key}`)!;
-    const element = settings.firstElementChild!;
-    const label = document.createElement('label');
-    label.className = 'home-option';
-    const toggle = document.createElement('input');
-    toggle.type = 'checkbox';
-    toggle.dataset.homeSection = key;
-    toggle.disabled = true;
-    label.append(homeSections[key].label, toggle);
-    controls.append(label);
-    toggle.addEventListener('change', () => {
-      const edit = { checked: toggle.checked };
-      pending.set(key, edit);
-      updateSections();
-      void setDisplay(`home.${key}`, edit.checked).then(() => {
-        layout[key] = edit.checked;
-        notice.textContent = '';
-      }, () => { notice.textContent = 'Couldn’t save the Home layout. Please try again.'; }).finally(() => {
-        if (pending.get(key) === edit) pending.delete(key);
-        updateSections();
-      });
+function tabs(root: HTMLElement, change: (id: string) => void) {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  function select(id: string, focus = false): void {
+    const active = buttons.find(button => button.getAttribute('aria-controls') === id) ?? buttons[0];
+    for (const button of buttons) {
+      const chosen = button === active;
+      button.setAttribute('aria-selected', String(chosen));
+      button.tabIndex = chosen ? 0 : -1;
+      document.getElementById(button.getAttribute('aria-controls')!)!.hidden = !chosen;
+    }
+    if (focus) active.focus();
+    change(active.getAttribute('aria-controls')!);
+  }
+  buttons.forEach((button, index) => {
+    const id = button.getAttribute('aria-controls')!;
+    button.addEventListener('click', () => select(id));
+    button.addEventListener('keydown', event => {
+      const last = buttons.length - 1;
+      const next = { ArrowLeft: (index + last) % buttons.length, ArrowRight: (index + 1) % buttons.length, Home: 0, End: last }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(buttons[next].getAttribute('aria-controls')!, true);
     });
-    return { key, home, settings, element, toggle };
+  });
+  return { select };
+}
+
+export function mountPanelTabs(onView: (listen: boolean) => void) {
+  const scroll = document.querySelector<HTMLElement>('.page-scroll')!;
+  const pinnedRoot = document.querySelector<HTMLElement>('#pinned-controls')!;
+  const footerStatus = document.querySelector('#feedback')!;
+  const scrollPositions = new Map<string, number>();
+  let page = 'page-listen';
+  let effect = 'shape-tone';
+  let layout = readHomeLayout(undefined);
+  const pins = [...document.querySelectorAll<HTMLInputElement>('[data-pin]')].map(toggle => {
+    const name = toggle.dataset.pin!;
+    const key = pinKeys[name];
+    const controls = document.getElementById('effect-content-' + name)!;
+    const slot = controls.parentElement!;
+    const card = document.createElement('details');
+    card.className = 'pinned-effect';
+    const label = document.createElement('summary');
+    label.textContent = toggle.parentElement!.textContent!.trim().replace(/^Pin | to Listen$/g, '');
+    card.append(label);
+    pinnedRoot.append(card);
+    toggle.addEventListener('change', async () => {
+      const checked = toggle.checked;
+      toggle.disabled = true;
+      try {
+        await setDisplay('home.' + key, checked);
+        layout[key] = checked;
+      } catch {
+        footerStatus.textContent = 'Couldn’t save the pinned control. Try again.';
+      } finally {
+        toggle.disabled = false;
+        placeControls();
+      }
+    });
+    return { toggle, key, controls, slot, card };
   });
 
-  function updateSections(): void {
-    for (const { key, home, settings, element, toggle } of sections) {
-      const visible = pending.get(key)?.checked ?? layout[key];
-      const destination = selected === 0 && visible ? home : settings;
-      if (element.parentElement !== destination) destination.append(element);
-      home.hidden = destination !== home;
-      toggle.checked = visible;
+  function placeControls(): void {
+    for (const { toggle, key, controls, slot, card } of pins) {
+      const checked = layout[key];
+      toggle.checked = checked;
+      card.hidden = !checked;
+      const target = checked && page === 'page-listen' ? card : slot;
+      if (controls.parentElement !== target) target.append(controls);
     }
   }
 
-  function select(index: number, focus = false): void {
-    selected = index;
-    tabs.forEach((tab, current) => {
-      const selected = current === index;
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      panels[current].hidden = !selected;
-    });
-    updateSections();
-    localStorage.setItem(tabKey, names[index]);
-    if (focus) tabs[index].focus();
-  }
-
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(index));
-    tab.addEventListener('keydown', event => {
-      const next = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      select(next, true);
-    });
+  const primary = tabs(document.querySelector('#primary-nav')!, id => {
+    if (id !== page) {
+      scrollPositions.set(page, scroll.scrollTop);
+      page = id;
+      placeControls();
+      scroll.scrollTop = scrollPositions.get(id) ?? 0;
+    }
+    localStorage.setItem(pageKey, id);
+    onView(id === 'page-listen');
   });
-  select(['advanced', 'settings'].includes(localStorage.getItem(tabKey) ?? '') ? 1 : 0);
+  const shape = tabs(document.querySelector('#effect-tabs')!, id => {
+    if (id !== effect && page === 'page-shape') scroll.scrollTop = 0;
+    effect = id;
+    localStorage.setItem(effectKey, id);
+  });
+  const lyrics = tabs(document.querySelector('#lyric-tabs')!, id => {
+    if (id === 'view-chords') (document.querySelector('#chords') as HTMLDetailsElement).open = true;
+    scroll.scrollTop = 0;
+  });
+
+  const dialog = document.querySelector<HTMLDialogElement>('#settings-dialog')!;
+  document.querySelector('#open-settings')!.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  document.querySelector('#stop')!.addEventListener('click', () => dialog.close());
   observeDisplay(settings => {
     layout = settings.home;
-    updateSections();
-    for (const { toggle } of sections) toggle.disabled = false;
-  }, () => { notice.textContent = 'Couldn’t load the saved Home layout.'; });
+    placeControls();
+    for (const { toggle } of pins) toggle.disabled = false;
+  });
+
+  shape.select(localStorage.getItem(effectKey) ?? 'shape-tone');
+  primary.select(localStorage.getItem(pageKey) ?? 'page-listen');
+  return {
+    openEffect(name: string, target?: string) {
+      primary.select('page-shape');
+      shape.select('shape-' + name);
+      const control = target ? document.getElementById(target) : undefined;
+      if (control) {
+        const section = control.closest('details');
+        if (section) section.open = true;
+        control.scrollIntoView({ block: 'nearest' });
+        control.focus({ preventScroll: true });
+      } else document.getElementById('effect-tab-' + name)?.focus();
+    },
+    openLyrics(showChords: boolean) {
+      primary.select('page-lyrics');
+      lyrics.select(showChords ? 'view-chords' : 'view-words', true);
+    },
+    openPresetEditor() {
+      primary.select('page-presets');
+      const name = document.getElementById('saved-preset-name')!;
+      name.scrollIntoView({ block: 'nearest' });
+      name.focus();
+    },
+  };
 }

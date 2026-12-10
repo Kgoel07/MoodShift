@@ -53,7 +53,7 @@ function guitar(chord: string): HTMLElement {
   return diagram;
 }
 
-export function mountChords(root: HTMLElement) {
+export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcoming?: boolean) => void) {
   const details = root as HTMLDetailsElement;
   const status = root.querySelector('#chords-status')!;
   const content = root.querySelector<HTMLElement>('#chords-content')!;
@@ -64,6 +64,9 @@ export function mountChords(root: HTMLElement) {
   const retry = root.querySelector<HTMLButtonElement>('#chords-retry')!;
   let playback: PlayerPlayback | null = null;
   let captureId: string | undefined;
+  let preview = false;
+  let nextLineTime: number | undefined;
+
   let livePort: chrome.runtime.Port | undefined;
   let liveUnavailable = false;
   let outputDelay = 0;
@@ -129,6 +132,10 @@ export function mountChords(root: HTMLElement) {
     else if (youtube) message = visible ? (result ? songleStatus[result.kind] : 'Finding chords…') : 'Chords will appear when the track starts.';
     if (status.textContent !== message) status.textContent = message;
 
+    const upcoming = !live && found && nextLineTime !== undefined
+      ? found[chordPositionAt(found, nextLineTime).current]?.chord : undefined;
+    onPreview(visible ? upcoming ?? found?.[position.current]?.chord : undefined, Boolean(upcoming));
+
     content.hidden = !visible || !found?.length;
     if (found !== events) {
       const pinned = live && selected !== undefined ? events?.[selected]?.startTime : undefined;
@@ -182,12 +189,13 @@ export function mountChords(root: HTMLElement) {
   new ResizeObserver(centerActive).observe(progression);
 
   function sync(): void {
-    const active = open();
+    const active = open() || (preview && !document.hidden);
     const youtube = youtubePlayback();
     session.setPlayback(active ? youtube : null);
     if (!active || !captureId || youtube) disconnectLive();
     else if (!livePort && !liveUnavailable) connectLive(captureId);
     if (active) render();
+    else onPreview();
   }
   let displayReady = false;
   observeDisplay(settings => { details.open = settings.chordsOpen; displayReady = true; sync(); });
@@ -195,14 +203,18 @@ export function mountChords(root: HTMLElement) {
     sync();
     if (displayReady) void setDisplay('chords.open', details.open).catch(() => undefined);
   });
-  const settings = details.closest('#settings-panel');
-  if (settings) new MutationObserver(sync).observe(settings, { attributes: true, attributeFilter: ['hidden'] });
+  const observer = new MutationObserver(sync);
+  for (const id of ['page-lyrics', 'view-chords']) {
+    const parent = document.getElementById(id);
+    if (parent) observer.observe(parent, { attributes: true, attributeFilter: ['hidden'] });
+  }
   document.addEventListener('visibilitychange', sync);
   retry.addEventListener('click', () => {
     if (youtubePlayback()) session.retry();
     else { liveUnavailable = false; sync(); }
   });
   return {
+    setPreview(enabled: boolean) { preview = enabled; sync(); },
     setCapture(id?: string): void {
       if (captureId === id) return;
       disconnectLive();
@@ -210,7 +222,8 @@ export function mountChords(root: HTMLElement) {
       playback = null;
       sync();
     },
-    setPlayback(update: PlayerPlayback | null, timingOffset: number) {
+    setPlayback(update: PlayerPlayback | null, timingOffset: number, time?: number) {
+      nextLineTime = time;
       if (livePort && playbackKey(update) !== playbackKey(playback)) liveTimeline.clear();
       playback = update;
       offset = timingOffset;

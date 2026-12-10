@@ -15,11 +15,11 @@ Open the panel from Chrome’s side panel menu to inspect the existing session. 
 
 ## Pitch and Equalizer
 
-1. During playback, open **Settings → Pitch Control**. Try **−3.0 st** and **+3.0 st** while watching the song's playhead. The slider enables pitch and changes it in 0.1-semitone increments from −6 to +6. Use **Enable pitch** to bypass and retain the value. **Reset pitch** returns the slider to zero.
-2. Open **Home → Equalizer**. Adjust the six sliders or pick **Balanced**, **Bass Boost**, **Vocal Clarity**, **Warm**, or **Bright**. Each band supports −12 to +12 dB. **Enable EQ** bypasses or restores the current curve. **Reset EQ** returns to the six flat bands and clears any added points.
+1. During playback, open **Shape → Pitch**. Try **−3.0 st** and **+3.0 st** while watching the song's playhead. The slider enables pitch and changes it in 0.1-semitone increments from −6 to +6. Use **Enable pitch** to bypass and retain the value. **Reset pitch** returns the slider to zero.
+2. Open **Shape → Tone → Six-band equalizer**. Adjust the six sliders or pick **Balanced**, **Bass Boost**, **Vocal Clarity**, **Warm**, or **Bright**. Each band supports −12 to +12 dB. **Enable EQ** bypasses or restores the current curve. **Reset EQ** returns to the six flat bands and clears any added points.
 3. Click **⛶ Domain Expansion** to open a larger editor in a Chrome tab. Drag a point to change frequency and gain, or use the frequency, gain, and bandwidth (Q) fields for exact values. Use the arrow keys with a point focused to move it. Click the graph or **Add point** to add up to twelve custom points. Select one and use **Remove point** to delete it. The graph shows the cascade’s frequency response over the live spectrum. Large overlapping boosts may trigger automatic headroom in the curve.
 4. Open **Save an EQ preset**, enter a name, and click **Save preset**. Recall it from either EQ view. The preset includes the six base bands and any added points with their frequency, gain, and Q. **My Presets** can save a full mix that includes Pitch and EQ settings.
-5. Use **Settings → Customize Home** to set which controls appear on Home. Close Domain Expansion or the panel while playback is running, then reopen it to check that the shared settings persist. Pitch, EQ, and Home visibility also persist across Chrome restarts.
+5. Use **Shape → Pin to Listen** to set which controls appear on Home. Close Domain Expansion or the panel while playback is running, then reopen it to check that the shared settings persist. Pitch, EQ, and Home visibility also persist across Chrome restarts.
 
 Pitch uses the packaged Signalsmith Stretch AudioWorklet with stereo processing. Its measured algorithmic delay is 100 ms at 44.1 and 48 kHz for a nonzero setting. Lyrics and chords account for this delay automatically. Pitch at zero takes the dry path. The capture can run through optional live stem separation, Pitch, Equalizer, and Reverb in the same local audio graph. [Signalsmith Stretch Web documentation](https://github.com/Signalsmith-Audio/signalsmith-stretch/blob/main/web/release/README.md)
 
@@ -27,7 +27,7 @@ For a listening check, try vocals and percussion at ±3 and ±6 semitones, then 
 
 ## Reverb without a stem worker
 
-Open **Settings → Reverb** and choose **Dreamy Reverb**, **Concert Hall**, or **Slowed + Reverb**. Adjust **Reverb Amount** and **Reverb Duration**, or turn reverb off. It runs locally on the captured audio without a proxy, GPU or separation buffer, and also works on the selected Instrumental/Vocals output when a stem worker is available. My Presets saves customized reverb settings while preserving existing presets.
+Open **Shape → Space** and choose **Dreamy Reverb**, **Concert Hall**, or **Slowed + Reverb**. Adjust **Reverb Amount** and **Reverb Duration**, or turn reverb off. It runs locally on the captured audio without a proxy, GPU or separation buffer, and also works on the selected Instrumental/Vocals output when a stem worker is available. My Presets saves customized reverb settings while preserving existing presets.
 
 Slowed + Reverb uses 85% of the previous playback speed on supported YouTube watch pages and restores it when disabled, stopped, or switched to another source. Reload an already-open YouTube page after updating the extension. Other sources keep the reverb and explicitly report that slowing is unavailable. Reverb also applies in Original; turn reverb off for a dry comparison. [Controls, limitations, implementation and Chrome tests](docs/REVERB_AUDIO_EFFECTS.md)
 
@@ -63,7 +63,7 @@ To repeat the automated Chrome check after building, run `$env:MOODSHIFT_LYRICS_
 
 MoodShift sends the exact YouTube watch URL to Songle when you open **Chords**. It caches successful results locally for up to seven days and keeps up to 16 videos. Songle covers registered recordings. A missing recording has no progression, and an outage shows a retry control. The integration is for noncommercial use and the original video plays directly from YouTube. [Songle chord API](https://widget.songle.jp/docs/v1?lang=en) · [Songle Widget terms](https://widget.songle.jp/docs/terms-of-use) · [Songle terms](https://api.songle.jp/terms_of_use.pdf)
 
-On other captured tabs, opening **Settings → Chords** starts local major and minor chord estimation from the captured music. It pauses when you leave the Chords view. Estimates are limited to recognizable triads and depend on the audio Chrome can capture. Site sign-in, player changes, and protected audio can affect platform support.
+On other captured tabs, opening **Lyrics → Chords** starts local major and minor chord estimation from the captured music. It pauses when you leave the Chords view. Estimates are limited to recognizable triads and depend on the audio Chrome can capture. Site sign-in, player changes, and protected audio can affect platform support.
 
 ## My Presets
 
@@ -75,9 +75,11 @@ Saved presets are shared across songs in the same Chrome profile. They use local
 
 ## Side panel and sound preferences
 
-**Home** starts with four quick presets, 🌙 Dreamy, ☀️ Warm, 🌊 Underwater, and 🔊 Bass Boost. The prompt and Original/Modified controls sit below them. **Settings → Customize Home** lets you pin Lyrics, Stems, Reverb, Audio Controls, My Presets, Pitch Control, and Equalizer. Lyrics, Stems, and a collapsed Equalizer appear by default. Settings provides access to every section, plus Chords and Sound Preferences. Hiding a section from Home leaves its settings and any active effect intact. Use the Left and Right arrow keys to switch tabs while a tab button has focus. MoodShift remembers the selected tab and Home layout in this Chrome profile.
+**Listen** puts the command card, four moods, Now Applied and a playback preview beside the captured tab. The header meter shows recent input, and **A / B** compares Original and Modified. Select an applied setting to open its control. The bottom navigation stays available while the page scrolls.
 
-The Now Playing bar uses the captured tab's title and platform. On supported YouTube watch pages it shows the song and artist from the existing playback integration and loads the current video thumbnail from YouTube. Spotify and SoundCloud use the tab title and a platform icon. Other sources show the tab title and a music icon.
+**Shape** organizes controls by Tone, Space, Pitch, Grit and Stems. Tone includes the frequency-response preview and opens Domain Expansion for detailed EQ editing. Each category offers a targeted reset and lets you pin live controls to Listen. Previous Home preferences for effect controls carry over. **Lyrics** includes a Chords view, and **Presets** provides built-in moods and management for saved configurations.
+
+Open the header menu to stop processing or manage Sound Preferences. The Now Playing header shows track metadata and artwork when available, with a music icon as its fallback.
 
 In **Settings → Sound Preferences**, enter a short sound preference such as “I prefer warm bass and minimal distortion” and choose **Save locally**. Each entry has Edit and Delete controls. During capture, “Remember that I prefer warm bass” in the main prompt also saves locally. Local preferences and saved presets use separate Chrome storage and persist across restarts. Local preferences support up to 30 entries of 240 characters each.
 

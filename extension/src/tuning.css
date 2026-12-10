@@ -52,3 +52,5 @@ fieldset label.effect-toggle { display: inline-flex; gap: 7px; align-items: cent
   .domain-heading h1 { font-size: 17px; }
   .domain-heading button { padding-inline: 5px; font-size: 11px; }
 }
+.domain-card { border-radius: var(--radius); }
+.domain-heading button { border-radius: 999px; }

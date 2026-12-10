@@ -31,7 +31,7 @@ export function mountNowPlaying() {
     if (current !== platform) {
       platform = current;
       frame.dataset.platform = current;
-      icon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22">${marks[current]}</svg>`;
+      icon.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20">${marks.tab}</svg>`;
     }
     const song = session && !playback?.ad ? playback?.song : undefined;
     const nextImage = song?.title && playback && 'videoId' in playback ? youtubeArtwork(playback.videoId) : undefined;
@@ -44,7 +44,7 @@ export function mountNowPlaying() {
     const setText = (element: HTMLElement, value: string) => {
       if (element.textContent !== value) element.textContent = value;
     };
-    setText(source, session ? platforms[current] : 'Now playing');
+    setText(source, session && current !== 'tab' ? `Browser audio · ${platforms[current]}` : 'Browser audio');
     setText(title, session ? song?.title || trackTitle(session.title, current)
       : status.phase === 'starting' ? 'Connecting to this tab…' : status.phase === 'error' ? 'Couldn’t connect to this tab' : 'Choose a playing tab');
     setText(artist, session ? song?.artist ?? '' : status.phase === 'error' ? status.message

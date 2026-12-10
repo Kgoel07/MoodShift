@@ -8,119 +8,101 @@
   <link rel="stylesheet" href="tuning.css">
 </head>
 <body>
-  <main>
-    <header class="brand">
-      <img class="brand-mark" src="assets/icon-32.png" alt="" width="28" height="28">
-      <h1>MoodShift</h1>
-    </header>
-
-    <section class="source" aria-label="Audio source">
+  <main class="app-shell">
+    <header class="source" aria-label="Audio source">
       <div class="track">
-        <div class="track-art" id="track-art" data-platform="tab" aria-hidden="true">
-          <span id="platform-icon"></span>
-          <img id="song-artwork" alt="" width="44" height="44" referrerpolicy="no-referrer" hidden>
+        <div class="track-art" id="track-art" aria-hidden="true">
+          <span id="platform-icon"></span><img id="song-artwork" alt="" width="38" height="38" referrerpolicy="no-referrer" hidden>
         </div>
         <div class="track-copy">
-          <p id="track-platform">Now playing</p>
+          <p id="track-platform">Browser audio</p>
           <p id="status" role="status">Choose a playing tab</p>
           <p id="track-artist">Click the MoodShift icon on the tab.</p>
         </div>
-      </div>
-      <meter id="meter" min="0" max="1" value="0" aria-label="Input level"></meter>
-      <p id="input-status"></p>
-      <p id="stem-status" role="status"></p>
-    </section>
-
-    <div class="panel-tabs" role="tablist" aria-label="MoodShift controls">
-      <button id="home-tab" type="button" role="tab" aria-selected="true" aria-controls="home-panel">Home</button>
-      <button id="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel" tabindex="-1">Settings</button>
-    </div>
-    <p id="feedback" role="status"></p>
-
-    <section id="home-panel" class="panel-page" role="tabpanel" aria-labelledby="home-tab">
-      <section class="preset-section" aria-labelledby="preset-label">
-        <h2 id="preset-label">Quick Presets</h2>
-        <div id="presets"></div>
-      </section>
-      <form id="interpret">
-        <label for="prompt">Describe an effect</label>
-        <textarea id="prompt" rows="3" maxlength="500" placeholder="Make it warmer and more dreamy" aria-describedby="prompt-help"></textarea>
-        <div class="form-actions">
-          <span id="prompt-help">Enter to apply · Shift+Enter for a new line</span>
-          <button id="voice-command" type="button" aria-label="Open voice commands" title="Voice command">🎙️</button>
-          <button id="apply" type="submit" disabled>Apply</button>
+        <div id="monitor" role="group" aria-label="Audio monitor">
+          <button type="button" data-mode="original" aria-label="A — Original" title="A · Original" aria-pressed="false">A</button>
+          <button type="button" data-mode="modified" aria-label="B — Modified" title="B · Modified" aria-pressed="true">B</button>
         </div>
-      </form>
-      <div id="monitor" role="group" aria-label="Audio monitor">
-        <button type="button" data-mode="original" aria-pressed="false">Original</button>
-        <button type="button" data-mode="modified" aria-pressed="true">Modified</button>
+        <button id="open-settings" class="icon-button" type="button" aria-label="Settings and stop processing" title="Settings and stop processing"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
-      <div id="home-lyrics" hidden></div>
-      <div id="home-stems" hidden></div>
-      <div id="home-equalizer" hidden></div>
-      <div id="home-pitch" hidden></div>
-      <div id="home-reverb" hidden></div>
-      <div id="home-controls" hidden></div>
-      <div id="home-presets" hidden></div>
-    </section>
+      <meter id="meter" class="sr-only" min="0" max="1" value="0" aria-label="Input level"></meter>
+      <div id="segments" aria-hidden="true"></div>
+      <p id="input-status" role="status"></p>
+    </header>
 
-    <section id="settings-panel" class="panel-page" role="tabpanel" aria-labelledby="settings-tab" hidden>
-      <details id="customize-home" open>
-        <summary>Customize Home</summary>
-        <p class="setting-help">Choose which sections appear below your quick presets.</p>
-        <div id="home-layout-controls"></div>
-        <p id="home-layout-status" class="setting-help" role="status"></p>
-      </details>
-      <div id="settings-pitch">
-        <details id="pitch-control">
-          <summary>Pitch Control</summary>
-          <fieldset aria-label="Pitch control" disabled>
-            <div class="effect-header">
-              <label class="effect-toggle"><input id="pitch-enabled" type="checkbox"> Enable pitch</label>
-              <button id="pitch-reset" type="button">Reset pitch</button>
-            </div>
-            <label for="pitch-value">Pitch <output id="pitch-readout" for="pitch-value">0.0 st</output>
-              <input id="pitch-value" type="range" value="0">
-            </label>
-          </fieldset>
-          <p id="pitch-status" class="setting-help" role="status"></p>
-        </details>
-      </div>
+    <div class="page-scroll">
+      <section id="page-listen" class="panel-page" role="tabpanel" aria-labelledby="nav-listen">
+        <form id="interpret">
+          <label for="prompt">Describe a sound</label>
+          <div class="command-row">
+            <textarea id="prompt" rows="1" maxlength="500" placeholder="Warmer and more dreamy" aria-describedby="prompt-help"></textarea>
+            <button id="voice-command" class="icon-button" type="button" aria-label="Open voice commands" title="Voice command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
+            <button id="apply" class="icon-button primary" type="submit" aria-label="Apply sound command" title="Apply sound command" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-6-6 6 6-6 6"/></svg></button>
+          </div>
+          <span id="prompt-help" class="sr-only">Enter to apply. Shift+Enter for a new line. Sends the command and audio settings to Gemini.</span>
+        </form>
+        <section class="moods" aria-labelledby="preset-label">
+          <h2 id="preset-label">Moods</h2>
+          <div id="presets" class="mood-grid"></div>
+        </section>
+        <section class="applied-section" aria-labelledby="applied-label">
+          <div class="section-heading"><h2 id="applied-label">Now applied</h2><span id="applied-status"></span></div>
+          <div id="applied-chips"></div>
+          <p id="applied-hint" class="setting-help">Tap a chip to fine-tune it. Every change lands here, so nothing hides in folders.</p>
+        </section>
+        <button id="playback-preview" type="button" class="preview">
+          <span class="preview-copy"><span id="preview-label">Up next in lyrics</span><strong id="preview-lyric">Lyrics appear as the track plays.</strong></span>
+          <span id="preview-chord" hidden><small id="preview-chord-label"></small><strong id="preview-chord-value"></strong></span>
+        </button>
+        <div id="pinned-controls"></div>
+      </section>
+
+      <section id="page-shape" class="panel-page" role="tabpanel" aria-labelledby="nav-shape" hidden>
+        <div id="effect-tabs" class="pill-tabs" role="tablist" aria-label="Effects">
+      <button type="button" id="effect-tab-tone" role="tab" aria-selected="true" aria-controls="shape-tone" tabindex="0">Tone</button>
+      <button type="button" id="effect-tab-space" role="tab" aria-selected="false" aria-controls="shape-space" tabindex="-1">Space</button>
+      <button type="button" id="effect-tab-pitch" role="tab" aria-selected="false" aria-controls="shape-pitch" tabindex="-1">Pitch</button>
+      <button type="button" id="effect-tab-grit" role="tab" aria-selected="false" aria-controls="shape-grit" tabindex="-1">Grit</button>
+      <button type="button" id="effect-tab-stems" role="tab" aria-selected="false" aria-controls="shape-stems" tabindex="-1">Stems</button>
+        </div>
+        <section id="shape-tone" role="tabpanel" aria-labelledby="effect-tab-tone" >
+          <div id="shape-controls-tone" class="effect-slot">
+            <div id="effect-content-tone" class="effect-content">
       <div id="settings-equalizer">
-        <details id="equalizer">
+        <details id="equalizer" open>
           <summary>Equalizer</summary>
+          <div class="tone-graph">
+            <button type="button" id="open-tone-graph" aria-label="Open Domain Expansion EQ">
+              <canvas class="eq-compact-chart" aria-hidden="true"></canvas>
+            </button>
+            <button id="open-domain" type="button" class="domain-link">Open Domain Expansion EQ ↗</button>
+          </div>
+      <fieldset id="controls" aria-label="Tone controls" disabled></fieldset>
+          <details class="advanced-eq"><summary>Six-band equalizer</summary>
           <fieldset aria-label="Six band equalizer" disabled>
             <div class="effect-header">
               <label class="effect-toggle"><input id="eq-enabled" type="checkbox" checked> Enable EQ</label>
               <button id="eq-reset" type="button">Reset EQ</button>
             </div>
             <label class="eq-preset-field" for="eq-preset">EQ preset <select id="eq-preset" data-eq-preset></select></label>
-            <canvas class="eq-compact-chart" role="img" aria-label="Equalizer frequency response from 20 Hz to 20 kHz"></canvas>
             <div id="eq-bands" aria-label="Band gains in decibels"></div>
           </fieldset>
-          <button id="open-domain" type="button" class="domain-link">⛶ Domain Expansion</button>
+          </details>
         </details>
       </div>
-      <div id="settings-controls">
-        <details id="effect-settings">
-          <summary>Audio Controls</summary>
-          <fieldset id="controls" aria-label="Effect settings" disabled></fieldset>
-          <div id="other-presets" role="group" aria-label="More presets"></div>
-        </details>
-      </div>
-      <div id="settings-stems">
-        <details id="stem-controls" open>
-          <summary id="stem-label">Stems</summary>
-          <div id="stems" role="group" aria-labelledby="stem-label">
-            <button type="button" data-stem="full" aria-pressed="true" disabled>Full mix</button>
-            <button type="button" data-stem="instrumental" aria-pressed="false" disabled>Instrumental</button>
-            <button type="button" data-stem="vocals" aria-pressed="false" disabled>Vocals</button>
+            </div>
           </div>
-          <p id="cloud-stem-note" hidden>Vocals and Instrumental send audio from this tab for online processing.</p>
-        </details>
-      </div>
+          <div class="effect-actions">
+            <button type="button" data-reset-effect="tone">Reset Tone</button>
+            <button type="button" class="primary" data-save-effect="tone">Save as preset</button>
+          </div>
+          <label class="pin-control"><input type="checkbox" data-pin="tone" disabled> Pin Tone to Listen</label>
+        </section>
+        <section id="shape-space" role="tabpanel" aria-labelledby="effect-tab-space" hidden>
+          <div id="shape-controls-space" class="effect-slot">
+            <div id="effect-content-space" class="effect-content">
       <div id="settings-reverb">
-        <details id="audio-effects">
+        <details id="audio-effects" open>
           <summary>Reverb</summary>
           <fieldset aria-label="Reverb controls" disabled>
             <label class="reverb-enable"><input id="reverb-enabled" type="checkbox">Enable reverb</label>
@@ -136,6 +118,85 @@
           <p id="reverb-status" class="setting-help" role="status"></p>
         </details>
       </div>
+
+      <fieldset id="space-controls" aria-label="Echo controls" disabled></fieldset>
+            </div>
+          </div>
+          <div class="effect-actions">
+            <button type="button" data-reset-effect="space">Reset Space</button>
+            <button type="button" class="primary" data-save-effect="space">Save as preset</button>
+          </div>
+          <label class="pin-control"><input type="checkbox" data-pin="space" disabled> Pin Space to Listen</label>
+        </section>
+        <section id="shape-pitch" role="tabpanel" aria-labelledby="effect-tab-pitch" hidden>
+          <div id="shape-controls-pitch" class="effect-slot">
+            <div id="effect-content-pitch" class="effect-content">
+      <div id="settings-pitch">
+        <details id="pitch-control" open>
+          <summary>Pitch Control</summary>
+          <fieldset aria-label="Pitch control" disabled>
+            <div class="effect-header">
+              <label class="effect-toggle"><input id="pitch-enabled" type="checkbox"> Enable pitch</label>
+
+            </div>
+            <label for="pitch-value">Pitch <output id="pitch-readout" for="pitch-value">0.0 st</output>
+              <input id="pitch-value" type="range" value="0">
+            </label>
+          </fieldset>
+          <p id="pitch-status" class="setting-help" role="status"></p>
+        </details>
+      </div>
+            </div>
+          </div>
+          <div class="effect-actions">
+            <button type="button" data-reset-effect="pitch" id="pitch-reset">Reset Pitch</button>
+            <button type="button" class="primary" data-save-effect="pitch">Save as preset</button>
+          </div>
+          <label class="pin-control"><input type="checkbox" data-pin="pitch" disabled> Pin Pitch to Listen</label>
+        </section>
+        <section id="shape-grit" role="tabpanel" aria-labelledby="effect-tab-grit" hidden>
+          <div id="shape-controls-grit" class="effect-slot">
+            <div id="effect-content-grit" class="effect-content">
+      <fieldset id="grit-controls" aria-label="Texture controls" disabled></fieldset>
+            </div>
+          </div>
+          <div class="effect-actions">
+            <button type="button" data-reset-effect="grit">Reset Grit</button>
+            <button type="button" class="primary" data-save-effect="grit">Save as preset</button>
+          </div>
+          <label class="pin-control"><input type="checkbox" data-pin="grit" disabled> Pin Grit to Listen</label>
+        </section>
+        <section id="shape-stems" role="tabpanel" aria-labelledby="effect-tab-stems" hidden>
+          <div id="shape-controls-stems" class="effect-slot">
+            <div id="effect-content-stems" class="effect-content">
+      <div id="settings-stems">
+        <details id="stem-controls" open>
+          <summary id="stem-label">Stems</summary>
+          <div id="stems" role="group" aria-labelledby="stem-label">
+            <button type="button" data-stem="full" aria-pressed="true" disabled>Full mix</button>
+            <button type="button" data-stem="instrumental" aria-pressed="false" disabled>Instrumental</button>
+            <button type="button" data-stem="vocals" aria-pressed="false" disabled>Vocals</button>
+          </div>
+          <p id="stem-status" role="status"></p>
+          <p id="cloud-stem-note" hidden>Vocals and Instrumental send audio from this tab for online processing.</p>
+        </details>
+      </div>
+            </div>
+          </div>
+          <div class="effect-actions">
+            <button type="button" data-reset-effect="stems">Reset Stems</button>
+            <button type="button" class="primary" data-save-effect="stems">Save as preset</button>
+          </div>
+          <label class="pin-control"><input type="checkbox" data-pin="stems" disabled> Pin Stems to Listen</label>
+        </section>
+      </section>
+
+      <section id="page-lyrics" class="panel-page" role="tabpanel" aria-labelledby="nav-lyrics" hidden>
+        <div id="lyric-tabs" class="pill-tabs" role="tablist" aria-label="Playback information">
+      <button type="button" id="view-tab-words" role="tab" aria-selected="true" aria-controls="view-words" tabindex="0">Lyrics</button>
+      <button type="button" id="view-tab-chords" role="tab" aria-selected="false" aria-controls="view-chords" tabindex="-1">Chords</button>
+        </div>
+        <section id="view-words" role="tabpanel" aria-labelledby="view-tab-words">
       <div id="settings-lyrics">
         <details id="lyrics" open>
           <summary>Lyrics</summary>
@@ -160,9 +221,30 @@
           </details>
         </details>
       </div>
+        </section>
+        <section id="view-chords" role="tabpanel" aria-labelledby="view-tab-chords" hidden>
+      <details id="chords">
+        <summary>Chords</summary>
+        <p id="chords-status" role="status">Select a playing tab with the MoodShift icon.</p>
+        <button type="button" id="chords-retry" hidden>Try again</button>
+        <div id="chords-content" hidden>
+          <p>Current Chord: <strong id="chord-current">—</strong> · Next: <strong id="chord-next">—</strong></p>
+          <div id="chord-progression" aria-label="Chord progression" tabindex="0"></div>
+          <div id="chord-diagrams" aria-label="Chord diagrams"></div>
+        </div>
+      </details>
+        </section>
+      </section>
+
+      <section id="page-presets" class="panel-page" role="tabpanel" aria-labelledby="nav-presets" hidden>
+        <section aria-labelledby="built-in-label">
+          <h2 id="built-in-label">Built-in moods</h2>
+          <div id="other-presets" class="mood-grid"></div>
+        </section>
       <div id="settings-presets">
-        <details id="saved-presets">
+        <details id="saved-presets" open>
           <summary>My Presets</summary>
+          <p class="setting-help">Save the current effects, tuning and A/B mode as one preset.</p>
           <div class="saved-preset-fields">
             <label for="saved-preset-list">Saved presets</label>
             <select id="saved-preset-list"><option value="">No saved presets</option></select>
@@ -174,24 +256,35 @@
           <div class="saved-preset-actions">
             <button id="saved-preset-save" type="button" disabled>Save Preset</button>
             <button id="saved-preset-apply" type="button" disabled>Apply Preset</button>
-            <button id="saved-preset-update" type="button" disabled>Update Preset</button>
-            <button id="saved-preset-rename" type="button" disabled>Rename</button>
-            <button id="saved-preset-delete" type="button" disabled>Delete</button>
           </div>
+          <details class="preset-management"><summary>Manage selected preset</summary>
+            <div class="saved-preset-actions">
+              <button id="saved-preset-update" type="button" disabled>Update Preset</button>
+              <button id="saved-preset-rename" type="button" disabled>Rename</button>
+              <button id="saved-preset-delete" type="button" disabled>Delete</button>
+            </div>
+          </details>
           <p id="saved-preset-notice"></p>
           <p id="saved-preset-status" role="status"></p>
         </details>
       </div>
-      <details id="chords">
-        <summary>Chords</summary>
-        <p id="chords-status" role="status">Select a playing tab with the MoodShift icon.</p>
-        <button type="button" id="chords-retry" hidden>Try again</button>
-        <div id="chords-content" hidden>
-          <p>Current Chord: <strong id="chord-current">—</strong> · Next: <strong id="chord-next">—</strong></p>
-          <div id="chord-progression" aria-label="Chord progression" tabindex="0"></div>
-          <div id="chord-diagrams" aria-label="Chord diagrams"></div>
-        </div>
-      </details>
+      </section>
+    </div>
+
+    <p id="feedback" role="status"></p>
+    <nav id="primary-nav" role="tablist" aria-label="MoodShift pages">
+      <button type="button" id="nav-listen" role="tab" aria-selected="true" aria-controls="page-listen" tabindex="0">Listen</button>
+      <button type="button" id="nav-shape" role="tab" aria-selected="false" aria-controls="page-shape" tabindex="-1">Shape</button>
+      <button type="button" id="nav-lyrics" role="tab" aria-selected="false" aria-controls="page-lyrics" tabindex="-1">Lyrics</button>
+      <button type="button" id="nav-presets" role="tab" aria-selected="false" aria-controls="page-presets" tabindex="-1">Presets</button>
+    </nav>
+
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <div class="section-heading"><h2 id="settings-title">Settings</h2><form method="dialog"><button aria-label="Close settings">×</button></form></div>
+      <div class="saved-preset-actions">
+        <button id="stop" type="button" disabled>Stop processing</button>
+        <button id="reset-effects" type="button" disabled>Reset effects</button>
+      </div>
       <details id="personalization">
         <summary>Sound Preferences</summary>
         <label><input id="memory-enabled" type="checkbox" disabled> Use remembered sound preferences</label>
@@ -207,8 +300,7 @@
         <ul id="memory-local-list" aria-label="Local sound preferences" hidden></ul>
         <p id="memory-status" role="status"></p>
       </details>
-    </section>
-    <footer><button id="stop" type="button" disabled>Stop processing</button></footer>
+    </dialog>
   </main>
   <script src="sidepanel.js"></script>
 </body>

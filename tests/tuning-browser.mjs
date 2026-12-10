@@ -256,13 +256,13 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     const input = document.querySelector(${JSON.stringify(selector)});
     input.value = ${JSON.stringify(String(value))}; input.dispatchEvent(new Event('change', { bubbles: true }));
   }`);
-  await until(() => evaluate(view, "document.querySelector('[data-home-section=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
-  await click(view, '#settings-tab');
+  await until(() => evaluate(view, "document.querySelector('[data-pin=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
+  await click(view, '#nav-shape');
   await until(() => evaluate(view, "!document.querySelector('#pitch-control fieldset').disabled"), Boolean, 'Tuning status loaded');
-  await click(view, '[data-home-section=pitch]');
-  await click(view, '#home-tab');
-  assert.equal(await evaluate(view, "document.querySelector('#home-pitch #pitch-value') !== null"), true);
-  assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('.preset-emoji')].map(icon => icon.textContent)"), ['🌙', '☀️', '🌊', '🔊']);
+  await evaluate(view, "if (!document.querySelector('[data-pin=pitch]').checked) document.querySelector('[data-pin=pitch]').click()");
+  await click(view, '#nav-listen');
+  await until(() => evaluate(view, "Boolean(document.querySelector('#pinned-controls #pitch-value'))"), Boolean, 'Pitch pinned to Listen');
+  assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('#presets button strong')].map(label => label.textContent)"), ['Dreamy', 'Warm', 'Underwater', 'Bass Boost']);
   await evaluate(view, `document.querySelector('#pitch-control').open = true;
     document.querySelector('#equalizer').open = true; window.tuningRequests = 0;
     window.fetch = () => { tuningRequests++; return Promise.reject(new Error('Controls should be local')); };`);
@@ -310,11 +310,13 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   const countSpectrum = () => evaluate(audio, 'audioProbe.spectrumReads');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, editor);
   await wait(150);
-  const reads = await countSpectrum();
-  await wait(250);
-  assert.equal(await countSpectrum(), reads, 'Reduced motion pauses the live spectrum');
+  const reads = await until(async () => {
+    const before = await countSpectrum();
+    await wait(250);
+    return { before, after: await countSpectrum() };
+  }, value => value.before === value.after, 'Reduced motion pauses spectrum sampling');
   await send('Emulation.setEmulatedMedia', { features: [] }, editor);
-  await until(countSpectrum, count => count > reads, 'Spectrum resumes when motion preference is restored');
+  await until(countSpectrum, count => count > reads.after, 'Spectrum resumes when motion preference is restored');
   const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y,
     button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }, editor);
   const [x, y] = await evaluate(editor, `(() => {
@@ -388,13 +390,13 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   const after = (predicate, label) => until(state, predicate, label);
   const command = (type, fields) => evaluate(view,
     'chrome.runtime.sendMessage(' + JSON.stringify({ target: 'worker', type, sessionId: initial.session.id, ...fields }) + ')');
-  await click(view, '#settings-tab');
-  await click(view, '[data-home-section=equalizer]');
-  await click(view, '[data-home-section=pitch]');
-  await click(view, '#home-tab');
-  assert.equal(await evaluate(view, "document.querySelector('#home-pitch').hidden && document.querySelector('#home-equalizer').hidden"), true);
+  await click(view, '#nav-shape');
+  await evaluate(view, "for (const id of ['tone', 'pitch']) { const pin = document.querySelector('[data-pin=' + id + ']'); if (pin.checked) pin.click(); }");
+  await until(() => evaluate(view, "chrome.storage.local.get('moodshiftHomeLayout').then(data => data.moodshiftHomeLayout?.equalizer === false && data.moodshiftHomeLayout?.pitch === false)"), Boolean, 'Pins cleared');
+  await click(view, '#nav-listen');
+  await until(() => evaluate(view, "!document.querySelector('#pinned-controls #pitch-value') && !document.querySelector('#pinned-controls #eq-enabled')"), Boolean, 'Hidden controls');
   await until(measure, signal => toneMatches(signal, 3), 'Hidden controls keep processing');
-  await click(view, '#settings-tab');
+  await click(view, '#nav-shape');
   assert.equal(await evaluate(view, "document.querySelector('#settings-pitch #pitch-value').value"), '3');
   assert.equal(await evaluate(view, "document.querySelector('#settings-equalizer #eq-preset').value"), saved.id);
 

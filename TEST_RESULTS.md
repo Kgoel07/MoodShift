@@ -1,3 +1,23 @@
+# UI redesign verification
+
+December 10, 2026. The results in this section cover the new interface on Windows and Chrome 158. The earlier results below describe prior revisions.
+
+| Check | Result |
+| --- | --- |
+| Dependency install, TypeScript, development and production builds | PASS (automated) |
+| Vitest and the local stem helper tests | PASS (automated). 136 Vitest cases and 9 Python cases. |
+| Production Chrome redesign harness | PASS (automated). Real tab audio, A/B, meter, reset isolation, chip focus, setting migration and pin writes. Four pages tested at 320, 360, 375, 400 and 500 pixels. Also opened Domain Expansion and voice. |
+| Audio, tuning and command regressions in Chrome | PASS (automated). Captured stereo pitch, rendered EQ, reverb tails, side panel closure and reopen, saved tuning and local sound preferences. Text and voice response handling used mocked Gemini, with Chrome recording from a fake input device. |
+| LRCLIB, Songle and local chords | PASS (automated). Real LRCLIB synchronization and Songle chords, including timing and diagrams. Separately verified local estimates on captured generated audio. A combined YouTube retry encountered a pre-roll and was split into individual runs. |
+| Stem separation | PASS (automated). Existing local model/helper produced real separated PCM and recovered when disconnected, on an authorized local fixture. |
+| Preset recall | PASS (automated). Saved mix survived a Chrome restart and restored its settings offline. |
+| Local proxy health | PASS (automated). HTTP 200. |
+| Cloud stem authorization, live Gemini, hardware microphone, listening by ear, and macOS | NOT RUN for this redesign. |
+
+The Listen and Tone screenshots were rendered in the production build and compared against the two supplied reference pages. The captured fixture supplies live signal and settings without displaying illustrative song data. The header menu adds access to Settings and Stop. Tone adds a collapsed six-band editor.
+
+To repeat the screenshot and layout test, set `MOODSHIFT_REDESIGN_TEST=1`, `MOODSHIFT_EXTENSION_PATH` to the test build directory, and optionally `MOODSHIFT_SCREENSHOT_DIR`. Run `node tests/chrome-smoke.mjs` with Chrome installed.
+
 # MoodShift test results
 
 November 14, 2026 · Windows · Node.js 22.20.0 · Chrome 157.0.8103.52

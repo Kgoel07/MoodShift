@@ -13,7 +13,7 @@ const correctionKey = 'lyricsCorrections';
 type Correction = { title: string; artist: string };
 const now = () => performance.timeOrigin + performance.now();
 
-export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlayback | null, offset: number) => void) {
+export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlayback | null, offset: number, nextLine?: LyricLine) => void) {
   const form = root.querySelector<HTMLFormElement>('#lyrics-search')!;
   const options = root.querySelector<HTMLDetailsElement>('#lyric-options')!;
   const details = root as HTMLDetailsElement;
@@ -89,7 +89,8 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
     const automatic = timing?.playoutSeconds ?? 0;
     const basePosition = timeline.position(playback, now(), automatic);
     const aligned = { ...playback, position: calibratedLyricsPosition(playback, basePosition, correction) };
-    onPlayback(aligned, 0);
+    const nextLine = aligned.ad || aligned.position < 0 ? undefined : lines.find(line => line.text && line.time > aligned.position);
+    onPlayback(aligned, 0, nextLine);
     if (captionFallback) {
       const caption = currentCaptions(playback.captions ?? [], aligned.position);
       const available = !!playback.captions?.length;

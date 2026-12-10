@@ -44,7 +44,8 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal(await evaluate(panel, "document.querySelector('#status').textContent"), 'MoodShift generated triad fixture');
   await until(() => evaluate(panel, "document.querySelector('#lyrics-viewport').textContent"), text => text.includes('Caption from the playing tab.'),
     'Page caption fallback on a non-YouTube player', 60);
-  await click(panel, '#settings-tab');
+  await click(panel, '#nav-lyrics');
+  await click(panel, '#view-tab-chords');
   await evaluate(panel, "document.querySelector('#chords').open = true");
   await until(() => evaluate(panel, "document.querySelector('#chord-current').textContent"), value => value === 'C', 'C major from actual captured non-YouTube audio');
   assert.match(await evaluate(panel, "document.querySelector('#chords-status').textContent"), /Live chord estimates/);
@@ -55,7 +56,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
     field.value = ${JSON.stringify(String(value))}; field.dispatchEvent(new Event('change', { bubbles: true }));
   }`);
   const submit = async (text, actions, unsupported = []) => {
-    await click(panel, '#home-tab');
+    await click(panel, '#nav-listen');
     await evaluate(panel, `window.commandFetch ??= window.unmockedFetch ?? window.fetch.bind(window);
       window.fetch = async (url, init) => {
       window.commandRequest = { path: new URL(url).pathname, data: JSON.parse(init.body) };
@@ -169,7 +170,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal(state.effects.bassDb, 2);
   assert.equal(state.effects.reverbMix, 0);
   assert.ok(state.tuning.eq.bands.some(band => band.frequency === 200 && band.gain === 4 && band.q === 2.4));
-  await until(() => evaluate(panel, `document.querySelector('#home-pitch').contains(document.querySelector('#pitch-control'))
+  await until(() => evaluate(panel, `document.querySelector('[data-pin=pitch]').checked
     && !document.querySelector('#lyrics-follow').checked && !document.querySelector('#chords').open`), Boolean, 'Voice updates shared Display controls');
   const revision = state.revision;
   await evaluate(voice, "voiceProbe.result = { actions: [], summary: 'That adjustment is unavailable.', unsupported: ['Isolate drums'] }");
