@@ -1,5 +1,5 @@
 import { AudioEngine } from './audio-engine';
-import { AudioFeaturesMeter } from './audio-features';
+import { AudioFeaturesMeter, SpectrumMeter } from './audio-features';
 import { StemStream } from './stem-stream';
 import { EqSpectrum } from './eq-spectrum';
 import { LiveChordAnalyzer } from './live-chord-analysis';
@@ -9,7 +9,7 @@ import { deployment } from './shared/deployment';
 import { changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
 import { applyPatch, neutralEffects, type AudioEffectState } from './shared/effects';
 import { changeReverb, defaultReverb, validateReverb, type ReverbSettings, type ReverbSpeed, type ReverbState } from './shared/reverb';
-import { meterChannel, statusChanged, type AudioMessage, type MeterUpdate, type Reply } from './shared/messages';
+import { visualMeterPort, meterChannel, statusChanged, type AudioMessage, type MeterUpdate, type Reply } from './shared/messages';
 import { silentFeatures, type AudioFeatures, type CaptureSession, type CaptureStatus, type MonitorMode, type StemStatus } from './shared/types';
 
 interface LiveCapture {
@@ -18,6 +18,7 @@ interface LiveCapture {
   context: AudioContext;
   engine?: AudioEngine;
   timer?: ReturnType<typeof setInterval>;
+  visualizer?: SpectrumMeter;
   effects: AudioEffectState;
   revision: number;
   monitor: MonitorMode;
@@ -47,7 +48,34 @@ function removeChordPort(capture: LiveCapture, port: chrome.runtime.Port): void 
   chords.disconnect();
 }
 
+const visualListeners = new Set<chrome.runtime.Port>();
+let visualTimer: ReturnType<typeof setInterval> | undefined;
+
+function syncVisualizer(): void {
+  const active = Boolean(live?.visualizer && visualListeners.size);
+  if (!active) {
+    clearInterval(visualTimer);
+    visualTimer = undefined;
+    return;
+  }
+  visualTimer ??= setInterval(() => {
+    const capture = live;
+    if (!capture?.visualizer) return;
+    const bands = capture.visualizer.sample(!capture.session.muted && capture.context.state === 'running');
+    for (const port of visualListeners) {
+      try { port.postMessage({ sessionId: capture.session.id, bands }); } catch { visualListeners.delete(port); }
+    }
+    if (!visualListeners.size) syncVisualizer();
+  }, 50);
+}
+
 chrome.runtime.onConnect.addListener(port => {
+  if (port.name === visualMeterPort && port.sender?.url === chrome.runtime.getURL('sidepanel.html')) {
+    visualListeners.add(port);
+    port.onDisconnect.addListener(() => { visualListeners.delete(port); syncVisualizer(); });
+    syncVisualizer();
+    return;
+  }
   const capture = live;
   if (!capture?.engine || port.name !== liveChordPort + capture.session.id
     || port.sender?.url !== chrome.runtime.getURL('sidepanel.html')) return;
@@ -63,7 +91,7 @@ function timing(capture: LiveCapture): AudioTiming {
   const { engine, context, stem, monitor, stemStream } = capture;
   const pitch = engine?.pitchPlayback ?? { phase: 'bypass', latencySeconds: 0 } as const;
   const stemSeconds = stem.phase === 'active' && monitor === 'modified' ? stemStream?.playoutDelay ?? deployment.stemDelaySeconds : 0;
-  const processingSeconds = stemSeconds + pitch.latencySeconds;
+  const processingSeconds = monitor === 'modified' ? stemSeconds + pitch.latencySeconds + 0.006 : 0;
   return { sampleRate: context.sampleRate, pitch, stemSeconds, processingSeconds,
     playoutSeconds: playoutDelay(context.state === 'running', processingSeconds, context.baseLatency, context.outputLatency) };
 }
@@ -82,6 +110,7 @@ async function stop(sessionId: string, error?: string): Promise<void> {
   const { engine, stream, context, timer, stemStream, chords } = live;
   const capture = live;
   live = undefined;
+  syncVisualizer();
   capture.chords = undefined;
   chords?.disconnect();
   chords?.ports.forEach(port => port.disconnect());
@@ -106,7 +135,7 @@ async function releaseSpeed(capture: LiveCapture): Promise<void> {
 }
 
 async function syncSpeed(capture: LiveCapture, restart = false): Promise<void> {
-  if (capture.effects.reverbMix === 0 || capture.reverb.preset !== 'slowed') { await releaseSpeed(capture); return; }
+  if (capture.monitor === 'original' || capture.effects.reverbMix === 0 || capture.reverb.preset !== 'slowed') { await releaseSpeed(capture); return; }
   if (restart) await releaseSpeed(capture);
   if (capture.speedOwner) return;
   const owner = capture.speedOwner = crypto.randomUUID();
@@ -212,6 +241,8 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
       } else statusChanged();
     });
     const meter = new AudioFeaturesMeter(live.engine.analyser, context.sampleRate);
+    capture.visualizer = new SpectrumMeter(live.engine.analyser, context.sampleRate);
+    syncVisualizer();
     capture.timer = setInterval(() => {
       capture.features = context.state === 'running' ? meter.sample() : silentFeatures;
       const audioTiming = timing(capture);
@@ -260,6 +291,7 @@ async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>):
     resetStem(capture);
     capture.monitor = 'modified';
     engine.setMonitor('modified');
+    await syncSpeed(capture);
     return { ok: true, status: read() };
   }
   if (mode !== 'vocals' && mode !== 'instrumental') return { ok: false, message: 'Unsupported stem mode.' };
@@ -305,6 +337,7 @@ async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>):
     capture.monitor = 'modified';
     engine.setStemActive(true);
     engine.setMonitor('modified');
+    await syncSpeed(capture);
     await new Promise(resolve => setTimeout(resolve, 60));
     if (live !== capture || request !== capture.stemRequest) return { ok: false, message: 'Stem selection changed.' };
     if (capture.context.state !== 'running') {
@@ -364,6 +397,7 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
         if (capture.monitor !== message.monitor) capture.revision++;
         capture.engine.setMonitor(message.monitor);
         capture.monitor = message.monitor;
+        await syncSpeed(capture);
       } else {
         if (message.title !== undefined) capture.session.title = message.title;
         if (message.platform !== undefined) capture.session.platform = message.platform;

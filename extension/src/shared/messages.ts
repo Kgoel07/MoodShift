@@ -56,3 +56,6 @@ export function statusChanged(): void {
   void chrome.runtime.sendMessage({ target: 'panel', type: 'STATUS_CHANGED' } satisfies StatusChanged)
     .catch(() => undefined); // The panel can be closed.
 }
+
+export const visualMeterPort = 'moodshift-visual-meter';
+export type VisualMeterFrame = { sessionId: string; bands: number[] };

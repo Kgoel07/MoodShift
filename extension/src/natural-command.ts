@@ -63,7 +63,10 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
     const signal = AbortSignal.any([options.signal, deadline]);
     try {
       const command = { ...request, controls: {
-        ...settings, savedAudio: names(saved.audio), savedEq: names(saved.eq), youtubeWatch: session.platform === 'youtube',
+        ...settings,
+        // Wire compatibility with the deployed full-featured API. No local layout is read or sent.
+        display: { ...settings.display, home: { lyrics: true, stems: true, equalizer: true, pitch: false, reverb: false, controls: false, presets: false } },
+        savedAudio: names(saved.audio), savedEq: names(saved.eq), youtubeWatch: session.platform === 'youtube',
       } };
       let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
         : await apiRequest('/api/interpret/v2', { ...command, prompt }, signal);

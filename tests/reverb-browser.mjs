@@ -64,7 +64,14 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
       createConvolver() { const node = super.createConvolver(); window.reverbNodes.push(node);
         const disconnect = node.disconnect.bind(node); node.disconnect = (...args) => { node.testDisconnected = true; return disconnect(...args); }; return node; }
       createMediaStreamSource(stream) { const node = super.createMediaStreamSource(stream); window.reverbInput = node; return node; }
-      createDynamicsCompressor() { const node = super.createDynamicsCompressor(); window.reverbLimiter = node; return node; }
+      createGain() {
+        const node = super.createGain(), connect = node.connect.bind(node);
+        node.connect = (destination, ...rest) => {
+          if (destination === this.destination) window.reverbOutput = node;
+          return connect(destination, ...rest);
+        };
+        return node;
+      }
     };`);
   await evaluate(page, "document.querySelector('audio').play()");
   await send('Extensions.triggerAction', { id, targetId: tab });
@@ -72,7 +79,7 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
   const initial = await until(state, value => value.phase === 'capturing' && value.session.title === 'Reverb local audio' && value.features.rms > 0.001, 'Local file capture');
   await evaluate(audio, `window.reverbInputMeter = window.reverbContexts[0].createAnalyser();
     window.reverbOutputMeter = window.reverbContexts[0].createAnalyser();
-    window.reverbInput.connect(window.reverbInputMeter); window.reverbLimiter.connect(window.reverbOutputMeter);
+    window.reverbInput.connect(window.reverbInputMeter); window.reverbOutput.connect(window.reverbOutputMeter);
     window.readReverbSignal = () => {
       const rms = analyser => { const samples = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(samples);
         return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length); };
@@ -111,6 +118,9 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
   await evaluate(view, "document.querySelector('[data-mode=original]').click()");
   await until(state, value => value.monitor === 'original', 'Original plus reverb');
   assert.equal((await state()).effects.reverbMix, 0.19);
+  await wait(160);
+  const original = await evaluate(audio, 'readReverbSignal()');
+  assert.ok(Math.abs(original.input - original.output) < 0.00001, 'Original bypasses configured reverb');
   if (process.env.MOODSHIFT_REVERB_STEMS) {
     await startStemHelper(id);
     for (const mode of ['instrumental', 'vocals', 'full']) {
@@ -123,11 +133,14 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
     await stopStemHelper();
     console.log('Reverb with real stem worker/worklet routing passed using half-gain PCM protocol fixture; no AI separation was tested.');
   }
-  await evaluate(page, "document.querySelector('audio').currentTime = 2.1");
-  await wait(300);
+  await evaluate(view, "document.querySelector('[data-mode=modified]').click()");
+  await until(state, value => value.monitor === 'modified', 'Reverb restored');
+  await evaluate(page, "document.querySelector('audio').currentTime = 2.04");
+  const measureTail = () => evaluate(audio, 'readReverbSignal()');
+  await until(measureTail, value => value.input > 0.01 && value.output > 0.01, 'Captured reverb fixture excites the filter');
   await evaluate(page, "document.querySelector('audio').pause()");
-  await wait(140);
-  const pausedSignal = await until(() => evaluate(audio, 'readReverbSignal()'), value => value.input < 0.000001, 'Paused samples reach the captured graph');
+  const pausedSignal = await until(measureTail, value => value.input < 0.000001 && value.output > 0.000001,
+    'Reverb remains on the output after the captured input is silent');
   assert.ok(pausedSignal.output > 0.000001,
     'The actual captured-audio pipeline must produce a reverb tail after its source becomes silent: ' + JSON.stringify(pausedSignal));
   console.log('Captured-audio output tail after pause:', pausedSignal);

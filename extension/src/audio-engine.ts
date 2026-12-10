@@ -15,21 +15,20 @@ export class AudioEngine {
   readonly analyser = this.track(this.context.createAnalyser());
   private readonly original = this.gain(0);
   private readonly modified = this.gain(1);
+  private readonly limiter = this.track(this.context.createDynamicsCompressor());
   private readonly master = this.gain(1);
-  private readonly monitorOut = this.gain(1);
+  private readonly processed = this.gain(1);
   private readonly pitchOut = this.gain(1);
   readonly equalizerOutput = this.gain(1);
-  private readonly pitch = new PitchStage(this.context, this.monitorOut, this.pitchOut,
+  private readonly pitch = new PitchStage(this.context, this.processed, this.pitchOut,
     chrome.runtime.getURL('pitch-processor.mjs'), this.onTimingChange);
   private readonly equalizer = new EqualizerStage(this.context, this.pitchOut, this.equalizerOutput);
-  private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.master);
+  private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.limiter);
   private tuning?: TuningSettings;
   private reverbSettings: ReverbSettings = { ...defaultReverb };
   private readonly fullInput = this.gain(1);
   private readonly stemInput = this.gain(0);
   private activeStem = false;
-  private monitor: MonitorMode = 'modified';
-  private resyncUntil = 0;
   private readonly outputGain = this.gain(1);
   private readonly bass = this.filter('lowshelf', 150);
   private readonly treble = this.filter('highshelf', 4000);
@@ -54,14 +53,15 @@ export class AudioEngine {
   constructor(private readonly context: AudioContext, private readonly stream: MediaStream,
     private readonly onTimingChange: () => void) {
     this.source.connect(this.analyser);
-    this.source.connect(this.original).connect(this.monitorOut);
-    const limiter = this.track(context.createDynamicsCompressor());
+    this.source.connect(this.original).connect(this.master);
+    const limiter = this.limiter;
     limiter.threshold.value = -3;
     limiter.knee.value = 0;
     limiter.ratio.value = 16;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.12;
-    this.master.connect(limiter).connect(context.destination);
+    limiter.connect(this.modified).connect(this.master);
+    this.master.connect(context.destination);
 
     this.source.connect(this.fullInput).connect(this.bass).connect(this.treble);
     this.stemInput.connect(this.bass);
@@ -85,7 +85,7 @@ export class AudioEngine {
     this.delay.delayTime.value = 0.01;
     this.effectsInput.connect(this.delaySend).connect(this.delay).connect(this.delayReturn).connect(this.outputGain);
     this.delay.connect(this.feedback).connect(this.delay);
-    this.outputGain.connect(this.modified).connect(this.monitorOut);
+    this.outputGain.connect(this.processed);
   }
 
   private track<T extends AudioNode>(node: T): T {
@@ -127,13 +127,11 @@ export class AudioEngine {
   }
 
   setMonitor(mode: MonitorMode): void {
-    this.monitor = mode;
-    if (this.activeStem || this.context.currentTime < this.resyncUntil) {
-      this.resync(this.original.gain, this.modified.gain, mode === 'original');
-      return;
+    const now = this.context.currentTime;
+    for (const [gain, active] of [[this.original.gain, mode === 'original'], [this.modified.gain, mode === 'modified']] as const) {
+      gain.cancelAndHoldAtTime(now);
+      gain.linearRampToValueAtTime(active ? 1 : 0, now + 0.04);
     }
-    this.ramp(this.original.gain, mode === 'original' ? 1 : 0);
-    this.ramp(this.modified.gain, mode === 'modified' ? 1 : 0);
   }
 
   connectStem(capture: AudioNode, playback: AudioNode): void {
@@ -149,8 +147,6 @@ export class AudioEngine {
     if (active === this.activeStem) return;
     this.activeStem = active;
     this.resync(this.fullInput.gain, this.stemInput.gain, !active);
-    this.resyncUntil = this.context.currentTime + 0.05;
-    this.resync(this.original.gain, this.modified.gain, this.monitor === 'original');
   }
 
   private resync(first: AudioParam, second: AudioParam, useFirst: boolean): void {

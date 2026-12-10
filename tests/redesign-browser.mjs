@@ -4,15 +4,26 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { resolve } from 'node:path';
 
-export async function checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, full }) {
+export async function checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, full, source }) {
   const panel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Redesigned side panel')).targetId);
   const status = async () => (await evaluate(sw, read)).status;
   const click = selector => evaluate(panel, 'document.querySelector(' + JSON.stringify(selector) + ').click()');
   const query = expression => evaluate(panel, expression);
   const state = await until(status, value => value.phase === 'capturing', 'Redesigned capture');
-  const storage = await query("chrome.storage.local.get('moodshiftHomeLayout')");
-  await query("chrome.storage.local.set({moodshiftHomeLayout:{...(" + JSON.stringify(storage.moodshiftHomeLayout ?? {}) + "),equalizer:false,pitch:true}})");
-  await until(() => query("document.querySelector('[data-pin=pitch]').checked && !document.querySelector('[data-pin=tone]').checked"), Boolean, 'Migrated pin preferences');
+  // Existing profiles can still contain retired layout data.
+  await query("chrome.storage.local.set({moodshiftHomeLayout:{pitch:true},moodshiftDisplayOptions:{lyricsOpen:false}})");
+  assert.equal(await query("Boolean(document.querySelector('[data-pin], #pinned-controls'))"), false);
+  await until(() => query("[...document.querySelectorAll('#segments [data-live]')].length"), count => count > 0, 'Live meter signal');
+  const bands = () => query("[...document.querySelectorAll('#segments span')].map(bar=>bar.style.getPropertyValue('--level')).join(',')");
+  const before = await bands();
+  await evaluate(source, "window.brightTone = tone.createOscillator(); brightTone.frequency.value = 2500; const g = tone.createGain(); g.gain.value = .18; brightTone.connect(g).connect(tone.destination); brightTone.start()");
+  await until(bands, value => value !== before, 'Live meter reacts to a changed spectrum');
+  await evaluate(source, "tone.suspend()");
+  await until(() => query("Boolean(document.querySelector('#segments [data-live]'))"), active => !active, 'Silent meter clears');
+  await evaluate(source, "tone.resume()");
+  const longTitle = 'A long song name (feat. ' + 'Artist & '.repeat(55) + ') ' + 'M'.repeat(180);
+  await evaluate(source, 'document.title = ' + JSON.stringify(longTitle));
+  await until(() => query("document.querySelector('#status').title"), title => title.includes('MMMMM'), 'Complete long title retained in tooltip');
   const update = (type, fields) => query('chrome.runtime.sendMessage(' + JSON.stringify({
     target: 'worker', type, sessionId: state.session.id, ...fields,
   }) + ')');
@@ -48,18 +59,11 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   await query("[...document.querySelectorAll('.applied-chip')].find(chip => chip.textContent.startsWith('Bass')).click()");
   assert.equal(await query('document.activeElement.id'), 'effect-bassDb');
   assert.equal(await query("document.querySelector('#effect-tab-tone').getAttribute('aria-selected')"), 'true');
-  await click('[data-pin=tone]');
-  await until(() => query("chrome.storage.local.get('moodshiftHomeLayout').then(values => values.moodshiftHomeLayout?.equalizer)"), Boolean, 'Pin persisted');
-  await click('#nav-listen');
-  await until(() => query("Boolean(document.querySelector('#pinned-controls #effect-bassDb'))"), Boolean, 'Pinned controls are usable on Listen');
-  await click('#nav-shape');
-  await click('[data-pin=tone]');
-  await until(() => query("chrome.storage.local.get('moodshiftHomeLayout').then(values => values.moodshiftHomeLayout?.equalizer === false)"), Boolean, 'Unpin persisted');
   assert.equal((await status()).effects.bassDb, -4);
   await click('[data-mode=original]');
   await until(status, s => s.monitor === 'original', 'Original monitor');
   await click('#nav-listen');
-  assert.match(await query("document.querySelector('#applied-chips').textContent"), /Bass.*Bypassed/);
+  assert.match(await query("document.querySelector('#applied-chips').textContent"), /Bass.*Bypassed.*Reverb.*Bypassed/);
   await click('[data-mode=modified]');
   await until(status, s => s.monitor === 'modified', 'Modified monitor');
   assert.equal((await status()).session.id, state.session.id);
@@ -75,10 +79,16 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
         scroll.scrollTop = scroll.scrollHeight;
         const after = document.querySelector('#primary-nav').getBoundingClientRect();
         scroll.scrollTop = 0;
-        return { fits: page.scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth,
+        return { fits: page.scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth
+          && document.querySelector('#open-settings').getBoundingClientRect().right <= innerWidth
+          && document.querySelector('[data-mode=modified]').getBoundingClientRect().right <= innerWidth,
           bottom: Math.round(nav.bottom), height: innerHeight, fixed: after.bottom === nav.bottom };
       })()`);
       assert.ok(layout.fits && layout.fixed && Math.abs(layout.bottom - layout.height) <= 1, JSON.stringify({ width, page, layout }));
+      if (width === 375) {
+        await evaluate(source, "document.title = 'Test tone'");
+        await until(() => query("document.querySelector('#status').title"), value => value === 'Test tone', 'Short title restored');
+      }
       if (width === 375) await write(page === 'shape' ? 'tone' : page);
     }
   }
@@ -112,5 +122,5 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   await click('#open-settings');
   await click('#stop');
   await until(status, s => s.phase === 'ready', 'Stop from the settings dialog');
-  console.log('Redesign checks passed: real capture, mood state, A/B, chips, category reset, legacy layout and pin writes, four pages at five widths, editor, voice and Stop.');
+  console.log('Redesign checks passed: real capture, mood state, A/B, chips, category reset, spectrum response and silence, legacy settings, long title containment, four pages at five widths, editor, voice and Stop.');
 }

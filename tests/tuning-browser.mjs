@@ -193,7 +193,16 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     window.audioProbe = { contexts: [], pitchNodes: 0, spectrumReads: 0, spectrumPeak: 0 };
     window.AudioContext = class extends NativeContext {
       constructor(...args) { super(...args); audioProbe.contexts.push(this); }
-      createDynamicsCompressor() { const node = super.createDynamicsCompressor(); audioProbe.limiter = node; return node; }
+      createMediaStreamSource(stream) { const node = super.createMediaStreamSource(stream); audioProbe.input = node; return node; }
+      createGain() {
+        const node = super.createGain();
+        const connect = node.connect.bind(node);
+        node.connect = (destination, ...rest) => {
+          if (destination === this.destination) audioProbe.output = node;
+          return connect(destination, ...rest);
+        };
+        return node;
+      }
     };
     window.AudioWorkletNode = class extends NativeWorklet {
       constructor(context, name, options) {
@@ -220,11 +229,26 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     && s.features.rms > 0.001, 'Stereo source capture');
   await evaluate(audio, `{
     const context = audioProbe.contexts.at(-1), stereo = context.createChannelSplitter(2);
-    audioProbe.limiter.connect(stereo);
+    audioProbe.output.connect(stereo);
     const meters = [0, 1].map(channel => {
       const analyser = context.createAnalyser(); analyser.fftSize = 8192; analyser.smoothingTimeConstant = 0;
       stereo.connect(analyser, channel); return analyser;
     });
+    const dry = context.createAnalyser();
+    const wet = context.createAnalyser();
+    audioProbe.input.connect(dry);
+    audioProbe.output.connect(wet);
+    const reference = new Float32Array(dry.fftSize), observed = new Float32Array(wet.fftSize);
+    audioProbe.compare = () => {
+      dry.getFloatTimeDomainData(reference);
+      wet.getFloatTimeDomainData(observed);
+      let diff = 0, energy = 0;
+      for (let i = 0; i < reference.length; i++) {
+        diff += (reference[i] - observed[i]) ** 2;
+        energy += reference[i] ** 2;
+      }
+      return { difference: Math.sqrt(diff / reference.length), rms: Math.sqrt(energy / reference.length) };
+    };
     const wave = new Float32Array(8192), bins = new Float32Array(4096);
     audioProbe.measure = () => meters.map(analyser => {
       analyser.getFloatTimeDomainData(wave);
@@ -256,12 +280,6 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     const input = document.querySelector(${JSON.stringify(selector)});
     input.value = ${JSON.stringify(String(value))}; input.dispatchEvent(new Event('change', { bubbles: true }));
   }`);
-  await until(() => evaluate(view, "document.querySelector('[data-pin=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
-  await click(view, '#nav-shape');
-  await until(() => evaluate(view, "!document.querySelector('#pitch-control fieldset').disabled"), Boolean, 'Tuning status loaded');
-  await evaluate(view, "if (!document.querySelector('[data-pin=pitch]').checked) document.querySelector('[data-pin=pitch]').click()");
-  await click(view, '#nav-listen');
-  await until(() => evaluate(view, "Boolean(document.querySelector('#pinned-controls #pitch-value'))"), Boolean, 'Pitch pinned to Listen');
   assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('#presets button strong')].map(label => label.textContent)"), ['Dreamy', 'Warm', 'Underwater', 'Bass Boost']);
   await evaluate(view, `document.querySelector('#pitch-control').open = true;
     document.querySelector('#equalizer').open = true; window.tuningRequests = 0;
@@ -279,12 +297,12 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   assert.equal(await evaluate(page, "document.querySelector('audio').playbackRate"), 1);
   await wait(220); // Fill the analyser window with the settled shift before measuring bypass.
   await checkPitchTransition(() => click(view, '#pitch-enabled'));
-  await until(state, s => !s.tuning.pitch.enabled && s.tuning.pitch.semitones === -3 && s.audioTiming.processingSeconds === 0, 'Pitch bypass preserves value');
+  await until(state, s => !s.tuning.pitch.enabled && s.tuning.pitch.semitones === -3 && s.audioTiming.processingSeconds === 0.006, 'Pitch bypass preserves value');
   await until(measure, signal => toneMatches(signal, 0), 'Disable returns dry audio');
   await checkPitchTransition(() => click(view, '#pitch-enabled'));
   await until(measure, signal => toneMatches(signal, -3), 'Re-enabled pitch returns the same shift');
   await checkPitchTransition(() => click(view, '#pitch-reset'));
-  await until(state, s => s.tuning.pitch.semitones === 0 && s.audioTiming.processingSeconds === 0, 'Reset clears pitch latency');
+  await until(state, s => s.tuning.pitch.semitones === 0 && s.audioTiming.processingSeconds === 0.006, 'Reset clears pitch latency');
   await until(measure, signal => toneMatches(signal, 0) && signal.every(ch => ch.jump < 0.04), 'Smooth return to dry stereo');
   console.log('Live captured stereo pitch frequencies:', JSON.stringify({ up: up.map(ch => ch.hz), down: down.map(ch => ch.hz) }));
   await setPitch(3);
@@ -391,11 +409,8 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   const command = (type, fields) => evaluate(view,
     'chrome.runtime.sendMessage(' + JSON.stringify({ target: 'worker', type, sessionId: initial.session.id, ...fields }) + ')');
   await click(view, '#nav-shape');
-  await evaluate(view, "for (const id of ['tone', 'pitch']) { const pin = document.querySelector('[data-pin=' + id + ']'); if (pin.checked) pin.click(); }");
-  await until(() => evaluate(view, "chrome.storage.local.get('moodshiftHomeLayout').then(data => data.moodshiftHomeLayout?.equalizer === false && data.moodshiftHomeLayout?.pitch === false)"), Boolean, 'Pins cleared');
   await click(view, '#nav-listen');
-  await until(() => evaluate(view, "!document.querySelector('#pinned-controls #pitch-value') && !document.querySelector('#pinned-controls #eq-enabled')"), Boolean, 'Hidden controls');
-  await until(measure, signal => toneMatches(signal, 3), 'Hidden controls keep processing');
+  await until(measure, signal => toneMatches(signal, 3), 'Navigation keeps processing');
   await click(view, '#nav-shape');
   assert.equal(await evaluate(view, "document.querySelector('#settings-pitch #pitch-value').value"), '3');
   assert.equal(await evaluate(view, "document.querySelector('#settings-equalizer #eq-preset').value"), saved.id);
@@ -409,7 +424,7 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await after(s => s.effects.reverbMix === 0.28 && s.tuning.eq.enabled, 'Pitch + EQ + reverb');
   await until(measure, audible, 'All effects output');
   await click(view, '#pitch-enabled');
-  await after(s => s.audioTiming.processingSeconds === 0 && s.effects.reverbMix === 0.28 && s.tuning.eq.enabled, 'EQ + reverb');
+  await after(s => s.audioTiming.processingSeconds === 0.006 && s.effects.reverbMix === 0.28 && s.tuning.eq.enabled, 'EQ + reverb');
   await until(measure, audible, 'EQ + reverb output');
 
   if (process.env.MOODSHIFT_REVERB_STEMS) {
@@ -420,7 +435,7 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     const vocals = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'vocals'
       && s.audioTiming.pitch.phase === 'active', 'Vocals + pitch + EQ', 60);
     assert.equal(vocals.audioTiming.stemSeconds, 2.8);
-    assert.ok(Math.abs(vocals.audioTiming.processingSeconds - 2.9) < 1e-9);
+    assert.ok(Math.abs(vocals.audioTiming.processingSeconds - 2.906) < 1e-9);
     assert.ok(vocals.tuning.eq.enabled && vocals.effects.reverbMix === 0);
     await until(measure, signal => toneMatches(signal, 3), 'Shifted vocal stem output');
     await click(view, '#pitch-enabled');
@@ -428,13 +443,66 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     assert.equal((await command('SET_STEM', { mode: 'instrumental' })).ok, true);
     const instrumental = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'instrumental'
       && s.effects.reverbMix === 0.24, 'Instrumental + EQ + reverb', 60);
-    assert.equal(instrumental.audioTiming.processingSeconds, 2.8);
+    assert.equal(instrumental.audioTiming.processingSeconds, 2.806);
     assert.ok(instrumental.tuning.eq.enabled);
     await until(measure, audible, 'Instrumental + EQ + reverb output');
     assert.equal((await command('SET_STEM', { mode: 'full' })).ok, true);
     await stopStemHelper();
     console.log('Vocal and instrumental worklet routes and their 2.8 s buffer passed with the test PCM worker.');
   }
+  // Original must be sample-aligned with the captured input after its short transition,
+  // even with pitch/EQ/reverb and every base effect still configured on the other path.
+  await click(view, '#pitch-enabled');
+  await after(s => s.audioTiming.pitch.phase === 'active', 'Combined pitch is active');
+  assert.equal((await command('APPLY_EFFECTS', { patch: {
+    bassDb: 5, trebleDb: -3, highpassHz: 230, lowpassHz: 1950, delayMs: 160,
+    delayMix: 0.22, delayFeedback: 0.18, distortion: 0.21, outputGainDb: -3,
+  } })).ok, true);
+  const loaded = await state();
+  const compare = () => evaluate(audio, 'audioProbe.compare()');
+  await until(compare, signal => signal.difference > 0.01, 'Modified output differs from captured input');
+  assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
+  await until(compare, signal => signal.rms > 0.01 && signal.difference < 0.00001, 'Original matches captured waveform with all effects configured');
+  const original = await state();
+  assert.equal(original.audioTiming.processingSeconds, 0);
+  assert.deepEqual(original.effects, loaded.effects);
+  assert.deepEqual(original.tuning, loaded.tuning);
+  assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
+  await until(compare, signal => signal.difference > 0.01, 'Returning to Modified restores processing');
+  assert.deepEqual((await state()).effects, loaded.effects);
+  const neutralized = {
+    bassDb: 0, trebleDb: 0, highpassHz: 20, lowpassHz: 20000, delayMs: 0,
+    delayMix: 0, delayFeedback: 0, distortion: 0, outputGainDb: 0, reverbMix: 0,
+  };
+  const individual = [
+    ['bass shelf', { bassDb: 6 }], ['treble shelf', { trebleDb: -5 }],
+    ['high-pass', { highpassHz: 1000 }], ['low-pass', { lowpassHz: 600 }],
+    ['echo', { delayMs: 150, delayMix: 0.3, delayFeedback: 0.2 }],
+    ['distortion', { distortion: 0.3 }], ['output gain', { outputGainDb: -7 }],
+    ['reverb', { reverbMix: 0.31 }], ['pitch', {}], ['EQ', {}],
+  ];
+  for (const [effect, patch] of individual) {
+    const configured = {
+      pitch: { ...loaded.tuning.pitch, enabled: effect === 'pitch' },
+      eq: { ...loaded.tuning.eq, enabled: effect === 'EQ' },
+    };
+    assert.equal((await command('APPLY_EFFECTS', { patch: { ...neutralized, ...patch }, tuning: configured })).ok, true);
+    if (effect === 'pitch') await after(s => s.audioTiming.pitch.phase === 'active', 'Isolated pitch becomes active');
+    assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
+    await until(compare, signal => signal.rms > 0.01 && signal.difference < 0.00001, 'Original bypasses ' + effect);
+    assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
+    const restored = await state();
+    assert.deepEqual(restored.effects, { ...neutralized, ...patch });
+    assert.deepEqual(restored.tuning, configured);
+  }
+  assert.equal((await command('APPLY_EFFECTS', { patch: loaded.effects, tuning: loaded.tuning })).ok, true);
+  console.log('Original matched the input waveform with 10 individual effects and with all effects configured.');
+
+  assert.equal((await command('APPLY_EFFECTS', { patch: {
+    bassDb: 0, trebleDb: 0, highpassHz: 20, lowpassHz: 20000, delayMs: 0,
+    delayMix: 0, delayFeedback: 0, distortion: 0, outputGainDb: 0,
+  } })).ok, true);
+  await click(view, '#pitch-enabled');
   await click(view, '#reverb-enabled');
   await click(view, '#eq-enabled');
   assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);
@@ -443,7 +511,8 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await until(measure, signal => toneMatches(signal, 0), 'Original stereo output');
   await click(view, '#eq-enabled');
   await click(view, '#pitch-enabled');
-  await after(s => s.tuning.pitch.enabled && s.tuning.eq.enabled && s.audioTiming.processingSeconds === 0.1, 'Processing restored');
+  assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
+  await after(s => s.tuning.pitch.enabled && s.tuning.eq.enabled && Math.abs(s.audioTiming.processingSeconds - 0.106) < 1e-9, 'Processing restored');
   await evaluate(page, "document.querySelector('audio').pause()");
   await until(state, s => s.features.isSilent, 'Audio paused');
   await until(measure, signal => signal.every(ch => ch.rms < 0.0001), 'Output silent after pause');
@@ -492,5 +561,5 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await send('Target.closeTarget', { targetId: tab });
   await send('Target.closeTarget', { targetId: nextPage.targetId });
   console.log('Effect combinations, unchanged media rate, pause/resume, Home/Settings, panel reopening and tab switching passed.');
-  return evaluate(view, "chrome.storage.local.get(['moodshiftTuning', 'moodshiftEqPresets', 'moodshiftHomeLayout'])");
+  return evaluate(view, "chrome.storage.local.get(['moodshiftTuning', 'moodshiftEqPresets'])");
 }

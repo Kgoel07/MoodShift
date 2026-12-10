@@ -46,7 +46,6 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
     'Page caption fallback on a non-YouTube player', 60);
   await click(panel, '#nav-lyrics');
   await click(panel, '#view-tab-chords');
-  await evaluate(panel, "document.querySelector('#chords').open = true");
   await until(() => evaluate(panel, "document.querySelector('#chord-current').textContent"), value => value === 'C', 'C major from actual captured non-YouTube audio');
   assert.match(await evaluate(panel, "document.querySelector('#chords-status').textContent"), /Live chord estimates/);
   console.log('Cross-platform Chrome capture, Media Session metadata, page captions and local C-major detection passed.');
@@ -153,7 +152,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   };
   const actions = [set('preset', 'Warm'), set('eq.preset', 'bass'), { ...set('eq.frequency', 4), frequency: 200 },
     { ...set('eq.bandwidth', 2.4), frequency: 200 }, set('pitch.semitones', 3), set('reverb.enabled', false),
-    set('home.pitch', true), set('lyrics.follow', false), set('chords.open', false)];
+    set('lyrics.follow', false), set('chords.open', true), set('lyrics.offset', 0.5)];
   await evaluate(voice, `voiceProbe.result = ${JSON.stringify({ actions, summary: 'Warm, EQ and pitch applied.', unsupported: [] })}`);
   await say();
   assert.match(await until(voiceStatus, text => /^Applied ✓/.test(text), 'Spoken command applied'), /^Applied/);
@@ -170,8 +169,8 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal(state.effects.bassDb, 2);
   assert.equal(state.effects.reverbMix, 0);
   assert.ok(state.tuning.eq.bands.some(band => band.frequency === 200 && band.gain === 4 && band.q === 2.4));
-  await until(() => evaluate(panel, `document.querySelector('[data-pin=pitch]').checked
-    && !document.querySelector('#lyrics-follow').checked && !document.querySelector('#chords').open`), Boolean, 'Voice updates shared Display controls');
+  await until(() => evaluate(panel, `!document.querySelector('#lyrics-follow').checked
+    && !document.querySelector('#view-chords').hidden && Number(document.querySelector('#lyrics-offset').value) === 0.5`), Boolean, 'Voice updates shared Display controls');
   const revision = state.revision;
   await evaluate(voice, "voiceProbe.result = { actions: [], summary: 'That adjustment is unavailable.', unsupported: ['Isolate drums'] }");
   await say();
@@ -205,7 +204,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.match(await submit('Reset the whole audio mix', [{ control: 'audio.reset', operation: 'reset' }]), /^Applied ✓/);
   state = await capture();
   assert.equal(state.session.id, initial.session.id);
-  assert.equal(state.audioTiming.processingSeconds, 0);
+  assert.equal(state.audioTiming.processingSeconds, 0.006);
   assert.equal(state.stem.mode, 'full');
   assert.equal(state.tuning.eq.bands.length, 6);
   assert.equal(state.tuning.pitch.semitones, 0);

@@ -1,14 +1,8 @@
 
-import { observeDisplay, setDisplay } from './display-client';
-import { readHomeLayout, type HomeSection } from './shared/home-layout';
+import { observeDisplay } from './display-client';
 
 const pageKey = 'moodshiftPanelPage';
 const effectKey = 'moodshiftShapeEffect';
-const pinKeys: Record<string, HomeSection> = {
-  tone: 'equalizer', space: 'reverb', pitch: 'pitch', grit: 'controls',
-  stems: 'stems',
-};
-
 function tabs(root: HTMLElement, change: (id: string) => void) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   function select(id: string, focus = false): void {
@@ -38,54 +32,13 @@ function tabs(root: HTMLElement, change: (id: string) => void) {
 
 export function mountPanelTabs(onView: (listen: boolean) => void) {
   const scroll = document.querySelector<HTMLElement>('.page-scroll')!;
-  const pinnedRoot = document.querySelector<HTMLElement>('#pinned-controls')!;
-  const footerStatus = document.querySelector('#feedback')!;
   const scrollPositions = new Map<string, number>();
   let page = 'page-listen';
   let effect = 'shape-tone';
-  let layout = readHomeLayout(undefined);
-  const pins = [...document.querySelectorAll<HTMLInputElement>('[data-pin]')].map(toggle => {
-    const name = toggle.dataset.pin!;
-    const key = pinKeys[name];
-    const controls = document.getElementById('effect-content-' + name)!;
-    const slot = controls.parentElement!;
-    const card = document.createElement('details');
-    card.className = 'pinned-effect';
-    const label = document.createElement('summary');
-    label.textContent = toggle.parentElement!.textContent!.trim().replace(/^Pin | to Listen$/g, '');
-    card.append(label);
-    pinnedRoot.append(card);
-    toggle.addEventListener('change', async () => {
-      const checked = toggle.checked;
-      toggle.disabled = true;
-      try {
-        await setDisplay('home.' + key, checked);
-        layout[key] = checked;
-      } catch {
-        footerStatus.textContent = 'Couldn’t save the pinned control. Try again.';
-      } finally {
-        toggle.disabled = false;
-        placeControls();
-      }
-    });
-    return { toggle, key, controls, slot, card };
-  });
-
-  function placeControls(): void {
-    for (const { toggle, key, controls, slot, card } of pins) {
-      const checked = layout[key];
-      toggle.checked = checked;
-      card.hidden = !checked;
-      const target = checked && page === 'page-listen' ? card : slot;
-      if (controls.parentElement !== target) target.append(controls);
-    }
-  }
-
   const primary = tabs(document.querySelector('#primary-nav')!, id => {
     if (id !== page) {
       scrollPositions.set(page, scroll.scrollTop);
       page = id;
-      placeControls();
       scroll.scrollTop = scrollPositions.get(id) ?? 0;
     }
     localStorage.setItem(pageKey, id);
@@ -97,7 +50,6 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
     localStorage.setItem(effectKey, id);
   });
   const lyrics = tabs(document.querySelector('#lyric-tabs')!, id => {
-    if (id === 'view-chords') (document.querySelector('#chords') as HTMLDetailsElement).open = true;
     scroll.scrollTop = 0;
   });
 
@@ -105,14 +57,19 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
   document.querySelector('#open-settings')!.addEventListener('click', () => dialog.showModal());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   document.querySelector('#stop')!.addEventListener('click', () => dialog.close());
-  observeDisplay(settings => {
-    layout = settings.home;
-    placeControls();
-    for (const { toggle } of pins) toggle.disabled = false;
-  });
-
   shape.select(localStorage.getItem(effectKey) ?? 'shape-tone');
   primary.select(localStorage.getItem(pageKey) ?? 'page-listen');
+  let previous: { lyricsOpen: boolean; chordsOpen: boolean } | undefined;
+  observeDisplay(settings => {
+    const destination = previous && (
+      settings.chordsOpen !== previous.chordsOpen ? (settings.chordsOpen ? 'view-chords' : 'view-words')
+        : settings.lyricsOpen !== previous.lyricsOpen ? (settings.lyricsOpen ? 'view-words' : 'view-chords') : undefined);
+    previous = settings;
+    if (destination) {
+      primary.select('page-lyrics');
+      lyrics.select(destination);
+    }
+  });
   return {
     openEffect(name: string, target?: string) {
       primary.select('page-shape');

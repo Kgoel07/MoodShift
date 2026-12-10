@@ -66,7 +66,7 @@ export function youtubeVideoId(url: URL): string | undefined {
 
 export function normalizeSongTitle(value: string): string {
   return value.replace(/\s*[-–—|]\s*(?:YouTube(?: Music)?|Spotify|SoundCloud)\s*$/i, '')
-    .replace(/\s*[[(](?:official\s+(?:music\s+video|audio|video|lyric(?:s)?\s+video)|music\s+video|lyric(?:s)?\s+video|lyrics|visuali[sz]er|hd|4k)[\])]\s*/gi, ' ')
+    .replace(/\s*[[(](?:official\s+(?:music\s+video|audio|video|lyric(?:s)?\s+video)|music\s+video|lyric(?:s)?\s+video|lyrics|visuali[sz]er|hd|4k(?:\s+remaster(?:ed)?)?)[\])]\s*/gi, ' ')
     .replace(/\s+[-–—|]\s+(?:official\s+(?:music\s+video|video|audio)|(?:song\s+)?lyrics)\s*$/i, '')
     .replace(/\s+/g, ' ').trim();
 }

@@ -11,7 +11,7 @@ MoodShift applies live pitch shifting, EQ, filters, reverb, echo, and distortion
 5. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose `extension/dist`. Pin MoodShift from Chrome’s Extensions menu for quick access.
 6. Play authorized audio on YouTube. Click the MoodShift icon **from the playing tab** and look for its title and signal in the side panel. Try **Dreamy**, then a prompt such as “Make it warmer and more dreamy.” Press Enter or click **Apply**. Shift+Enter adds a line break. Try **Original**, **Modified**, then **Stop processing**.
 
-Open the panel from Chrome’s side panel menu to inspect the existing session. Use the toolbar icon on a different source tab to switch capture. **Reset** in **Audio Controls** restores neutral values for those controls. **Original** plays the full captured mix with its own path through any enabled Pitch, Equalizer, and Reverb. For a dry comparison, select **Original** and turn off those three effects.
+Open the panel from Chrome’s side panel menu to inspect the existing session. Use the toolbar icon on a different source tab to switch capture. **Reset** in **Audio Controls** restores neutral values for those controls. **Original** sends the captured mix directly to the output. **Modified** restores all configured effects, including pitch, EQ, reverb, echo and the selected mix.
 
 ## Pitch and Equalizer
 
@@ -19,7 +19,7 @@ Open the panel from Chrome’s side panel menu to inspect the existing session. 
 2. Open **Shape → Tone → Six-band equalizer**. Adjust the six sliders or pick **Balanced**, **Bass Boost**, **Vocal Clarity**, **Warm**, or **Bright**. Each band supports −12 to +12 dB. **Enable EQ** bypasses or restores the current curve. **Reset EQ** returns to the six flat bands and clears any added points.
 3. Click **⛶ Domain Expansion** to open a larger editor in a Chrome tab. Drag a point to change frequency and gain, or use the frequency, gain, and bandwidth (Q) fields for exact values. Use the arrow keys with a point focused to move it. Click the graph or **Add point** to add up to twelve custom points. Select one and use **Remove point** to delete it. The graph shows the cascade’s frequency response over the live spectrum. Large overlapping boosts may trigger automatic headroom in the curve.
 4. Open **Save an EQ preset**, enter a name, and click **Save preset**. Recall it from either EQ view. The preset includes the six base bands and any added points with their frequency, gain, and Q. **My Presets** can save a full mix that includes Pitch and EQ settings.
-5. Use **Shape → Pin to Listen** to set which controls appear on Home. Close Domain Expansion or the panel while playback is running, then reopen it to check that the shared settings persist. Pitch, EQ, and Home visibility also persist across Chrome restarts.
+5. Select an active setting in **Listen → Now applied** to jump to its control in Shape. Pitch and EQ settings survive browser restarts.
 
 Pitch uses the packaged Signalsmith Stretch AudioWorklet with stereo processing. Its measured algorithmic delay is 100 ms at 44.1 and 48 kHz for a nonzero setting. Lyrics and chords account for this delay automatically. Pitch at zero takes the dry path. The capture can run through optional live stem separation, Pitch, Equalizer, and Reverb in the same local audio graph. [Signalsmith Stretch Web documentation](https://github.com/Signalsmith-Audio/signalsmith-stretch/blob/main/web/release/README.md)
 
@@ -29,7 +29,7 @@ For a listening check, try vocals and percussion at ±3 and ±6 semitones, then 
 
 Open **Shape → Space** and choose **Dreamy Reverb**, **Concert Hall**, or **Slowed + Reverb**. Adjust **Reverb Amount** and **Reverb Duration**, or turn reverb off. It runs locally on the captured audio without a proxy, GPU or separation buffer, and also works on the selected Instrumental/Vocals output when a stem worker is available. My Presets saves customized reverb settings while preserving existing presets.
 
-Slowed + Reverb uses 85% of the previous playback speed on supported YouTube watch pages and restores it when disabled, stopped, or switched to another source. Reload an already-open YouTube page after updating the extension. Other sources keep the reverb and explicitly report that slowing is unavailable. Reverb also applies in Original; turn reverb off for a dry comparison. [Controls, limitations, implementation and Chrome tests](docs/REVERB_AUDIO_EFFECTS.md)
+Slowed + Reverb uses 85% of the previous playback speed on supported YouTube watch pages and restores it when disabled, stopped, or switched to another source. Reload an already-open YouTube page after updating the extension. Other sources keep the reverb and explicitly report that slowing is unavailable. Switching to Original bypasses reverb and releases playback slowing. Modified restores the configured effect. [Controls, limitations, implementation and Chrome tests](docs/REVERB_AUDIO_EFFECTS.md)
 
 ## Text and voice commands
 
@@ -75,9 +75,9 @@ Saved presets are shared across songs in the same Chrome profile. They use local
 
 ## Side panel and sound preferences
 
-**Listen** puts the command card, four moods, Now Applied and a playback preview beside the captured tab. The header meter shows recent input, and **A / B** compares Original and Modified. Select an applied setting to open its control. The bottom navigation stays available while the page scrolls.
+**Listen** puts the command card, four moods, Now Applied and a playback preview beside the captured tab. The header meter shows recent input, and **Original / Modified** compares the raw capture and your configured effects. Select an applied setting to open its control. The bottom navigation stays available while the page scrolls.
 
-**Shape** organizes controls by Tone, Space, Pitch, Grit and Stems. Tone includes the frequency-response preview and opens Domain Expansion for detailed EQ editing. Each category offers a targeted reset and lets you pin live controls to Listen. Previous Home preferences for effect controls carry over. **Lyrics** includes a Chords view, and **Presets** provides built-in moods and management for saved configurations.
+**Shape** organizes controls by Tone, Space, Pitch, Grit and Stems. Tone includes the frequency-response preview and opens Domain Expansion for detailed EQ editing. Each category offers a targeted reset. Tune an applied setting directly from its chip on Listen. **Lyrics** includes a Chords view, and **Presets** provides built-in moods and management for saved configurations.
 
 Open the header menu to stop processing or manage Sound Preferences. The Now Playing header shows track metadata and artwork when available, with a music icon as its fallback.
 

@@ -225,7 +225,7 @@ try {
   assert.equal(capture.status.phase, 'capturing');
   assert.equal(capture.status.session.title, 'Test tone');
   if (process.env.MOODSHIFT_REDESIGN_TEST) {
-    await checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, full: Boolean(capture.status.stem) });
+    await checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, source, full: Boolean(capture.status.stem) });
   } else {
   if (capture.status.features) {
     assert.ok(capture.status.features.rms > 0.03, 'local tone reached the real analyser');
@@ -540,7 +540,10 @@ try {
     console.log('Live Songle timeline, diagrams, pause/seek, playback rate, shared offset, cache and Stop passed on its documented YouTube example.');
   }
   if (process.env.MOODSHIFT_LYRICS_TEST) {
-    const songUrl = 'https://www.youtube.com/watch?v=AEBld6I_AKs';
+    const secondSong = process.env.MOODSHIFT_LYRICS_SECOND === '1';
+    const { songUrl, songTitle, songArtist, duration } = secondSong
+      ? { songUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', songTitle: 'Never Gonna Give You Up', songArtist: 'Rick Astley', duration: 213 }
+      : { songUrl: 'https://www.youtube.com/watch?v=AEBld6I_AKs', songTitle: 'Code Monkey', songArtist: 'Jonathan Coulton', duration: 190 };
     const { targetId: songTab } = await send('Target.createTarget', { url: songUrl, forTab: true });
     const track = await find(t => t.url === songUrl, 'lyrics YouTube tab');
     const song = await attach(track.targetId);
@@ -551,11 +554,11 @@ try {
     })()`);
     await until(() => evaluate(song, "Boolean(document.querySelector('#movie_player video'))"), Boolean, 'YouTube lyrics player');
     await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
-    const media = await until(readMedia, result => result.duration > 180 && result.duration < 210 && !result.ad,
+    const media = await until(readMedia, result => Math.abs(result.duration - duration) < 12 && !result.ad,
       'Expected YouTube recording to load', 160);
     await send('Extensions.triggerAction', { id, targetId: songTab });
     const capture = await until(async () => (await evaluate(sw, read)).status,
-      state => state.phase === 'capturing' && state.session.title.includes('Code Monkey'), 'Lyrics capture');
+      state => state.phase === 'capturing' && state.session.title.includes(songTitle), 'Lyrics capture');
     const lyricsView = async () => attach((await find(t => t.url === origin + '/sidepanel.html', 'lyrics side panel')).targetId);
     let lyricsPanel = await lyricsView();
     const readLyrics = () => evaluate(lyricsPanel, `({
@@ -564,7 +567,7 @@ try {
       status: document.querySelector('#lyrics-status')?.textContent ?? '',
       count: document.querySelector('#lyrics-viewport')?.childElementCount ?? 0,
     })`);
-    const synced = state => state.title === 'Code Monkey' && state.artist === 'Jonathan Coulton'
+    const synced = state => state.title === songTitle && state.artist === songArtist
       && state.status === 'Synchronized lyrics' && state.count > 2;
     await until(readLyrics, synced, 'LRCLIB synchronized result for YouTube duration ' + media.duration, 56);
     await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words').click()");
@@ -575,7 +578,8 @@ try {
       await evaluate(song, `(() => { const video = document.querySelector('#movie_player video'); video.pause(); video.currentTime = ${position}; })()`);
     }
     await seek(22);
-    const firstLine = await until(highlighted, line => line > 4, 'Active lyric at 22 seconds');
+    await wait(650); // Drain the previous player position from the playout clock.
+    const firstLine = await until(highlighted, line => line >= 0, 'Active lyric at 22 seconds');
     await wait(1000);
     assert.equal(await highlighted(), firstLine);
     await seek(50);
@@ -615,12 +619,24 @@ try {
       console.log('Lyrics and active instrumental stem ran on the same YouTube capture.');
     }
 
+    if (process.env.MOODSHIFT_LYRICS_RELOAD === '1') {
+      const documentStarted = await evaluate(song, 'performance.timeOrigin');
+      await send('Page.reload', {}, song);
+      await until(() => evaluate(song, 'performance.timeOrigin').catch(() => 0), value => value > documentStarted, 'YouTube document reloaded');
+      await until(() => evaluate(song, "Boolean(document.querySelector('#movie_player video'))"), Boolean, 'Reloaded YouTube player');
+      await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
+      await until(readLyrics, synced, 'Synchronized lyrics after YouTube refresh', 160);
+      assert.equal((await evaluate(sw, read)).status.session.id, capture.session.id);
+      console.log('Live lyrics recovered after a YouTube refresh on the original capture.');
+    }
+
     const beforeNavigation = await evaluate(song, 'performance.timeOrigin');
-    const related = JSON.stringify('#related a[href^="/watch?v="]:not([href*="AEBld6I_AKs"])');
+    const videoId = new URL(songUrl).searchParams.get('v');
+    const related = JSON.stringify('#related a[href^="/watch?v="]:not([href*="' + videoId + '"])');
     await until(() => evaluate(song, `Boolean(document.querySelector(${related}))`),
       Boolean, 'YouTube watch recommendation');
     await evaluate(song, `document.querySelector(${related}).click()`);
-    await until(() => evaluate(song, 'location.href'), url => !url.includes('AEBld6I_AKs'), 'YouTube video changed');
+    await until(() => evaluate(song, 'location.href'), url => !url.includes(videoId), 'YouTube video changed');
     assert.equal(await evaluate(song, 'performance.timeOrigin'), beforeNavigation);
     await until(async () => ({
       ...(await readLyrics()),
@@ -630,7 +646,7 @@ try {
         duration: document.querySelector('#movie_player video')?.duration,
         ad: document.querySelector('#movie_player')?.classList.contains('ad-showing'),
       })`),
-    }), state => state.title !== 'Code Monkey' && state.title.length > 0,
+    }), state => state.title !== songTitle && state.title.length > 0,
     'New in-tab song did not replace lyrics metadata', 64);
     assert.equal((await evaluate(sw, read)).status.session.id, capture.session.id);
     console.log('YouTube in-tab navigation replaced the song without restarting capture.');

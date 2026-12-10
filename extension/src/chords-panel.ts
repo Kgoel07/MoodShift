@@ -2,7 +2,6 @@ import { ChordSession } from './chords-provider';
 import { chordPosition, chordPositionAt, guitarFrets, liveChordPort, LiveChordTimeline, pianoNotes,
   type ChordEvent, type ChordResult, type LiveChordSample } from './shared/chords';
 import { playbackKey, type PlayerPlayback } from './shared/lyrics';
-import { observeDisplay, setDisplay } from './display-client';
 
 const pianoKeys = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const element = (tag: string, content: string) => {
@@ -54,7 +53,6 @@ function guitar(chord: string): HTMLElement {
 }
 
 export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcoming?: boolean) => void) {
-  const details = root as HTMLDetailsElement;
   const status = root.querySelector('#chords-status')!;
   const content = root.querySelector<HTMLElement>('#chords-content')!;
   const progression = root.querySelector<HTMLElement>('#chord-progression')!;
@@ -77,10 +75,11 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
   let selected: number | undefined;
   let highlighted = -1;
   let drawn = '';
-  const session = new ChordSession(id => chrome.runtime.sendMessage({ target: 'chords', videoId: id }), render);
+  const session = new ChordSession(id => chrome.runtime.sendMessage({ target: 'chords', videoId: id }), sync);
 
   const youtubePlayback = () => playback && 'videoId' in playback ? playback : null;
-  const open = () => details.open && !document.hidden && !details.closest('[hidden]');
+  const useLocal = () => !youtubePlayback() || Boolean(session.result && session.result.kind !== 'found');
+  const open = () => !document.hidden && !root.closest('[hidden]');
 
   function disconnectLive(): void {
     const port = livePort;
@@ -118,14 +117,14 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
   function render(): void {
     const result = session.result;
     const youtube = youtubePlayback();
-    const live = Boolean(captureId && !youtube);
-    const visible = Boolean(captureId && (live || (youtube && !youtube.ad && Number.isFinite(youtube.song.duration) && youtube.song.duration > 0)));
-    const found = live ? liveTimeline.events : result?.kind === 'found' ? result.events : undefined;
+    const live = Boolean(captureId && useLocal());
+    const visible = Boolean(captureId && !youtube?.ad && (live || (youtube && !youtube.ad && Number.isFinite(youtube.song.duration) && youtube.song.duration > 0)));
+    const found = !visible ? undefined : live ? liveTimeline.events : result?.kind === 'found' ? result.events : undefined;
     const position = live ? chordPositionAt(liveTimeline.events, (performance.timeOrigin + performance.now()) / 1000 - outputDelay)
       : found && youtube ? chordPosition(found, youtube, offset) : { current: -1, next: -1 };
-    retry.hidden = !visible || (live ? !liveUnavailable : result?.kind !== 'unavailable' && result?.kind !== 'invalid');
+    retry.hidden = !visible || (!liveUnavailable && result?.kind !== 'unavailable' && result?.kind !== 'invalid');
     let message = 'Select a playing tab with the MoodShift icon.';
-    if (live) {
+    if (live && !youtube?.ad) {
       if (liveUnavailable) message = 'Could not start live chords. Try again.';
       else message = position.current >= 0 ? 'Live chord estimates' : 'Listening for chords…';
     } else if (youtube?.ad) message = 'Chords will resume after the ad.';
@@ -137,6 +136,8 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
     onPreview(visible ? upcoming ?? found?.[position.current]?.chord : undefined, Boolean(upcoming));
 
     content.hidden = !visible || !found?.length;
+    current.textContent = found?.[position.current]?.chord ?? '—';
+    next.textContent = found?.[position.next]?.chord ?? '—';
     if (found !== events) {
       const pinned = live && selected !== undefined ? events?.[selected]?.startTime : undefined;
       const pinnedIndex = pinned === undefined ? -1 : (found?.findIndex(event => event.startTime === pinned) ?? -1);
@@ -171,8 +172,6 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
         centerActive();
       }
     }
-    current.textContent = found[position.current]?.chord ?? '—';
-    next.textContent = found[position.next]?.chord ?? '—';
     const previous = progression.querySelector('[aria-pressed="true"]');
     previous?.setAttribute('aria-pressed', 'false');
     if (selected !== undefined) buttons[selected].setAttribute('aria-pressed', 'true');
@@ -192,17 +191,11 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
     const active = open() || (preview && !document.hidden);
     const youtube = youtubePlayback();
     session.setPlayback(active ? youtube : null);
-    if (!active || !captureId || youtube) disconnectLive();
+    if (!active || !captureId || youtube?.ad || !useLocal()) disconnectLive();
     else if (!livePort && !liveUnavailable) connectLive(captureId);
     if (active) render();
     else onPreview();
   }
-  let displayReady = false;
-  observeDisplay(settings => { details.open = settings.chordsOpen; displayReady = true; sync(); });
-  details.addEventListener('toggle', () => {
-    sync();
-    if (displayReady) void setDisplay('chords.open', details.open).catch(() => undefined);
-  });
   const observer = new MutationObserver(sync);
   for (const id of ['page-lyrics', 'view-chords']) {
     const parent = document.getElementById(id);
@@ -210,8 +203,9 @@ export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcom
   }
   document.addEventListener('visibilitychange', sync);
   retry.addEventListener('click', () => {
+    liveUnavailable = false;
     if (youtubePlayback()) session.retry();
-    else { liveUnavailable = false; sync(); }
+    sync();
   });
   return {
     setPreview(enabled: boolean) { preview = enabled; sync(); },

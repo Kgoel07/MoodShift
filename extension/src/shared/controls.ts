@@ -2,7 +2,6 @@ import { applyPatch, effectKeys, effectSpecs, neutralEffects, presets, type Audi
 import { defaultBands, eqPresets, eqRange, type EqBand } from './equalizer.js';
 import { defaultReverb, changeReverb, reverbDuration, reverbPresets, type ReverbPatch, type ReverbSettings } from './reverb.js';
 import { clampLyricsCorrection, lyricOffsetRange, type DisplaySettings } from './display-settings.js';
-import { homeSectionKeys, homeSections } from './home-layout.js';
 import { pitchRange } from './pitch.js';
 import { changeTuning, defaultTuning, type TuningEdit, type TuningSettings } from './tuning.js';
 import { stemModes, type MonitorMode, type StemMode } from './types.js';
@@ -114,11 +113,8 @@ const displayControls: Record<string, Entry> = {
   'lyrics.offset': numeric('Lyric and Songle chord timing offset (seconds, positive delays the display)', lyricOffsetRange, 0,
     state => state.display.lyricsOffset, (state, value) => { state.display = { ...state.display, lyricsOffset: clampLyricsCorrection(value) }; }),
   'lyrics.follow': flag('Follow synchronized lyrics as the song plays', (state, value) => { state.display = { ...state.display, lyricsFollow: value }; }),
-  'lyrics.open': flag('Expand or collapse the Lyrics section', (state, value) => { state.display = { ...state.display, lyricsOpen: value }; }),
-  'chords.open': flag('Expand or collapse Chords in Settings', (state, value) => { state.display = { ...state.display, chordsOpen: value }; }),
-  ...Object.fromEntries(homeSectionKeys.map(key => [`home.${key}`, flag(`Show ${homeSections[key].label} on Home`, (state, value) => {
-    if (state.display.home[key] !== value) state.display = { ...state.display, home: { ...state.display.home, [key]: value } };
-  })])),
+  'lyrics.open': flag('Show Lyrics or return to Chords', (state, value) => { state.display = { ...state.display, lyricsOpen: value }; }),
+  'chords.open': flag('Show Chords or return to Lyrics', (state, value) => { state.display = { ...state.display, chordsOpen: value }; }),
 };
 
 const registry: Record<string, Entry> = {

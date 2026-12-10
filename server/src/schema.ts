@@ -3,7 +3,6 @@ import { clampEffects, effectKeys, effectSpecs, type EffectKey } from '../../ext
 import { parseInterpretation, stemModes } from '../../extension/src/shared/types.js';
 import { preferenceContextLimit, preferenceLimit, preferenceTextPattern } from '../../extension/src/shared/preferences.js';
 import { controlActionLimit, controlIds, controlOperations, controlPresetLimit, parseControlResult } from '../../extension/src/shared/controls.js';
-import { homeSectionKeys } from '../../extension/src/shared/home-layout.js';
 import { lyricOffsetRange } from '../../extension/src/shared/display-settings.js';
 import { validateReverb } from '../../extension/src/shared/reverb.js';
 import { validateTuning } from '../../extension/src/shared/tuning.js';
@@ -78,7 +77,8 @@ export const controlRequestSchema = requestSchema.extend({
     monitor: z.enum(['original', 'modified']),
     stemMode: z.enum(stemModes),
     display: z.strictObject({
-      home: z.strictObject(Object.fromEntries(homeSectionKeys.map(key => [key, z.boolean()])) as Record<typeof homeSectionKeys[number], z.ZodBoolean>),
+      // Older full-featured clients send this field. It has no display behavior.
+      home: z.record(z.string(), z.boolean()).optional(),
       lyricsOffset: z.number().min(lyricOffsetRange.min).max(lyricOffsetRange.max),
       lyricsFollow: z.boolean(), lyricsOpen: z.boolean(), chordsOpen: z.boolean(),
     }),
