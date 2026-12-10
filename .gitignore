@@ -1,6 +1,7 @@
 node_modules/
 .npm-cache/
 .moodshift-test/
+# Keep existing local experiment caches out of Git.
 .stem-gate/
 .mask-library/
 __pycache__/
@@ -8,9 +9,10 @@ server/.env
 .env
 .env.*
 !.env.example
-!.env.stem.example
 .vercel/
+extension/dist/
 extension/dist-cloud/
+extension/moodshift-chrome-store.zip
 *.pem
 .video-tools/
 video-output/

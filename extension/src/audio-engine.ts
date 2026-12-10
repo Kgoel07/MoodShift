@@ -25,11 +25,6 @@ export class AudioEngine {
   private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.master);
   private tuning?: TuningSettings;
   private reverbSettings: ReverbSettings = { ...defaultReverb };
-  private readonly fullInput = this.gain(1);
-  private readonly stemInput = this.gain(0);
-  private activeStem = false;
-  private monitor: MonitorMode = 'modified';
-  private resyncUntil = 0;
   private readonly outputGain = this.gain(1);
   private readonly bass = this.filter('lowshelf', 150);
   private readonly treble = this.filter('highshelf', 4000);
@@ -63,8 +58,7 @@ export class AudioEngine {
     limiter.release.value = 0.12;
     this.master.connect(limiter).connect(context.destination);
 
-    this.source.connect(this.fullInput).connect(this.bass).connect(this.treble);
-    this.stemInput.connect(this.bass);
+    this.source.connect(this.bass).connect(this.treble);
     this.treble.connect(this.highpassDry).connect(this.highpassOut);
     this.treble.connect(this.highpass).connect(this.highpassWet).connect(this.highpassOut);
     this.highpassOut.connect(this.lowpassDry).connect(this.lowpassOut);
@@ -127,41 +121,8 @@ export class AudioEngine {
   }
 
   setMonitor(mode: MonitorMode): void {
-    this.monitor = mode;
-    if (this.activeStem || this.context.currentTime < this.resyncUntil) {
-      this.resync(this.original.gain, this.modified.gain, mode === 'original');
-      return;
-    }
     this.ramp(this.original.gain, mode === 'original' ? 1 : 0);
     this.ramp(this.modified.gain, mode === 'modified' ? 1 : 0);
-  }
-
-  connectStem(capture: AudioNode, playback: AudioNode): void {
-    this.source.connect(capture);
-    playback.connect(this.stemInput);
-  }
-
-  disconnectStem(capture: AudioNode): void {
-    this.source.disconnect(capture);
-  }
-
-  setStemActive(active: boolean): void {
-    if (active === this.activeStem) return;
-    this.activeStem = active;
-    this.resync(this.fullInput.gain, this.stemInput.gain, !active);
-    this.resyncUntil = this.context.currentTime + 0.05;
-    this.resync(this.original.gain, this.modified.gain, this.monitor === 'original');
-  }
-
-  private resync(first: AudioParam, second: AudioParam, useFirst: boolean): void {
-    const now = this.context.currentTime;
-    const dip = now + 0.025;
-    const selected = useFirst ? first : second;
-    for (const param of [first, second]) {
-      param.cancelAndHoldAtTime(now);
-      param.linearRampToValueAtTime(0, dip);
-    }
-    selected.linearRampToValueAtTime(1, dip + 0.025);
   }
 
   setMuted(muted: boolean): void {

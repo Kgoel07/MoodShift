@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { clampEffects, effectKeys, effectSpecs, type EffectKey } from '../../extension/src/shared/effects.js';
-import { parseInterpretation, stemModes } from '../../extension/src/shared/types.js';
+import { parseInterpretation } from '../../extension/src/shared/types.js';
 import { preferenceContextLimit, preferenceLimit, preferenceTextPattern } from '../../extension/src/shared/preferences.js';
 import { controlActionLimit, controlIds, controlOperations, controlPresetLimit, parseControlResult } from '../../extension/src/shared/controls.js';
 import { homeSectionKeys } from '../../extension/src/shared/home-layout.js';
@@ -33,7 +33,6 @@ const textSchema = z.strictObject({
   patch: patchSchema,
   summary: z.string().min(1).max(240),
   unsupported: z.array(z.string().min(1).max(100)).max(5),
-  stemMode: z.enum(stemModes).optional(),
 });
 
 export const completionSchema = z.object({
@@ -56,7 +55,6 @@ const responseSchema = z.strictObject({
   })) as Record<EffectKey, z.ZodNumber>).partial(),
   summary: z.string(),
   unsupported: z.array(z.string()).max(5),
-  stemMode: textSchema.shape.stemMode,
 });
 
 const { $schema: _dialect, ...modelJsonSchema } = z.toJSONSchema(responseSchema);
@@ -76,7 +74,6 @@ export const controlRequestSchema = requestSchema.extend({
     tuning: settings(validateTuning),
     reverb: settings(validateReverb),
     monitor: z.enum(['original', 'modified']),
-    stemMode: z.enum(stemModes),
     display: z.strictObject({
       home: z.strictObject(Object.fromEntries(homeSectionKeys.map(key => [key, z.boolean()])) as Record<typeof homeSectionKeys[number], z.ZodBoolean>),
       lyricsOffset: z.number().min(lyricOffsetRange.min).max(lyricOffsetRange.max),

@@ -7,7 +7,6 @@ export interface TuningSettings { pitch: PitchSettings; eq: EqSettings; }
 export type TuningEdit = { kind: 'pitch'; patch: Partial<PitchSettings> } | EqEdit;
 export interface AudioTiming {
   sampleRate: number;
-  stemSeconds: number;
   processingSeconds: number;
   playoutSeconds: number;
   pitch: PitchPlayback;

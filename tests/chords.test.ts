@@ -1,83 +1,58 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ChordSession, fetchSongle } from '../extension/src/chords-provider';
-import { chordPosition, guitarFrets, normalizeSongle, pianoNotes, type ChordResult } from '../extension/src/shared/chords';
+import { describe, expect, it } from 'vitest';
+import { estimateChord } from '../extension/src/live-chord-analysis';
+import { chordPositionAt, guitarFrets, livePlaybackChanged, LiveChordTimeline, pianoNotes } from '../extension/src/shared/chords';
 import type { YouTubePlayback } from '../extension/src/shared/lyrics';
 
-const sample = {
-  chords: [
-    { start: 0, duration: 12139, name: 'N' },
-    { start: 12139, duration: 3201, name: 'Eb' },
-    { start: 15339, duration: 3200, name: 'Eb/Ab' },
-  ],
-};
-const found = normalizeSongle(sample);
-if (found.kind !== 'found') throw new Error('Invalid test fixture.');
-const playback = (position: number, rate = 1): YouTubePlayback => ({
-  videoId: 'PqJNc9KVIZE', song: { title: 'Example', artist: 'Artist', duration: 272 }, position, rate, paused: true,
+const playback = (position: number, sampledAt: number): YouTubePlayback => ({
+  videoId: 'PqJNc9KVIZE', song: { title: 'Example', artist: 'Artist', duration: 272 },
+  position, rate: 1, paused: false, sampledAt,
 });
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => { resolve = done; });
-  return { promise, resolve };
-}
-
-describe('Songle chord timeline', () => {
-  it('normalizes milliseconds, no-chord spans, overlapping rounding and provider attribution', () => {
-    expect(found.events).toEqual([
-      { startTime: 12.139, endTime: 15.339, chord: 'Eb', source: 'songle' },
-      { startTime: 15.339, endTime: 18.539, chord: 'Eb/Ab', source: 'songle' },
-    ]);
-    expect(normalizeSongle({ chords: [sample.chords[0]] })).toEqual({ kind: 'empty' });
+describe('local chord estimation', () => {
+  it('recognizes a C-major spectrum, and reports silence as unknown', () => {
+    const rate = 48_000;
+    const spectrum = new Float32Array(8192).fill(-120);
+    expect(estimateChord(spectrum, rate)).toBeNull();
+    for (const hz of [261.63, 329.63, 392]) spectrum[Math.round(hz * 2 * spectrum.length / rate)] = -25;
+    expect(estimateChord(spectrum, rate)).toBe('C');
   });
 
-  it.each([{}, { chords: [{ start: 100, duration: NaN, name: 'C' }] },
-    { chords: [{ start: 0, duration: 500, name: '<img>' }] },
-    { chords: [sample.chords[2], sample.chords[1]] }])('rejects malformed progression %j', body => {
-    expect(normalizeSongle(body)).toEqual({ kind: 'invalid' });
+  it('keeps a timestamped recent timeline with gaps and highlights the audible position', () => {
+    const timeline = new LiveChordTimeline();
+    const sample = (chord: string | null, capturedAt: number) => timeline.update({ chord, capturedAt, outputDelay: 0.15 });
+    sample('C', 10);
+    sample('C', 10.25);
+    sample('Am', 10.5);
+    sample(null, 11);
+    sample('D', 11.5);
+    expect(chordPositionAt(timeline.events, 10.6 - 0.15)).toEqual({ current: 0, next: 1 });
+    expect(chordPositionAt(timeline.events, 11.1)).toEqual({ current: -1, next: 2 });
+    expect(timeline.events).toHaveLength(3);
+    timeline.clear();
+    expect(timeline.events).toEqual([]);
   });
 
-  it('updates immediately on seeks and respects pause, rate, offset, boundaries, ads, and gaps', () => {
-    const current = (time: number, rate = 1, offset = 0) => chordPosition(found.events, playback(time, rate), offset);
-    expect(current(12)).toEqual({ current: -1, next: 0 });
-    expect(current(12.139)).toEqual({ current: 0, next: 1 });
-    expect(current(16)).toEqual({ current: 1, next: -1 });
-    expect(current(16, 2, 0.5)).toEqual({ current: 0, next: 1 });
-    expect(current(12, 1, -0.2)).toEqual({ current: 0, next: 1 });
-    expect(current(18.539)).toEqual({ current: -1, next: -1 });
-    expect(chordPosition(found.events, { ...playback(13), ad: true }, 0)).toEqual({ current: -1, next: -1 });
+  it('resets across track switches, ads and seeks without treating clock updates or rate changes as seeks', () => {
+    const first = playback(10, 1000);
+    expect(livePlaybackChanged(first, { ...playback(10.5, 1250), rate: 2 })).toBe(false);
+    expect(livePlaybackChanged(first, { ...playback(10, 1250), paused: true })).toBe(false);
+    expect(livePlaybackChanged(first, { ...playback(10.25, 1250), ad: true })).toBe(true);
+    expect(livePlaybackChanged(first, { ...playback(10.25, 1250), videoId: 'another' })).toBe(true);
+    expect(livePlaybackChanged(first, playback(4, 1250))).toBe(true);
+    expect(livePlaybackChanged(first, playback(40, 1250))).toBe(true);
   });
 
-  it('queries the matching YouTube ID and handles missing, outage, and unreadable responses', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(sample))
-      .mockResolvedValueOnce(new Response(null, { status: 404 })).mockResolvedValueOnce(new Response(null, { status: 500 }))
-      .mockResolvedValueOnce(new Response('broken'));
-    const id = playback(0).videoId;
-    expect(await fetchSongle(id, fetcher)).toEqual(found);
-    expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.get('url')).toBe(`www.youtube.com/watch?v=${id}`);
-    expect(await fetchSongle(id, fetcher)).toEqual({ kind: 'missing' });
-    expect(await fetchSongle(id, fetcher)).toEqual({ kind: 'unavailable' });
-    expect(await fetchSongle(id, fetcher)).toEqual({ kind: 'invalid' });
-  });
-
-  it('waits through ads and ignores stale replies when switching or leaving a video', async () => {
-    const first = deferred<ChordResult>();
-    const second = deferred<ChordResult>();
-    const provider = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    const session = new ChordSession(provider, vi.fn());
-    session.setPlayback({ ...playback(0), ad: true });
-    expect(provider).not.toHaveBeenCalled();
-    session.setPlayback(playback(1));
-    session.setPlayback(playback(2));
-    session.setPlayback({ ...playback(0), videoId: 'AEBld6I_AKs' });
-    expect(provider).toHaveBeenCalledTimes(2);
-    second.resolve({ kind: 'missing' });
-    await second.promise;
-    first.resolve(found);
-    await first.promise;
-    expect(session.result).toEqual({ kind: 'missing' });
-    session.setPlayback(null);
-    expect(session.result).toBeUndefined();
+  it('supplies guitar and piano voicings for every estimated triad', () => {
+    for (const root of ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']) {
+      for (const suffix of ['', 'm']) {
+        const chord = root + suffix;
+        const frets = guitarFrets(chord)!;
+        const openStrings = [4, 9, 2, 7, 11, 4];
+        const pitchClasses = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+        const sounding = new Set(frets.flatMap((fret, i) => fret < 0 ? [] : [pitchClasses[(openStrings[i] + fret) % 12]]));
+        expect(sounding, chord).toEqual(new Set(pianoNotes(chord)));
+      }
+    }
   });
 
   it('builds deterministic diagrams for common chords and recognizes unsupported voicings', () => {

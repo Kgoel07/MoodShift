@@ -28,7 +28,8 @@ assert.equal(status.ok, true, 'The API did not report healthy');
 assert.equal(typeof status.aiConfigured, 'boolean');
 assert.equal(health.headers.get('X-MoodShift-Controls'), '2', 'Redeploy the backend with command API v2 before testing pitch');
 assert.equal(health.headers.get('X-MoodShift-Voice'), '1', 'Redeploy the backend with the voice command route');
-console.log('Health is reachable. Gemini key configured:', status.aiConfigured);
+assert.equal(health.headers.get('X-MoodShift-Release'), '1', 'Use a backend running the Chrome release command schema');
+console.log('Release backend is reachable. Gemini key configured:', status.aiConfigured);
 
 const preflight = await request('/api/interpret', {
   method: 'OPTIONS',

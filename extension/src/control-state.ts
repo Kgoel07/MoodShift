@@ -11,7 +11,7 @@ export type Capture = Extract<CaptureStatus, { phase: 'capturing' }>;
 export function controlState(capture: Capture, display: DisplaySettings): ControlState {
   const { preset, duration, lastAmount } = capture.reverb ?? defaultReverb;
   return { effects: capture.effects, tuning: capture.tuning ?? defaultTuning(), reverb: { preset, duration, lastAmount },
-    monitor: capture.monitor, stemMode: capture.stem.mode, display };
+    monitor: capture.monitor, display };
 }
 
 export async function loadDisplay(): Promise<DisplaySettings> {

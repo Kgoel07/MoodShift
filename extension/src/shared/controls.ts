@@ -5,7 +5,7 @@ import { clampLyricsCorrection, lyricOffsetRange, type DisplaySettings } from '.
 import { homeSectionKeys, homeSections } from './home-layout.js';
 import { pitchRange } from './pitch.js';
 import { changeTuning, defaultTuning, type TuningEdit, type TuningSettings } from './tuning.js';
-import { stemModes, type MonitorMode, type StemMode } from './types.js';
+import { type MonitorMode } from './types.js';
 
 export const controlActionLimit = 12;
 export const controlPresetLimit = 30;
@@ -19,72 +19,61 @@ export interface ControlState {
   tuning: TuningSettings;
   reverb: ReverbSettings;
   monitor: MonitorMode;
-  stemMode: StemMode;
   display: DisplaySettings;
 }
 export interface ControlPresets {
   audio: readonly { name: string; audioSettings: AudioEffectState; tuning?: TuningSettings;
-    reverb?: ReverbSettings; stemMode: StemMode; monitor: MonitorMode }[];
+    reverb?: ReverbSettings; monitor: MonitorMode }[];
   eq: readonly { id: string; name: string; bands: EqBand[] }[];
 }
 
 type Range = { min: number; max: number };
 type Parameter = { kind: 'number'; range: Range } | { kind: 'boolean' | 'name' | 'none' }
   | { kind: 'choice'; choices: readonly string[] };
-type Plan = ControlState & { selectStem: boolean };
 type Entry = { label: string; parameter: Parameter; operations: readonly Operation[]; atFrequency?: boolean;
-  apply: (state: Plan, action: ControlAction, saved: ControlPresets) => void };
+  apply: (state: ControlState, action: ControlAction, saved: ControlPresets) => void };
 
 const clamp = (value: number, { min, max }: Range) => Math.min(max, Math.max(min, value));
 const frequencyRange = { min: eqRange.minHz, max: eqRange.maxHz };
 const gainRange = { min: eqRange.minGain, max: eqRange.maxGain };
 const qRange = { min: eqRange.minQ, max: eqRange.maxQ };
-const mixModes = ['original', 'modified', ...stemModes] as const;
+const mixModes = ['original', 'modified'] as const;
 
 function numberTarget(action: ControlAction, current: number, neutral: number, range: Range): number {
   if (action.operation === 'reset') return neutral;
   return clamp((action.operation === 'adjust' ? current : 0) + (action.value as number), range);
 }
 
-function numeric(label: string, range: Range, neutral: number, current: (state: Plan) => number,
-  apply: (state: Plan, target: number, action: ControlAction) => void): Entry {
+function numeric(label: string, range: Range, neutral: number, current: (state: ControlState) => number,
+  apply: (state: ControlState, target: number, action: ControlAction) => void): Entry {
   return { label, parameter: { kind: 'number', range }, operations: ['set', 'adjust', 'reset'],
     apply: (state, action) => apply(state, numberTarget(action, current(state), neutral, range), action) };
 }
 
-function flag(label: string, apply: (state: Plan, checked: boolean) => void): Entry {
+function flag(label: string, apply: (state: ControlState, checked: boolean) => void): Entry {
   return { label, parameter: { kind: 'boolean' }, operations: ['set'], apply: (state, action) => apply(state, action.value as boolean) };
 }
 
-function choice(label: string, choices: readonly string[], apply: (state: Plan, value: string) => void): Entry {
+function choice(label: string, choices: readonly string[], apply: (state: ControlState, value: string) => void): Entry {
   return { label, parameter: { kind: 'choice', choices }, operations: ['set'], apply: (state, action) => apply(state, action.value as string) };
 }
 
-function named(label: string, apply: (state: Plan, value: string, saved: ControlPresets) => void): Entry {
+function named(label: string, apply: (state: ControlState, value: string, saved: ControlPresets) => void): Entry {
   return { label, parameter: { kind: 'name' }, operations: ['set'], apply: (state, action, saved) => apply(state, action.value as string, saved) };
 }
 
-function reset(label: string, apply: (state: Plan) => void): Entry {
+function reset(label: string, apply: (state: ControlState) => void): Entry {
   return { label, parameter: { kind: 'none' }, operations: ['reset'], apply };
 }
 
-function tune(state: Plan, edit: TuningEdit): void { state.tuning = changeTuning(state.tuning, edit); }
-function reverb(state: Plan, patch: ReverbPatch): void {
+function tune(state: ControlState, edit: TuningEdit): void { state.tuning = changeTuning(state.tuning, edit); }
+function reverb(state: ControlState, patch: ReverbPatch): void {
   const next = changeReverb(state.reverb, state.effects.reverbMix, patch);
   state.reverb = next.settings;
   state.effects = applyPatch(state.effects, { reverbMix: next.mix });
 }
 
-function setMix(state: Plan, mode: string): void {
-  if (mode === 'original' || mode === 'modified') state.monitor = mode;
-  else {
-    state.monitor = 'modified';
-    state.stemMode = mode as StemMode;
-    state.selectStem = true;
-  }
-}
-
-function setBand(state: Plan, id: string, patch: Partial<Omit<EqBand, 'id'>>): void {
+function setBand(state: ControlState, id: string, patch: Partial<Omit<EqBand, 'id'>>): void {
   tune(state, { kind: 'eq-band', id, patch });
 }
 
@@ -111,7 +100,7 @@ function findPreset<T extends { name: string }>(rows: readonly T[], name: string
 }
 
 const displayControls: Record<string, Entry> = {
-  'lyrics.offset': numeric('Lyric and Songle chord timing offset (seconds, positive delays the display)', lyricOffsetRange, 0,
+  'lyrics.offset': numeric('Lyric timing offset (seconds, positive delays the display)', lyricOffsetRange, 0,
     state => state.display.lyricsOffset, (state, value) => { state.display = { ...state.display, lyricsOffset: clampLyricsCorrection(value) }; }),
   'lyrics.follow': flag('Follow synchronized lyrics as the song plays', (state, value) => { state.display = { ...state.display, lyricsFollow: value }; }),
   'lyrics.open': flag('Expand or collapse the Lyrics section', (state, value) => { state.display = { ...state.display, lyricsOpen: value }; }),
@@ -126,9 +115,9 @@ const registry: Record<string, Entry> = {
     state.effects = { ...neutralEffects };
     state.tuning = defaultTuning();
     state.reverb = { ...defaultReverb };
-    setMix(state, 'full');
+    state.monitor = 'modified';
   }),
-  mix: choice('Select Original, Modified, Full Mix, Vocals only, or Instrumental without vocals', mixModes, setMix),
+  mix: choice('Select Original or Modified monitoring', mixModes, (state, mode) => { state.monitor = mode as MonitorMode; }),
   ...Object.fromEntries(effectKeys.filter(key => key !== 'reverbMix').map(key => {
     const spec = effectSpecs[key];
     return [key, numeric(`${spec.label} (${spec.unit === '%' ? 'fraction from 0 to 1' : spec.unit})`, spec, spec.neutral,
@@ -178,8 +167,6 @@ const registry: Record<string, Entry> = {
     if (preset.reverb) state.reverb = preset.reverb;
     if (preset.tuning) state.tuning = preset.tuning;
     state.monitor = preset.monitor;
-    state.stemMode = preset.stemMode;
-    state.selectStem = true;
   }),
   ...displayControls,
 };
@@ -234,8 +221,8 @@ export function parseControlResult(input: unknown): ControlResult {
   return { actions: parseControlActions(actions), summary: cleanText(summary, 240), unsupported: unsupported.map(text => cleanText(text, 120)) };
 }
 
-export function applyControls(current: ControlState, input: unknown, saved: ControlPresets): Plan {
-  const plan: Plan = { ...current, selectStem: false };
+export function applyControls(current: ControlState, input: unknown, saved: ControlPresets): ControlState {
+  const plan: ControlState = { ...current };
   for (const action of parseControlActions(input)) registry[action.control].apply(plan, action, saved);
   return plan;
 }
@@ -244,8 +231,8 @@ export function changeDisplay(current: DisplaySettings, input: unknown): Display
   const [action] = parseControlActions([input]);
   if (!isDisplayControl(action.control)) throw new Error('Unknown display option.');
   // Display actions only read and update the display slice of the same registry.
-  const plan: Plan = { display: current, effects: { ...neutralEffects }, tuning: defaultTuning(), reverb: { ...defaultReverb },
-    monitor: 'modified', stemMode: 'full', selectStem: false };
+  const plan: ControlState = { display: current, effects: { ...neutralEffects }, tuning: defaultTuning(), reverb: { ...defaultReverb },
+    monitor: 'modified' };
   registry[action.control].apply(plan, action, { audio: [], eq: [] });
   return plan.display;
 }

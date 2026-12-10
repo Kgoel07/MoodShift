@@ -1,9 +1,6 @@
-import { statusChanged, toAudio, type AudioCommand, type Reply, type StemCodeReply, type StemCodeRequest, type WorkerMessage } from './shared/messages';
+import { statusChanged, toAudio, type AudioCommand, type Reply, type WorkerMessage } from './shared/messages';
 import type { CaptureStatus, SourceTab } from './shared/types';
-import { usesCloudStems } from './shared/deployment';
-import { cloudDemoCode } from './api-client';
 import { installLyricsLookup } from './lyrics-provider';
-import { installChordLookup } from './chords-provider';
 import { platformFor } from './shared/track';
 import { changeTuning, readTuning, tuningKey } from './shared/tuning';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
@@ -12,7 +9,6 @@ import { storeDisplay } from './shared/display-settings';
 import { effectKeys } from './shared/effects';
 
 installLyricsLookup();
-installChordLookup();
 
 const offscreenUrl = chrome.runtime.getURL('offscreen.html');
 let creating: Promise<void> | undefined;
@@ -158,21 +154,7 @@ async function dispatchControls(message: ControlCommand): Promise<Reply> {
   const { plan, pitchChanged } = prepared;
   const notices: string[] = [];
   const sessionId = message.sessionId;
-  if (plan.selectStem && (current.stem.mode !== plan.stemMode || current.stem.phase !== (plan.stemMode === 'full' ? 'idle' : 'active'))) {
-    // A stem may buffer for several seconds. Keep the capture queue available to Stop and manual controls.
-    const reply = await toAudio({ type: 'SET_STEM', sessionId, mode: plan.stemMode, baseRevision: current.revision });
-    if (reply.ok && reply.status.phase === 'capturing' && reply.status.session.id === sessionId) {
-      current = reply.status;
-      applied = true;
-    } else {
-      notices.push('The separated mix could not be enabled.');
-      if (pitchChanged && current.audioTiming?.pitch.phase === 'starting') {
-        const next = await audioStatus();
-        if (next.phase === 'capturing' && next.session.id === sessionId && same(next.tuning?.pitch, plan.tuning.pitch)) current = next;
-      }
-    }
-  }
-  if (current.monitor !== plan.monitor && !notices.length) {
+  if (current.monitor !== plan.monitor) {
     const reply = await queue(() => updateAudio({ type: 'SET_MONITOR', sessionId, monitor: plan.monitor, baseRevision: current.revision }));
     if (!reply.ok || reply.status.phase !== 'capturing' || reply.status.session.id !== sessionId) throw new Error(staleCommand);
     current = reply.status;
@@ -267,7 +249,7 @@ chrome.tabCapture.onStatusChanged.addListener(({ status: captureState, tabId }) 
   }).catch(console.error);
 });
 
-chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest | {
+chrome.runtime.onMessage.addListener((message: WorkerMessage | {
   target: 'worker'; type: 'AUDIO_ENDED'; sessionId: string;
 } | {
   target: 'worker'; type: 'SYNC_REVERB_RATE'; sessionId: string; owner: string; enabled: boolean;
@@ -290,24 +272,9 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest |
     })().then(sendResponse, () => sendResponse({ state: 'unavailable', message: 'Reverb active. Slowing is supported on YouTube only.' }));
     return true;
   }
-  if (message.type === 'GET_STEM_CODE') {
-    if (!usesCloudStems() || sender.id !== chrome.runtime.id || sender.url !== offscreenUrl) {
-      sendResponse({ ok: false, message: 'Cloud stem authentication is unavailable.' } satisfies StemCodeReply);
-      return;
-    }
-    void cloudDemoCode().then(
-      code => sendResponse(code ? { ok: true, code } : { ok: false, message: 'Cloud stem authentication is unavailable.' }),
-      error => sendResponse({ ok: false, message: error instanceof Error ? error.message : 'Could not read the private demo code.' } satisfies StemCodeReply),
-    );
-    return true;
-  }
   if (message.type === 'AUDIO_ENDED') {
     if (sender.url === offscreenUrl) void queue(async () => remember(await audioStatus())).catch(console.error);
     return;
-  }
-  if (message.type === 'SET_STEM') {
-    void toAudio(message).then(sendResponse, () => sendResponse({ ok: false, message: 'Select an audio tab with the MoodShift icon.' }));
-    return true;
   }
   if (message.type === 'APPLY_CONTROLS') {
     void dispatchControls(message).then(sendResponse, error => sendResponse({ ok: false, message: String(error.message ?? error) } satisfies Reply));

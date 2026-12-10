@@ -133,7 +133,7 @@ it('uses historical positions as buffers change and drains on pause without inte
   expect(clock.position(next, 14000, 2)).toBe(0);
 });
 
-it('advances live and stem lyrics by the same calibration and migrates older corrections once', () => {
+it('applies the same calibration with and without processing latency and migrates older corrections once', () => {
   const playback: SongPlayback = { trackId: 'track', source: 'spotify', song: { title: 'A', artist: 'Artist', duration: 240 },
     position: 80, rate: 1, paused: true };
   const correction = restoreLyricsCorrection(undefined, -1.2);

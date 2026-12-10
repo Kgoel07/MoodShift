@@ -1,6 +1,6 @@
 import { clampEffects, effectKeys, type AudioEffectState } from './shared/effects';
 import { toWorker } from './shared/messages';
-import type { CaptureStatus, MonitorMode, StemMode } from './shared/types';
+import type { CaptureStatus, MonitorMode } from './shared/types';
 import { validateReverb, type ReverbSettings } from './shared/reverb';
 import { validateTuning, type TuningSettings } from './shared/tuning';
 
@@ -13,7 +13,6 @@ export interface SavedPreset {
   updatedAt: string;
   schemaVersion: 1;
   audioSettings: AudioEffectState;
-  stemMode: StemMode;
   monitor: MonitorMode;
   reverb?: ReverbSettings;
   tuning?: TuningSettings;
@@ -39,14 +38,13 @@ export function validatePreset(value: unknown): SavedPreset {
   if (preset?.schemaVersion !== 1 || typeof preset.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(preset.id)
     || !validDate(preset.createdAt) || !validDate(preset.updatedAt) || preset.updatedAt < preset.createdAt
     || typeof preset.name !== 'string' || (preset.description !== undefined && typeof preset.description !== 'string')
-    || (preset.stemMode !== 'full' && preset.stemMode !== 'instrumental' && preset.stemMode !== 'vocals')
     || (preset.monitor !== 'original' && preset.monitor !== 'modified')) {
     throw new Error('This preset uses an invalid or unsupported format.');
   }
   return {
     schemaVersion: 1, id: preset.id, createdAt: preset.createdAt, updatedAt: preset.updatedAt,
     ...details(preset.name, preset.description), audioSettings: clampEffects(preset.audioSettings),
-    stemMode: preset.stemMode, monitor: preset.monitor,
+    monitor: preset.monitor,
     ...(preset.reverb === undefined ? {} : { reverb: validateReverb(preset.reverb) }),
     ...(preset.tuning === undefined ? {} : { tuning: validateTuning(preset.tuning) }),
   };
@@ -57,11 +55,8 @@ function storedPreset(value: unknown): SavedPreset | undefined {
 }
 
 function snapshot(capture: Capture) {
-  if (capture.stem.phase === 'loading' || capture.stem.phase === 'buffering') {
-    throw new Error('Wait for stem selection to finish before saving.');
-  }
   const reverb = capture.reverb;
-  return { audioSettings: capture.effects, stemMode: capture.stem.mode, monitor: capture.monitor,
+  return { audioSettings: capture.effects, monitor: capture.monitor,
     ...(capture.tuning ? { tuning: capture.tuning } : {}),
     ...(reverb ? { reverb: { preset: reverb.preset, duration: reverb.duration, lastAmount: reverb.lastAmount } } : {}) };
 }
@@ -139,24 +134,9 @@ export async function applySavedPreset(input: SavedPreset, capture: Capture, cur
     && (!preset.reverb || (status.reverb && status.reverb.preset === preset.reverb.preset
       && status.reverb.duration === preset.reverb.duration && status.reverb.lastAmount === preset.reverb.lastAmount));
   if (!matches()) throw new Error('Audio settings changed during preset application.');
-  let limitation: string | undefined;
-  if (status.stem.mode !== preset.stemMode
-    || (preset.stemMode !== 'full' && status.stem.phase !== 'active')) {
-    const reply = await send({ type: 'SET_STEM', sessionId, mode: preset.stemMode, baseRevision: status.revision });
-    assertCurrent();
-    if (reply.ok) status = requireCapture(reply);
-    else {
-      limitation = reply.message;
-      status = requireCapture(await send({ type: 'GET_STATUS' }));
-      if (!matches()) throw new Error('Audio settings changed during preset application.');
-    }
-  }
   if (status.monitor !== preset.monitor) {
     status = requireCapture(await send({ type: 'SET_MONITOR', sessionId, monitor: preset.monitor, baseRevision: status.revision }));
   }
   if (!matches() || status.monitor !== preset.monitor) throw new Error('Audio settings changed during preset application.');
-  if (status.stem.mode !== preset.stemMode || (preset.stemMode !== 'full' && status.stem.phase !== 'active')) {
-    limitation ??= 'The requested stem is unavailable.';
-  }
-  return { status, limitation };
+  return { status };
 }

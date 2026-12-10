@@ -8,8 +8,7 @@ import { mountPanelTabs } from './panel-tabs';
 import { mountReverb } from './reverb-panel';
 import { explicitPreference } from './shared/preferences';
 import { meterChannel, toWorker, type MeterUpdate, type StatusChanged, type WorkerCommand } from './shared/messages';
-import { silentFeatures, type AudioFeatures, type CaptureStatus, type MonitorMode, type StemMode } from './shared/types';
-import { usesCloudStems } from './shared/deployment';
+import { silentFeatures, type AudioFeatures, type CaptureStatus, type MonitorMode } from './shared/types';
 import { mountNowPlaying } from './now-playing';
 import { paintRange } from './range-control';
 import { TuningClient } from './tuning-client';
@@ -20,9 +19,9 @@ mountPanelTabs();
 
 const nowPlaying = mountNowPlaying();
 const chords = mountChords(document.querySelector<HTMLElement>('#chords')!);
-const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, offset) => {
+const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback) => {
   nowPlaying.setPlayback(playback);
-  chords.setPlayback(playback, offset);
+  chords.setPlayback(sourcePlayback);
 });
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
 const meter = document.querySelector<HTMLMeterElement>('#meter')!;
@@ -31,8 +30,6 @@ const feedback = document.querySelector<HTMLParagraphElement>('#feedback')!;
 const controls = document.querySelector<HTMLFieldSetElement>('#controls')!;
 const presetGroup = document.querySelector<HTMLDivElement>('#presets')!;
 const monitorButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')];
-const stemButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-stem]')];
-const stemLabel = document.querySelector<HTMLParagraphElement>('#stem-status')!;
 const form = document.querySelector<HTMLFormElement>('#interpret')!;
 const promptInput = document.querySelector<HTMLTextAreaElement>('#prompt')!;
 const applyButton = document.querySelector<HTMLButtonElement>('#apply')!;
@@ -60,14 +57,12 @@ mountPitch(document.querySelector<HTMLElement>('#pitch-control')!, tuning);
 mountCompactEq(document.querySelector<HTMLElement>('#equalizer')!, tuning, message => { feedback.textContent = message; });
 tuning.subscribe(() => updateApply());
 
-document.querySelector<HTMLElement>('#cloud-stem-note')!.hidden = !usesCloudStems();
 
 function updateApply(): void {
   applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
     || interpretation !== undefined || Object.keys(queuedEdits).length > 0 || !promptInput.value.trim();
   savedPresets.setCaptureReady(status.phase === 'capturing' && !stopping && !commandPending && !tuning.busy
-    && !interpretation && !Object.keys(queuedEdits).length
-    && status.stem.phase !== 'loading' && status.stem.phase !== 'buffering');
+    && !interpretation && !Object.keys(queuedEdits).length);
 }
 
 function cancelInterpretation(): void {
@@ -166,14 +161,6 @@ for (const button of monitorButtons) {
   });
 }
 
-for (const button of stemButtons) {
-  button.addEventListener('click', () => {
-    if (status.phase !== 'capturing') return;
-    cancelInterpretation();
-    void command({ type: 'SET_STEM', mode: button.dataset.stem as StemMode, sessionId: status.session.id });
-  });
-}
-
 function render(next: CaptureStatus): void {
   const previousId = status.phase === 'capturing' ? status.session.id : undefined;
   const nextId = next.phase === 'capturing' ? next.session.id : undefined;
@@ -205,21 +192,6 @@ function render(next: CaptureStatus): void {
   for (const button of monitorButtons) {
     button.disabled = !enabled;
     button.setAttribute('aria-pressed', String(button.dataset.mode === (next.phase === 'capturing' ? next.monitor : 'modified')));
-  }
-  const stem = next.phase === 'capturing' ? next.stem : undefined;
-  for (const button of stemButtons) {
-    button.disabled = !enabled;
-    button.setAttribute('aria-pressed', String(button.dataset.stem === (stem?.mode ?? 'full')));
-  }
-  switch (stem?.phase) {
-    case 'loading': stemLabel.textContent = 'Connecting to the local model…'; break;
-    case 'buffering': stemLabel.textContent = 'Preparing your mix… The song will keep playing.'; break;
-    case 'active':
-      stemLabel.textContent = next.phase === 'capturing' && next.monitor === 'original'
-        ? 'Playing the original mix.' : 'Your separated mix can play a few seconds behind the video.';
-      break;
-    case 'unavailable': stemLabel.textContent = 'Couldn’t separate the audio. Full Mix is still playing.'; break;
-    default: stemLabel.textContent = '';
   }
   const effects = next.phase === 'capturing' ? next.effects : neutralEffects;
   for (const { key, input, value } of sliders) {
@@ -259,8 +231,7 @@ async function restorePreset(preset: SavedPreset): Promise<string> {
     if (!current()) throw new Error('Preset application was superseded.');
     refreshId++;
     render(result.status);
-    if (result.limitation) console.warn('MoodShift preset stem unavailable', result.limitation);
-    return result.limitation ? 'Effects applied. The separated mix is unavailable right now.' : `Applied ✓ · ${preset.name}`;
+    return `Applied ✓ · ${preset.name}`;
   } finally {
     if (current()) {
       presetApplying = false;
@@ -271,19 +242,19 @@ async function restorePreset(preset: SavedPreset): Promise<string> {
   }
 }
 
-async function command(message: Extract<WorkerCommand, { type: 'APPLY_EFFECTS' | 'SET_STEM' | 'SET_REVERB' | 'SET_MONITOR' | 'STOP' }>): Promise<void> {
+async function command(message: Extract<WorkerCommand, { type: 'APPLY_EFFECTS' | 'SET_REVERB' | 'SET_MONITOR' | 'STOP' }>): Promise<void> {
   const id = ++commandId;
   commandPending = true;
   updateApply();
   refreshId++;
-  if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_STEM' || message.type === 'SET_REVERB') feedback.textContent = 'Applying…';
+  if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_REVERB') feedback.textContent = 'Applying…';
   try {
     const reply = await toWorker(message);
     if (id !== commandId) return;
     if (!reply.ok) throw new Error(reply.message);
     refreshId++;
     render(reply.status);
-    if ((message.type === 'APPLY_EFFECTS' || message.type === 'SET_STEM' || message.type === 'SET_REVERB')
+    if ((message.type === 'APPLY_EFFECTS' || message.type === 'SET_REVERB')
       && reply.status.phase === 'capturing' && reply.status.session.id === message.sessionId) {
       feedback.textContent = 'Applied ✓';
     }
@@ -291,9 +262,7 @@ async function command(message: Extract<WorkerCommand, { type: 'APPLY_EFFECTS' |
     if (id !== commandId) return;
     stopping = false;
     console.warn('MoodShift playback control failed', error);
-    feedback.textContent = message.type === 'SET_STEM'
-      ? 'Couldn’t switch mixes. Check that the song is playing and try again.'
-      : 'Couldn’t update playback. Try again on the playing tab.';
+    feedback.textContent = 'Couldn’t update playback. Try again on the playing tab.';
     void refresh();
   } finally {
     if (id === commandId) {

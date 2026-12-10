@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { rm, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { parse } from 'dotenv';
 import { prepareReverb, checkReverb } from './reverb-browser.mjs';
 import { checkPitchCore, checkTuning, tuningTone } from './tuning-browser.mjs';
 import { checkCommands, commandFixture } from './commands-browser.mjs';
@@ -12,32 +11,11 @@ import { checkCommands, commandFixture } from './commands-browser.mjs';
 const testDir = resolve('.moodshift-test');
 await mkdir(testDir, { recursive: true });
 const profile = await mkdtemp(resolve(testDir, 'profile-'));
-const stemTest = Boolean(process.env.MOODSHIFT_STEM_TEST);
-const stemYouTube = Boolean(process.env.MOODSHIFT_STEM_YOUTUBE);
-const stemPort = process.env.MOODSHIFT_STEM_TEST_PORT;
-const localStemsWithCloudApi = process.env.MOODSHIFT_CLOUD_BUILD_TEST === 'loopback';
-const cloudBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === '1' || localStemsWithCloudApi;
-const smokeCode = 'cloud-smoke-placeholder-' + 'x'.repeat(32);
-const cloudConfig = cloudBuild ? parse(await readFile(localStemsWithCloudApi ? 'extension/.env.local' : 'extension/.env.example')) : {};
-let extensionPath = resolve(localStemsWithCloudApi ? 'extension/dist-cloud' : 'extension/dist');
-if (stemPort || (cloudBuild && !localStemsWithCloudApi)) {
-  if (stemPort) {
-    assert.match(stemPort, /^[1-9][0-9]{3,4}$/);
-    assert.ok(!cloudBuild && Number(stemPort) <= 65535 && !['8787', '8788'].includes(stemPort));
-  }
-  const isolatedPath = resolve(profile, 'isolated-extension');
-  const env = { ...process.env, STEM_WS_URL: stemPort ? 'ws://127.0.0.1:' + stemPort : 'wss://stems.example.com/stem',
-    API_BASE_URL: cloudBuild ? 'https://api.example.com' : 'http://127.0.0.1:8787' };
-  execFileSync(process.execPath, ['--import', 'tsx', 'scripts/build-extension.mjs',
-    '--mode', cloudBuild ? 'production' : 'development', '--outdir', isolatedPath,
-    ...(cloudBuild ? ['--env-file', 'extension/.env.example'] : [])], { stdio: 'inherit', env });
-  extensionPath = isolatedPath;
-}
-const stemFixture = stemTest && !stemYouTube ? await readFile('.stem-gate/assets/fixture.ogg') : undefined;
+const cloudBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === '1';
+const extensionPath = resolve(cloudBuild ? 'extension/dist-cloud' : 'extension/dist');
 const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undefined;
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
-let helper;
 const fixture = createServer((req, res) => {
   if (commands && commands(req, res)) return;
   if (tuning && req.url === '/tuning') {
@@ -61,16 +39,6 @@ const fixture = createServer((req, res) => {
     res.writeHead(range ? 206 : 200, { 'Content-Type': reverb.mime, 'Content-Length': audio.length, 'Accept-Ranges': 'bytes',
       ...(range ? { 'Content-Range': `bytes ${start}-${end}/${reverb.audio.length}` } : {}) });
     res.end(audio); return;
-  }
-  if (req.url === '/stems.ogg' && stemFixture) {
-    res.writeHead(200, { 'Content-Type': 'audio/ogg' });
-    res.end(stemFixture);
-    return;
-  }
-  if (req.url === '/stems') {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end('<title>Licensed vocal and guitar fixture</title><audio controls src="/stems.ogg"></audio>');
-    return;
   }
   res.setHeader('Content-Type', 'text/html');
   res.end('<title>Test tone</title><button onclick="window.tone = new AudioContext(); const osc = tone.createOscillator(); const gain = tone.createGain(); gain.gain.value = .1; osc.connect(gain).connect(tone.destination); osc.start(); tone.resume()">Play tone</button>');
@@ -170,37 +138,6 @@ async function until(read, accept, label, attempts = 24) {
   throw new Error(label + ': ' + JSON.stringify(result));
 }
 
-async function startStemHelper(extensionId) {
-  const args = process.env.MOODSHIFT_REVERB_STEMS ? ['tests/reverb_stem_fixture.py', '--port', stemPort] : stemPort
-    ? ['-c', 'import sys; from scripts import stem_helper as helper; helper.PORT = int(sys.argv.pop(1)); helper.main()', stemPort]
-    : ['-m', 'scripts.stem_helper'];
-  helper = spawn(process.env.MOODSHIFT_STEM_PYTHON ?? '.stem-gate/venv/Scripts/python.exe',
-    [...args, '--extension-id', extensionId, ...(process.env.MOODSHIFT_REVERB_STEMS ? [] : ['--device', process.env.MOODSHIFT_STEM_DEVICE ?? '1'])],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  let helperLog = '';
-  helper.stdout.on('data', data => { helperLog += data.toString(); });
-  helper.stderr.on('data', data => { helperLog += data.toString(); });
-  helper.on('error', error => { helperLog += error.message; });
-  await until(() => {
-    if (helper.exitCode !== null) throw new Error('Stem helper exited during startup: ' + helperLog);
-    return helperLog;
-  }, log => log.includes('helper ready'), 'Stem helper startup', 180);
-}
-
-async function stopStemHelper() {
-  if (!helper?.pid || helper.exitCode !== null || helper.signalCode !== null) return;
-  const exited = new Promise(resolve => helper.once('exit', resolve));
-  if (process.platform === 'win32') {
-    const task = spawn('taskkill.exe', ['/PID', String(helper.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    await new Promise(resolve => {
-      task.once('exit', resolve);
-      task.once('error', resolve);
-    });
-  } else helper.kill();
-  if (!await Promise.race([exited.then(() => true), wait(3000, false)])) helper.kill();
-  helper = undefined;
-}
-
 try {
   console.log((await send('Browser.getVersion')).product);
   const { id } = await send('Extensions.loadUnpacked', { path: extensionPath });
@@ -228,29 +165,17 @@ try {
     const view = await attach(panel.targetId);
     const selectPanel = name => evaluate(view, `document.querySelector('#${name}-tab').click()`);
     assert.equal(await evaluate(view, "document.querySelector('#settings-panel').hidden"), true);
+    let cloudApiOrigin;
     if (cloudBuild) {
       const manifest = await evaluate(view, 'chrome.runtime.getManifest()');
-      const stemOrigin = new URL(cloudConfig.STEM_WS_URL).origin;
-      assert.ok(manifest.host_permissions.includes(new URL(cloudConfig.API_BASE_URL).origin + '/*'));
-      assert.ok(manifest.host_permissions.includes(stemOrigin + '/*'));
-      assert.equal(stemOrigin === 'ws://127.0.0.1:8788', localStemsWithCloudApi);
-      assert.equal(await evaluate(view, "document.querySelector('#cloud-stem-note').hidden"), localStemsWithCloudApi);
-      assert.ok(!manifest.host_permissions.includes('http://127.0.0.1/*'));
-      await selectPanel('settings');
-      assert.equal(await evaluate(view, "Boolean(document.querySelector('#cloud-settings'))"), false);
-      // Operator provisioning replaced the visible form. Use only the test credential.
-      await evaluate(view, `chrome.storage.local.set({moodshiftDemoAccessCode: ${JSON.stringify(smokeCode)}})`);
-      const offscreen = await find(t => t.url === origin + '/offscreen.html', 'offscreen document');
-      const audio = await attach(offscreen.targetId);
-      assert.equal(await evaluate(audio, 'typeof chrome.storage'), 'undefined');
-      const requestCode = "chrome.runtime.sendMessage({target:'worker',type:'GET_STEM_CODE'})";
-      assert.equal((await evaluate(view, requestCode)).ok, false);
-      const stemCode = await evaluate(audio, requestCode);
-      assert.equal(stemCode.ok, !localStemsWithCloudApi);
-      if (!localStemsWithCloudApi) assert.equal(stemCode.code, smokeCode);
-      console.log(localStemsWithCloudApi ? `Loopback stem build loaded as extension ${id}.` : 'Offscreen cloud authentication passed through the service worker.');
-      await selectPanel('home');
+      assert.equal(manifest.manifest_version, 3);
+      assert.equal(manifest.host_permissions.length, 2);
+      assert.ok(manifest.host_permissions.includes('https://lrclib.net/*'));
+      assert.ok(manifest.host_permissions.every(pattern => pattern.startsWith('https://')));
+      assert.match(manifest.content_security_policy.extension_pages, /connect-src 'self' https:\/\//);
+      cloudApiOrigin = new URL(manifest.host_permissions.find(pattern => !pattern.includes('lrclib.net'))).origin;
     }
+    assert.equal(await evaluate(view, "document.querySelector('#settings-panel').textContent.includes('Instrumental')"), false);
     const click = name => evaluate(view, `[...document.querySelectorAll('button')].find(b => (b.dataset.audioPreset ?? b.textContent) === ${JSON.stringify(name)}).click()`);
     assert.equal(await evaluate(view, "document.querySelector('#presets').children.length"), 4);
     await click('Dreamy');
@@ -259,15 +184,12 @@ try {
     const afterDreamy = await evaluate(sw, read);
     assert.equal(afterDreamy.status.effects?.reverbMix, 0.33);
     assert.deepEqual(await evaluate(view, "Array.from(document.querySelectorAll('#presets [aria-pressed=true]'), button => button.dataset.audioPreset)"), ['Dreamy']);
-    await evaluate(view, `window.stemControls = document.querySelector('#stem-controls');
-      document.querySelector('#home-tab').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));`);
+    await evaluate(view, "document.querySelector('#home-tab').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))");
     assert.equal(await evaluate(view, `document.activeElement.id === 'settings-tab'
-      && document.querySelector('#home-panel').hidden && !document.querySelector('#settings-panel').hidden
-      && document.querySelector('#settings-stems').contains(window.stemControls)`), true);
+      && document.querySelector('#home-panel').hidden && !document.querySelector('#settings-panel').hidden`), true);
     const afterNavigation = (await evaluate(sw, read)).status;
     assert.equal(afterNavigation.session.id, afterDreamy.status.session.id);
     assert.equal(afterNavigation.revision, afterDreamy.status.revision);
-    assert.deepEqual(afterNavigation.stem, afterDreamy.status.stem);
     assert.ok(afterNavigation.features.rms > 0.03);
     assert.equal(await evaluate(view, "Number(document.querySelector('#effect-reverbMix').value)"), 0.33);
     await selectPanel('home');
@@ -304,7 +226,12 @@ try {
     if (await evaluate(view, "Boolean(document.querySelector('#interpret'))")) {
       const getFeedback = () => evaluate(view, "document.querySelector('#feedback').textContent");
       const submit = () => evaluate(view, "(() => { const field = document.querySelector('#prompt'); field.value = 'A little more bass'; field.dispatchEvent(new Event('input')); document.querySelector('#interpret').requestSubmit(); })()");
+      await evaluate(view, 'window.unmockedFetch = window.fetch.bind(window)');
       if (cloudBuild) {
+        await submit();
+        await until(getFeedback, text => text.includes('isn’t set up'), 'Missing demo authorization is reported');
+        const smokeCode = 'test-only-chrome-profile-' + 'x'.repeat(32);
+        await evaluate(view, `chrome.storage.local.set({moodshiftDemoAccessCode: ${JSON.stringify(smokeCode)}})`);
         await evaluate(view, `window.fetch = (url, init) => {
           window.cloudRequest = { url: String(url), authorization: init.headers.Authorization, redirect: init.redirect };
           return Promise.resolve(Response.json({ actions:[], summary:'Unsupported', unsupported:['test'] }));
@@ -312,10 +239,10 @@ try {
         await submit();
         await until(getFeedback, text => text.includes('Unsupported'), 'Production API request completed');
         assert.deepEqual(await evaluate(view, 'window.cloudRequest'),
-          { url: new URL('/api/interpret/v2', cloudConfig.API_BASE_URL).href, authorization: 'Bearer ' + smokeCode, redirect: 'error' });
+          { url: new URL('/api/interpret/v2', cloudApiOrigin).href, authorization: 'Bearer ' + smokeCode, redirect: 'error' });
         console.log('Production extension loaded with exact host permissions and sent demo authentication only to its configured HTTPS API.');
       }
-      await evaluate(view, "window.unmockedFetch = window.fetch.bind(window); window.fetch = () => Promise.reject(new TypeError('Simulated proxy outage'));");
+      await evaluate(view, "window.fetch = () => Promise.reject(new TypeError('Simulated proxy outage'));");
       await submit();
       await wait(400);
       assert.match(await getFeedback(), /Gemini unavailable/);
@@ -529,62 +456,9 @@ try {
   await until(async () => (await evaluate(sw, 'chrome.tabCapture.getCapturedTabs()'))
     .find(tab => tab.tabId === current.session.tabId)?.status, state => state === 'stopped', 'Tab capture released');
   console.log('Local tone, DSP controls, tab switching and Stop checks passed.');
-  if (commands) await checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read, startStemHelper, stopStemHelper });
-  const tuningSnapshot = tuning ? await checkTuning({ send, evaluate, find, attach, until, url, origin, id, sw, read,
-    startStemHelper, stopStemHelper }) : undefined;
-  if (reverb) {
-    assert.ok(!process.env.MOODSHIFT_REVERB_STEMS || stemPort, 'Reverb stem fixture requires an isolated MOODSHIFT_STEM_TEST_PORT');
-    await checkReverb({ send, evaluate, find, attach, until, url, origin, id, sw, read, startStemHelper, stopStemHelper });
-  }
-  if (process.env.MOODSHIFT_CHORDS_TEST) {
-    const songUrl = 'https://www.youtube.com/watch?v=PqJNc9KVIZE';
-    const { targetId: songTab } = await send('Target.createTarget', { url: songUrl, forTab: true });
-    const track = await find(t => t.url === songUrl, 'Songle example YouTube tab');
-    const song = await attach(track.targetId);
-    const readMedia = () => evaluate(song, `(() => {
-      const player = document.querySelector('#movie_player');
-      return { duration: player?.querySelector('video')?.duration, ad: player?.classList.contains('ad-showing') };
-    })()`);
-    await until(readMedia, state => state.duration > 260 && state.duration < 285 && !state.ad, 'Songle example YouTube source', 80);
-    await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
-    await send('Extensions.triggerAction', { id, targetId: songTab });
-    const chordsPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'chords side panel')).targetId);
-    const openChords = () => evaluate(chordsPanel, "document.querySelector('#settings-tab').click(); document.querySelector('#chords').open = true");
-    const readChords = () => evaluate(chordsPanel, `({
-      status: document.querySelector('#chords-status').textContent,
-      current: document.querySelector('#chord-current').textContent,
-      next: document.querySelector('#chord-next').textContent,
-      keyboard: Boolean(document.querySelector('.chord-piano')),
-      guitar: Boolean(document.querySelector('.chord-guitar')),
-    })`);
-    async function seek(position, rate = 1) {
-      await evaluate(song, `(() => {
-        const video = document.querySelector('#movie_player video');
-        video.pause(); video.playbackRate = ${rate}; video.currentTime = ${position};
-      })()`);
-    }
-    const setOffset = offset => evaluate(chordsPanel, `(() => {
-      const input = document.querySelector('#lyrics-offset'); input.value = ${JSON.stringify(String(offset))};
-      input.dispatchEvent(new Event('change'));
-    })()`);
-    await openChords();
-    await until(readChords, value => value.status === 'Songle · Estimated chords', 'Live Songle timeline', 40);
-    await setOffset(1.2); // Neutralize the restored recording alignment for known Songle event boundaries.
-    await seek(13.5);
-    await until(readChords, value => value.current === 'Eb' && value.next === 'Eb/Ab' && value.keyboard && value.guitar, 'Diagrams and next chord');
-    await seek(17);
-    await until(readChords, value => value.current === 'Eb/Ab', 'Forward chord seek');
-    await seek(16, 2);
-    await setOffset(2.2);
-    await until(readChords, value => value.current === 'Eb', 'Rate-adjusted chord offset');
-    await setOffset(1.2);
-    await seek(13.5);
-    await until(readChords, value => value.current === 'Eb', 'Backward chord seek');
-    assert.ok(await evaluate(chordsPanel, "chrome.storage.local.get('songleChordCacheV1').then(values => values.songleChordCacheV1?.PqJNc9KVIZE?.result?.events.length > 20)"));
-    await evaluate(chordsPanel, "document.querySelector('#stop').click()");
-    await until(readChords, value => value.status.startsWith('Select a playing'), 'Chord status cleared after Stop');
-    console.log('Live Songle timeline, diagrams, pause/seek, playback rate, shared offset, cache and Stop passed on its documented YouTube example.');
-  }
+  if (commands) await checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read });
+  const tuningSnapshot = tuning ? await checkTuning({ send, evaluate, find, attach, until, url, origin, id, sw, read }) : undefined;
+  if (reverb) await checkReverb({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   if (process.env.MOODSHIFT_LYRICS_TEST) {
     const songUrl = 'https://www.youtube.com/watch?v=AEBld6I_AKs';
     const { targetId: songTab } = await send('Target.createTarget', { url: songUrl, forTab: true });
@@ -647,20 +521,6 @@ try {
     await until(async () => (await evaluate(sw, read)).status.effects?.reverbMix,
       reverb => reverb === 0.33, 'Audio preset remains available');
 
-    if (process.env.MOODSHIFT_LYRICS_STEMS) {
-      await startStemHelper(id);
-      await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
-      await evaluate(lyricsPanel, "document.querySelector('[data-stem=instrumental]').click()");
-      await until(async () => (await evaluate(sw, read)).status.stem?.phase, phase => phase === 'active',
-        'Instrumental stem with lyrics', 36);
-      assert.ok(await highlighted() >= 0);
-      await evaluate(lyricsPanel, "document.querySelector('[data-stem=full]').click()");
-      await until(async () => (await evaluate(sw, read)).status.stem?.mode, mode => mode === 'full',
-        'Returned to full mix');
-      await stopStemHelper();
-      console.log('Lyrics and active instrumental stem ran on the same YouTube capture.');
-    }
-
     const beforeNavigation = await evaluate(song, 'performance.timeOrigin');
     const related = JSON.stringify('#related a[href^="/watch?v="]:not([href*="AEBld6I_AKs"])');
     await until(() => evaluate(song, `Boolean(document.querySelector(${related}))`),
@@ -685,171 +545,8 @@ try {
     await until(async () => (await evaluate(sw, read)).status.phase, phase => phase === 'ready', 'Lyrics capture stopped');
     await until(readLyrics, state => state.count === 0, 'Lyrics cleared after Stop');
   }
-  if (stemTest) {
-    const stemUrl = stemYouTube ? 'https://www.youtube.com/watch?v=OEAowPzDnaw' : url + '/stems';
-    const stemTitle = stemYouTube ? 'Making Me Nervous' : 'vocal and guitar';
-    const { targetId: fixtureTab } = await send('Target.createTarget', { url: stemUrl, forTab: true });
-    const fixturePage = await find(t => t.url === stemUrl, 'licensed stem source tab');
-    const player = await attach(fixturePage.targetId);
-    const media = stemYouTube ? 'video' : 'audio';
-    await until(() => evaluate(player, `Boolean(document.querySelector('${media}'))`), Boolean, 'Media element', 48);
-    await evaluate(player, `(() => {
-      const source = document.querySelector('${media}');
-      source.muted = false;
-      source.play().catch(() => undefined);
-    })()`);
-    await send('Extensions.triggerAction', { id, targetId: fixtureTab });
-    const capture = await until(
-      async () => (await evaluate(sw, read)).status,
-      state => state.phase === 'capturing' && state.session.title.includes(stemTitle),
-      'Fixture capture unavailable',
-    );
-    const panel = await find(t => t.url === origin + '/sidepanel.html', 'stem panel');
-    const panelView = await attach(panel.targetId);
-    const click = async name => {
-      const button = `[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)})`;
-      await until(() => evaluate(panelView, `(${button})?.disabled === false`), Boolean, name + ' is available');
-      await evaluate(panelView, `(${button}).click()`);
-    };
-    const feedback = () => evaluate(panelView, "document.querySelector('#feedback').textContent");
-    const stemState = async () => (await evaluate(sw, read)).status.stem;
-    const submit = async prompt => {
-      await evaluate(panelView, `(() => {
-        const field = document.querySelector('#prompt');
-        field.value = ${JSON.stringify(prompt)};
-        field.dispatchEvent(new Event('input'));
-      })()`);
-      await until(() => evaluate(panelView, "!document.querySelector('#apply').disabled"), Boolean, 'Prompt can submit');
-      await evaluate(panelView, "document.querySelector('#interpret').requestSubmit()");
-    };
-    if (!localStemsWithCloudApi) {
-      await click('Instrumental');
-      await until(stemState, stem => stem.phase === 'unavailable', 'Missing-helper fallback');
-      assert.doesNotMatch(await feedback(), /Applied/);
-      await startStemHelper(id);
-    }
-    const offscreen = await find(t => t.url === origin + '/offscreen.html', 'stem audio document');
-    const audio = await attach(offscreen.targetId);
-    await evaluate(audio, `(() => {
-      const originalConnect = AudioWorkletNode.prototype.connect;
-      AudioWorkletNode.prototype.connect = function (...args) {
-        const result = originalConnect.apply(this, args);
-        if (args[0] instanceof ChannelSplitterNode) {
-          window.stemMeters = Array.from({ length: 4 }, (_, index) => {
-            const analyser = this.context.createAnalyser();
-            args[0].connect(analyser, index, 0);
-            return analyser;
-          });
-        }
-        return result;
-      };
-    })()`);
-    await submit('just play instrumental');
-    await until(stemState, stem => stem.phase === 'active' && stem.mode === 'instrumental', 'Instrumental did not activate');
-    const powers = await until(() => evaluate(audio, `window.stemMeters?.map(analyser => {
-      const samples = new Float32Array(analyser.fftSize);
-      analyser.getFloatTimeDomainData(samples);
-      return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
-    })`), rms => rms?.[0] > 0.0001 && rms?.[2] > 0.0001, 'Both actual stems produced PCM');
-    assert.notEqual(powers[0], powers[2]);
-    await submit('vocals only');
-    await until(stemState, stem => stem.phase === 'active' && stem.mode === 'vocals', 'Vocals did not activate');
-    const beforeTabs = (await evaluate(sw, read)).status;
-    await evaluate(panelView, "document.querySelector('#settings-tab').click(); document.querySelector('#stem-controls').open = true");
-    assert.equal(await evaluate(panelView, "document.querySelector('#stem-controls').contains(document.querySelector('[data-stem=vocals][aria-pressed=true]'))"), true);
-    await evaluate(panelView, "document.querySelector('#home-tab').click()");
-    const afterTabs = (await evaluate(sw, read)).status;
-    assert.equal(afterTabs.session.id, beforeTabs.session.id);
-    assert.equal(afterTabs.revision, beforeTabs.revision);
-    assert.deepEqual(afterTabs.stem, beforeTabs.stem);
-    console.log('Active Vocals stem and capture survived Home and Settings navigation.');
-    await click('Original');
-    assert.match(await until(() => evaluate(panelView, "document.querySelector('#stem-status').textContent"),
-      value => value.includes('Live mix'), 'Original bypass label'), /delayed stem/);
-    await click('Modified');
-    await submit('just play the beat');
-    assert.match(await until(feedback, value => value.includes('Unsupported'), 'Beat-only response'), /Unsupported/);
-    assert.equal((await stemState()).mode, 'vocals');
-    const realGemini = Boolean(process.env.MOODSHIFT_STEM_GEMINI);
-    if (realGemini) {
-      await evaluate(panelView, 'if (window.unmockedFetch) window.fetch = window.unmockedFetch');
-    } else {
-      await evaluate(panelView, `window.fetch = () => Promise.resolve(Response.json({
-        actions: [{ control: 'reverb.amount', operation: 'set', value: 0.28 }, { control: 'mix', operation: 'set', value: 'instrumental' }],
-        summary: 'Instrumental with more reverb.', unsupported: [],
-      }))`);
-    }
-    await submit('remove vocals and add more reverb');
-    await until(stemState, stem => stem.phase === 'active' && stem.mode === 'instrumental', 'Combined request', 72);
-    const combined = (await evaluate(sw, read)).status;
-    if (realGemini) assert.ok(combined.effects.reverbMix > capture.effects.reverbMix);
-    else assert.equal(combined.effects.reverbMix, 0.28);
-    assert.equal(combined.effects.bassDb, capture.effects.bassDb);
-    if (realGemini) console.log('Live Gemini prompt applied the instrumental stem and reverb in Chrome.');
-    if (stemYouTube) console.log('Real YouTube tab produced both stem signals:', powers);
-    if (process.env.MOODSHIFT_PRESETS_TEST) {
-      const presetStatus = () => evaluate(panelView, "document.querySelector('#saved-preset-status').textContent");
-      await evaluate(panelView, `(() => {
-        document.querySelector('#saved-presets').open = true;
-        const name = document.querySelector('#saved-preset-name');
-        name.value = 'Instrumental preset'; name.dispatchEvent(new Event('input'));
-        document.querySelector('#saved-preset-save').click();
-      })()`);
-      await until(presetStatus, status => status === 'Preset saved.', 'Save active Instrumental');
-      await click('Full mix');
-      await until(stemState, stem => stem.mode === 'full', 'Full mix before restore');
-      await click('Reset');
-      await until(() => evaluate(panelView, "!document.querySelector('#saved-preset-apply').disabled"),
-        Boolean, 'Saved preset ready after reset');
-      await evaluate(panelView, "document.querySelector('#saved-preset-apply').click()");
-      await until(presetStatus, status => status === 'Applied ✓ · Instrumental preset', 'Restore requested Instrumental');
-      const restored = (await evaluate(sw, read)).status;
-      assert.deepEqual(restored.effects, combined.effects);
-      assert.equal(restored.stem.mode, 'instrumental');
-      assert.equal(restored.monitor, combined.monitor);
-      console.log('Saved preset restored exact live DSP settings and active Instrumental.');
-    }
-    if (process.env.MOODSHIFT_STEM_SUSTAIN) {
-      const position = () => evaluate(player, `document.querySelector('${media}').currentTime`);
-      const start = await position();
-      for (let second = 0; second < 120; second++) {
-        await wait(1000);
-        assert.equal((await stemState()).phase, 'active', 'Stem stream survived second ' + second);
-      }
-      const advanced = await position() - start;
-      assert.ok(advanced > 115, `Two-minute run advanced the media playhead by ${advanced.toFixed(1)} s`);
-      console.log('Real stem stream remained active through two minutes of advancing playback:', advanced.toFixed(1), 's.');
-    }
-    await evaluate(player, `document.querySelector('${media}').pause()`);
-    await wait(3250);
-    const pausedStem = await stemState();
-    assert.equal(pausedStem.phase, 'active', `Paused PCM remains in sequence: ${JSON.stringify(pausedStem)}`);
-    await evaluate(player, `document.querySelector('${media}').play()`);
-    await send('Target.activateTarget', { targetId: page.targetId });
-    await send('Extensions.triggerAction', { id, targetId });
-    await until(async () => (await evaluate(sw, read)).status,
-      state => state.phase === 'capturing' && state.session.tabId !== capture.session.tabId && state.stem.phase === 'idle',
-      'Changing source releases stems');
-    await send('Target.activateTarget', { targetId: fixturePage.targetId });
-    await send('Extensions.triggerAction', { id, targetId: fixtureTab });
-    const resumedCapture = await until(async () => (await evaluate(sw, read)).status,
-      state => state.phase === 'capturing' && state.session.tabId === capture.session.tabId, 'Recapture stem source');
-    await click('Vocals');
-    await until(stemState, stem => stem.phase === 'active' && stem.mode === 'vocals', 'Reconnected helper after tab switch');
-    if (!localStemsWithCloudApi) {
-      await stopStemHelper();
-      await until(stemState, stem => stem.phase === 'unavailable', 'Helper-disconnect fallback');
-      const recovered = (await evaluate(sw, read)).status;
-      assert.equal(recovered.session.id, resumedCapture.session.id);
-      assert.equal(recovered.stem.mode, 'full');
-      console.log('Helper-disconnect fallback passed.');
-    }
-    await click('Stop processing');
-    await until(async () => (await evaluate(sw, read)).status, status => status.phase === 'ready', 'Stop after stem capture');
-    console.log('Real helper and stem PCM, prompts, A/B, pause/resume, tab switch, reconnection and Stop passed.');
-  }
   if (process.env.MOODSHIFT_YOUTUBE_TEST) {
-    const youtube = 'https://www.youtube.com/watch?v=rZWLwz9_7o0';
+    const youtube = process.env.MOODSHIFT_YOUTUBE_URL ?? 'https://www.youtube.com/watch?v=rZWLwz9_7o0';
     const youtubeTab = await send('Target.createTarget', { url: youtube, forTab: true });
     const youtubePage = await find(t => t.url === youtube || t.url.startsWith('chrome-error:'), 'YouTube page');
     const video = await attach(youtubePage.targetId);
@@ -873,6 +570,30 @@ try {
     const before = await playhead();
     const panel = await find(t => t.url === origin + '/sidepanel.html', 'YouTube side panel');
     const controls = await attach(panel.targetId);
+    if (process.env.MOODSHIFT_CHORDS_TEST) {
+      await until(() => evaluate(controls, "!document.querySelector('#stop').disabled && !document.hidden"), Boolean, 'YouTube controls visible');
+      await evaluate(controls, "document.querySelector('#settings-tab').click(); document.querySelector('#chords').open = true");
+      await until(() => evaluate(controls, "document.querySelector('#chords').open && !document.querySelector('#settings-panel').hidden"),
+        Boolean, 'YouTube Chords expanded');
+      if (process.env.CHROME_TEST_DEBUG) {
+        await evaluate(controls, `window.chordProbe = [];
+          const monitor = chrome.runtime.connect({name: ${JSON.stringify('moodshift-live-chords:' + youtubeStatus.session.id)}});
+          monitor.onMessage.addListener(sample => { chordProbe.push(sample.chord); if (chordProbe.length > 30) chordProbe.shift(); });
+        `);
+      }
+      const estimated = () => evaluate(controls, `({
+        samples: window.chordProbe,
+        status: document.querySelector('#chords-status').textContent,
+        current: document.querySelector('#chord-current').textContent,
+        piano: Boolean(document.querySelector('.chord-piano')),
+        guitar: Boolean(document.querySelector('.chord-guitar')),
+        visible: !document.hidden && document.querySelector('#chords').open,
+      })`);
+      await until(estimated, value => value.status === 'Locally estimated chords' && value.current !== '—'
+        && value.piano && value.guitar, 'Local chord estimates and diagrams on YouTube', 80);
+      await evaluate(controls, "document.querySelector('#home-tab').click()");
+      console.log('Local chord estimates and diagrams rendered from a captured YouTube tab.');
+    }
     await evaluate(controls, "document.querySelector('[data-audio-preset=Dreamy]').click()");
     await wait(500);
     assert.equal((await evaluate(sw, read)).status.effects.reverbMix, 0.33);
@@ -928,6 +649,15 @@ try {
     await send('Target.closeTarget', { targetId: backgroundPage });
     console.log('YouTube signal, Dreamy ACK, uninterrupted playhead, background capture, panel reopen and Stop passed.');
   }
+  async function verifyRestoredTuning() {
+    const target = await send('Target.createTarget', { url: origin + '/domain.html' });
+    const domain = await attach(target.targetId);
+    await until(() => evaluate(domain, "document.querySelector('#domain-preset')?.value"),
+      preset => preset === tuningSnapshot.moodshiftTuning.eq.preset, 'Selected custom EQ after browser restart');
+    assert.deepEqual(await evaluate(domain, 'chrome.storage.local.get(Object.keys(' + JSON.stringify(tuningSnapshot) + '))'), tuningSnapshot);
+    await send('Target.closeTarget', { targetId: target.targetId });
+    console.log('Pitch, EQ preset, precise custom points and Home visibility persisted across Chrome restart.');
+  }
   if (process.env.MOODSHIFT_PRESETS_TEST) {
     const lastPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'side panel before restart')).targetId);
     await evaluate(lastPanel, "document.querySelector('#settings-tab').click()");
@@ -935,6 +665,7 @@ try {
     [chrome, chromeExited] = launchChrome();
     const reloaded = await send('Extensions.loadUnpacked', { path: extensionPath });
     assert.equal(reloaded.id, id);
+    if (tuningSnapshot) await verifyRestoredTuning();
     const restarted = await send('Target.createTarget', { url: url + '/?restarted', forTab: true });
     const restartedPage = await find(t => t.type === 'page' && t.url === url + '/?restarted', 'restarted tone page');
     const restartedSource = await attach(restartedPage.targetId);
@@ -967,22 +698,16 @@ try {
     assert.equal(saved.effects.reverbMix, 0.33);
     assert.equal(saved.effects.trebleDb, -2);
     assert.equal(saved.monitor, 'original');
-    assert.equal(saved.stem.mode, 'full');
     console.log('Saved preset persisted across Chrome restart and restored exact DSP settings and monitor offline.');
   }
-  if (tuningSnapshot) {
+  if (tuningSnapshot && !process.env.MOODSHIFT_PRESETS_TEST) {
     await closeChrome();
     [chrome, chromeExited] = launchChrome();
     const restarted = await send('Extensions.loadUnpacked', { path: extensionPath });
     assert.equal(restarted.id, id);
-    const domain = await attach((await send('Target.createTarget', { url: origin + '/domain.html' })).targetId);
-    await until(() => evaluate(domain, "document.querySelector('#domain-preset')?.value"),
-      preset => preset === tuningSnapshot.moodshiftTuning.eq.preset, 'Selected custom EQ after browser restart');
-    assert.deepEqual(await evaluate(domain, 'chrome.storage.local.get(Object.keys(' + JSON.stringify(tuningSnapshot) + '))'), tuningSnapshot);
-    console.log('Pitch, EQ preset, precise custom points and Home visibility persisted across Chrome restart.');
+    await verifyRestoredTuning();
   }
 } finally {
-  await stopStemHelper();
   await send('Browser.close').catch(() => undefined);
   chrome.kill();
   await chromeExited;

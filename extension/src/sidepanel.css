@@ -109,14 +109,10 @@ select:hover:not(:disabled) { border-color: #57766e; }
 #saved-preset-status, #saved-preset-notice { color: var(--muted); font-size: 11px; margin-bottom: 5px; overflow-wrap: anywhere; }
 #personalization label, #personalization ul { font-size: 12px; }
 #personalization input[type="checkbox"] { accent-color: var(--accent); }
-.memory-help, #memory-status, .setting-help, #cloud-stem-note { color: var(--muted); font-size: 11px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.memory-help, #memory-status, .setting-help { color: var(--muted); font-size: 11px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .setting-help:empty { display: none; }
 #memory-form .saved-preset-actions { margin: 0; }
 #memory-local-list { margin: 8px 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
-#stems { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 3px; }
-#stems button { font-size: 12px; padding-inline: 3px; overflow-wrap: anywhere; }
-#stems button[aria-pressed="true"] { color: var(--accent); border-color: #3e5853; }
-#stem-status:not(:empty) { color: var(--muted); font-size: 11px; margin-top: 5px; }
 #lyrics-viewport { scrollbar-width: thin; }
 #lyrics-status, #lyrics-offset-help { color: var(--muted); font-size: 11px; margin-top: 4px; }
 #lyrics-viewport {

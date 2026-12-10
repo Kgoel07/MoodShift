@@ -185,8 +185,7 @@ export function tuningTone() {
   return wav;
 }
 
-export async function checkTuning({ send, attach, evaluate, until, find, url, origin, id, sw, read,
-  startStemHelper, stopStemHelper }) {
+export async function checkTuning({ send, attach, evaluate, until, find, url, origin, id, sw, read }) {
   const audio = await attach((await find(t => t.url === origin + '/offscreen.html', 'Tuning offscreen')).targetId);
   await evaluate(audio, `{
     const NativeContext = AudioContext, NativeWorklet = AudioWorkletNode;
@@ -259,9 +258,9 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await until(() => evaluate(view, "document.querySelector('[data-home-section=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
   await click(view, '#settings-tab');
   await until(() => evaluate(view, "!document.querySelector('#pitch-control fieldset').disabled"), Boolean, 'Tuning status loaded');
-  await click(view, '[data-home-section=pitch]');
+  await evaluate(view, "if (!document.querySelector('[data-home-section=pitch]').checked) document.querySelector('[data-home-section=pitch]').click()");
   await click(view, '#home-tab');
-  assert.equal(await evaluate(view, "document.querySelector('#home-pitch #pitch-value') !== null"), true);
+  await until(() => evaluate(view, "Boolean(document.querySelector('#home-pitch #pitch-value'))"), Boolean, 'Pitch mounted on Home');
   assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('.preset-emoji')].map(icon => icon.textContent)"), ['🌙', '☀️', '🌊', '🔊']);
   await evaluate(view, `document.querySelector('#pitch-control').open = true;
     document.querySelector('#equalizer').open = true; window.tuningRequests = 0;
@@ -309,12 +308,14 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await until(() => evaluate(audio, 'audioProbe.spectrumPeak'), peak => peak > 0, 'Spectrum reads captured audio');
   const countSpectrum = () => evaluate(audio, 'audioProbe.spectrumReads');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, editor);
-  await wait(150);
-  const reads = await countSpectrum();
-  await wait(250);
-  assert.equal(await countSpectrum(), reads, 'Reduced motion pauses the live spectrum');
+  await until(() => evaluate(editor, "matchMedia('(prefers-reduced-motion: reduce)').matches"), Boolean, 'Emulated reduced motion');
+  const reads = await until(async () => {
+    const initial = await countSpectrum();
+    await wait(250);
+    return { initial, final: await countSpectrum() };
+  }, counts => counts.initial === counts.final, 'Reduced motion pauses the live spectrum');
   await send('Emulation.setEmulatedMedia', { features: [] }, editor);
-  await until(countSpectrum, count => count > reads, 'Spectrum resumes when motion preference is restored');
+  await until(countSpectrum, count => count > reads.final, 'Spectrum resumes when motion preference is restored');
   const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y,
     button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }, editor);
   const [x, y] = await evaluate(editor, `(() => {
@@ -410,29 +411,6 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await after(s => s.audioTiming.processingSeconds === 0 && s.effects.reverbMix === 0.28 && s.tuning.eq.enabled, 'EQ + reverb');
   await until(measure, audible, 'EQ + reverb output');
 
-  if (process.env.MOODSHIFT_REVERB_STEMS) {
-    await startStemHelper(id);
-    await click(view, '#reverb-enabled');
-    await click(view, '#pitch-enabled');
-    assert.equal((await command('SET_STEM', { mode: 'vocals' })).ok, true);
-    const vocals = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'vocals'
-      && s.audioTiming.pitch.phase === 'active', 'Vocals + pitch + EQ', 60);
-    assert.equal(vocals.audioTiming.stemSeconds, 2.8);
-    assert.ok(Math.abs(vocals.audioTiming.processingSeconds - 2.9) < 1e-9);
-    assert.ok(vocals.tuning.eq.enabled && vocals.effects.reverbMix === 0);
-    await until(measure, signal => toneMatches(signal, 3), 'Shifted vocal stem output');
-    await click(view, '#pitch-enabled');
-    await change(view, '#reverb-preset', 'hall');
-    assert.equal((await command('SET_STEM', { mode: 'instrumental' })).ok, true);
-    const instrumental = await until(state, s => s.stem.phase === 'active' && s.stem.mode === 'instrumental'
-      && s.effects.reverbMix === 0.24, 'Instrumental + EQ + reverb', 60);
-    assert.equal(instrumental.audioTiming.processingSeconds, 2.8);
-    assert.ok(instrumental.tuning.eq.enabled);
-    await until(measure, audible, 'Instrumental + EQ + reverb output');
-    assert.equal((await command('SET_STEM', { mode: 'full' })).ok, true);
-    await stopStemHelper();
-    console.log('Vocal and instrumental worklet routes and their 2.8 s buffer passed with the test PCM worker.');
-  }
   await click(view, '#reverb-enabled');
   await click(view, '#eq-enabled');
   assert.equal((await command('SET_MONITOR', { monitor: 'original' })).ok, true);

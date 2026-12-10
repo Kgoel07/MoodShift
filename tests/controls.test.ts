@@ -12,7 +12,7 @@ import { createApp } from '../server/src/index';
 import { controlRequestSchema } from '../server/src/schema';
 
 const state = (): ControlState => ({ effects: { ...neutralEffects, trebleDb: -2 }, tuning: defaultTuning(),
-  reverb: { ...defaultReverb }, monitor: 'modified', stemMode: 'full', display: readDisplay({}) });
+  reverb: { ...defaultReverb }, monitor: 'modified', display: readDisplay({}) });
 const libraries = { audio: [], eq: [] };
 const set = (control: string, value: NonNullable<ControlAction['value']>): ControlAction => ({ control, operation: 'set', value });
 const reset = (control: string): ControlAction => ({ control, operation: 'reset' });
@@ -52,26 +52,26 @@ describe('MoodShift command registry', () => {
       expect(applyControls(state(), [set('preset', name)], libraries).effects).toEqual(presets[name]);
     }
     const preset = { name: 'Custom evening', audioSettings: { ...neutralEffects, reverbMix: 0.3 }, tuning: defaultTuning(),
-      reverb: { ...defaultReverb }, monitor: 'original', stemMode: 'vocals' } as const;
+      reverb: { ...defaultReverb }, monitor: 'original' } as const;
     const eq = { id: 'eq:12345678-1234-4123-8123-123456789abc', name: 'EQ test', bands: builtInBands('warm') };
     const recalled = applyControls(state(), [set('preset.saved', preset.name), set('eq.saved', eq.name)], { audio: [preset], eq: [eq] });
-    expect(recalled).toMatchObject({ effects: preset.audioSettings, selectStem: true, stemMode: 'vocals', monitor: 'original' });
+    expect(recalled).toMatchObject({ effects: preset.audioSettings, monitor: 'original' });
     expect(recalled.tuning.eq.bands).toEqual(eq.bands);
     expect(() => applyControls(state(), [set('preset.saved', 'Unknown mix')], libraries)).toThrow('no longer available');
   });
 
   it('keeps display preferences through an audio reset and tracks the requested mix order', () => {
     const plan = applyControls(state(), [set('home.pitch', true), set('chords.open', true), set('lyrics.offset', 1.6),
-      set('lyrics.follow', false), set('mix', 'instrumental'), set('mix', 'original')], libraries);
-    expect(plan).toMatchObject({ monitor: 'original', stemMode: 'instrumental', selectStem: true,
+      set('lyrics.follow', false), set('mix', 'modified'), set('mix', 'original')], libraries);
+    expect(plan).toMatchObject({ monitor: 'original',
       display: { home: { pitch: true }, chordsOpen: true, lyricsOffset: 1.6, lyricsFollow: false } });
     const clean = applyControls(plan, [reset('audio.reset')], libraries);
-    expect(clean).toMatchObject({ effects: neutralEffects, tuning: defaultTuning(), monitor: 'modified', stemMode: 'full' });
+    expect(clean).toMatchObject({ effects: neutralEffects, tuning: defaultTuning(), monitor: 'modified' });
     expect(clean.display).toBe(plan.display);
   });
 
   it('rejects unknown settings, arbitrary fields, wrong types, nulls, and unreasonable requests', () => {
-    for (const action of [set('__proto__', true), set('permissions.microphone', true), set('mix', 'drums'), set('pitch.semitones', '2'),
+    for (const action of [set('__proto__', true), set('permissions.microphone', true), set('mix', 'drums'), set('mix', 'vocals'), set('mix', 'instrumental'), set('pitch.semitones', '2'),
       set('pitch.semitones', Infinity), set('pitch.enabled', null as never), { ...set('bassDb', 2), js: 'alert()' },
       { ...set('eq.frequency', 4), frequency: 10 }, { ...reset('eq.reset'), value: 3 }, { ...set('pitch.enabled', true), operation: 'adjust' }]) {
       expect(() => parseControlActions([action])).toThrow();
@@ -107,6 +107,8 @@ it('accepts bounded microphone audio and validates the separately transcribed se
     expect(JSON.parse(provider.contents[0].parts[0].text)).not.toHaveProperty('audio');
     expect(provider.generationConfig.responseJsonSchema.required).toContain('transcript');
 
+    upstream.mockResolvedValueOnce(completion({ ...result, transcript: 'Remove the vocals.' }));
+    expect(await (await post(audio)).json()).toMatchObject({ actions: [], unsupported: [expect.stringContaining('currently unsupported')] });
     upstream.mockResolvedValueOnce(completion({ ...result, transcript: '' }));
     expect(await (await post(audio)).json()).toMatchObject({ code: 'gemini_response' });
     upstream.mockResolvedValueOnce(completion({ ...result, actions: [], transcript: '', summary: 'Try another recording.' }));
@@ -130,7 +132,13 @@ it('serves the v2 route through Express and generates Gemini’s schema from the
     const { effects, ...controls } = state();
     const request = { prompt: 'Lower pitch by two and apply concert hall', currentEffects: effects,
       audioFeatures: silentFeatures, controls: { ...controls, savedEq: [], savedAudio: [], youtubeWatch: false } };
-    const response = await fetch(base + '/api/interpret/v2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+    const post = (prompt: string) => fetch(base + '/api/interpret/v2', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, prompt }),
+    });
+    const unsupported = await post('Please isolate the vocals.');
+    expect(await unsupported.json()).toMatchObject({ actions: [], unsupported: [expect.stringContaining('currently unsupported')] });
+    expect(upstream).not.toHaveBeenCalled();
+    const response = await post(request.prompt);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(result);
     const provider = JSON.parse(String(upstream.mock.calls[0][1]?.body));

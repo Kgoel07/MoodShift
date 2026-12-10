@@ -1,16 +1,14 @@
 import { AudioEngine } from './audio-engine';
 import { AudioFeaturesMeter } from './audio-features';
-import { StemStream } from './stem-stream';
 import { EqSpectrum } from './eq-spectrum';
 import { LiveChordAnalyzer } from './live-chord-analysis';
 import { liveChordPort, type LiveChordSample } from './shared/chords';
 import { playoutDelay } from './playout-timing';
-import { deployment } from './shared/deployment';
 import { changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
 import { applyPatch, neutralEffects, type AudioEffectState } from './shared/effects';
 import { changeReverb, defaultReverb, validateReverb, type ReverbSettings, type ReverbSpeed, type ReverbState } from './shared/reverb';
 import { meterChannel, statusChanged, type AudioMessage, type MeterUpdate, type Reply } from './shared/messages';
-import { silentFeatures, type AudioFeatures, type CaptureSession, type CaptureStatus, type MonitorMode, type StemStatus } from './shared/types';
+import { silentFeatures, type AudioFeatures, type CaptureSession, type CaptureStatus, type MonitorMode } from './shared/types';
 
 interface LiveCapture {
   session: CaptureSession;
@@ -22,9 +20,6 @@ interface LiveCapture {
   revision: number;
   monitor: MonitorMode;
   features: AudioFeatures;
-  stem: StemStatus;
-  stemStream?: StemStream;
-  stemRequest: number;
   reverb: ReverbState;
   tuning: TuningSettings;
   chords?: { analyzer: LiveChordAnalyzer; ports: Set<chrome.runtime.Port>; disconnect: () => void };
@@ -60,18 +55,17 @@ chrome.runtime.onConnect.addListener(port => {
 });
 
 function timing(capture: LiveCapture): AudioTiming {
-  const { engine, context, stem, monitor, stemStream } = capture;
+  const { engine, context } = capture;
   const pitch = engine?.pitchPlayback ?? { phase: 'bypass', latencySeconds: 0 } as const;
-  const stemSeconds = stem.phase === 'active' && monitor === 'modified' ? stemStream?.playoutDelay ?? deployment.stemDelaySeconds : 0;
-  const processingSeconds = stemSeconds + pitch.latencySeconds;
-  return { sampleRate: context.sampleRate, pitch, stemSeconds, processingSeconds,
+  const processingSeconds = pitch.latencySeconds;
+  return { sampleRate: context.sampleRate, pitch, processingSeconds,
     playoutSeconds: playoutDelay(context.state === 'running', processingSeconds, context.baseLatency, context.outputLatency) };
 }
 
 function read(): CaptureStatus {
   if (live) {
-    const { session, effects, revision, monitor, features, context, stem, reverb, tuning } = live;
-    return { phase: 'capturing', session, effects, revision, monitor, features, stem, reverb, tuning, audioTiming: timing(live),
+    const { session, effects, revision, monitor, features, context, reverb, tuning } = live;
+    return { phase: 'capturing', session, effects, revision, monitor, features, reverb, tuning, audioTiming: timing(live),
       outputPaused: context.state !== 'running' };
   }
   return problem ? { phase: 'error', message: problem } : { phase: 'ready' };
@@ -79,7 +73,7 @@ function read(): CaptureStatus {
 
 async function stop(sessionId: string, error?: string): Promise<void> {
   if (live?.session.id !== sessionId) return;
-  const { engine, stream, context, timer, stemStream, chords } = live;
+  const { engine, stream, context, timer, chords } = live;
   const capture = live;
   live = undefined;
   capture.chords = undefined;
@@ -90,7 +84,6 @@ async function stop(sessionId: string, error?: string): Promise<void> {
   if (error) console.warn('MoodShift capture ended', error);
   problem = error ? 'Audio stopped. Play the song and click MoodShift to reconnect.' : undefined;
   clearInterval(timer);
-  stemStream?.close();
   engine?.disconnect();
   stream.getTracks().forEach(track => track.stop());
   if (context.state !== 'closed') await context.close();
@@ -184,7 +177,7 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
     const context = new AudioContext({ latencyHint: 'interactive' });
     const capture: LiveCapture = {
       session, stream, context, effects: { ...neutralEffects }, monitor: 'modified',
-      revision: 0, features: silentFeatures, stem: { phase: 'idle', mode: 'full' }, stemRequest: 0,
+      revision: 0, features: silentFeatures,
       reverb: { ...defaultReverb, speed: { state: 'idle' } },
       tuning,
     };
@@ -207,9 +200,7 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
     context.addEventListener('statechange', () => {
       if (live !== capture) return;
       if (context.state === 'closed') end(session.id, 'Audio output closed. Click MoodShift to retry.');
-      else if (context.state !== 'running' && capture.stemStream) {
-        resetStem(capture, 'Audio output paused. Select a stem to retry after resuming.');
-      } else statusChanged();
+      else statusChanged();
     });
     const meter = new AudioFeaturesMeter(live.engine.analyser, context.sampleRate);
     capture.timer = setInterval(() => {
@@ -236,96 +227,8 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
   }
 }
 
-function resetStem(capture: LiveCapture, message?: string): void {
-  capture.stemRequest++;
-  capture.revision++;
-  capture.engine?.setStemActive(false);
-  capture.stemStream?.close(message);
-  capture.stemStream = undefined;
-  capture.stem = message ? { phase: 'unavailable', mode: 'full', message } : { phase: 'idle', mode: 'full' };
-  statusChanged();
-}
-
-async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>): Promise<Reply> {
-  const capture = live;
-  const engine = capture?.engine;
-  if (!capture || !engine || capture.session.id !== message.sessionId) {
-    return { ok: false, message: 'The selected tab changed.' };
-  }
-  if (message.baseRevision !== undefined && message.baseRevision !== capture.revision) {
-    return { ok: false, message: 'Effects changed while Gemini was interpreting. Submit again.' };
-  }
-  const mode = message.mode;
-  if (mode === 'full') {
-    resetStem(capture);
-    capture.monitor = 'modified';
-    engine.setMonitor('modified');
-    return { ok: true, status: read() };
-  }
-  if (mode !== 'vocals' && mode !== 'instrumental') return { ok: false, message: 'Unsupported stem mode.' };
-  if (capture.context.state !== 'running' || capture.session.muted) {
-    const detail = 'Resume or unmute the source tab before selecting a stem.';
-    resetStem(capture, detail);
-    return { ok: false, message: detail };
-  }
-  if (capture.context.sampleRate !== 44100 && capture.context.sampleRate !== 48000) {
-    const detail = `Stems require a 44.1 or 48 kHz audio context. Current rate is ${capture.context.sampleRate} Hz.`;
-    resetStem(capture, detail);
-    return { ok: false, message: detail };
-  }
-  const request = ++capture.stemRequest;
-  const revision = ++capture.revision;
-  if (!capture.stemStream) {
-    capture.stem = { phase: 'loading', mode };
-    const stream = new StemStream(capture.context, engine, () => {
-      if (live === capture && capture.stemStream === stream && capture.stem.phase === 'loading') {
-        capture.stem = { phase: 'buffering', mode: capture.stem.mode };
-        statusChanged();
-      }
-    }, detail => {
-      if (live === capture && capture.stemStream === stream) resetStem(capture, detail);
-    });
-    capture.stemStream = stream;
-  } else if (capture.stem.phase === 'loading' || capture.stem.phase === 'buffering') {
-    capture.stem = { phase: capture.stem.phase, mode };
-  }
-  statusChanged();
-  const stream = capture.stemStream;
-  try {
-    await stream.ready;
-    if (live !== capture || request !== capture.stemRequest) {
-      return { ok: false, message: 'Stem selection changed.' };
-    }
-    if (message.baseRevision !== undefined && revision !== capture.revision) {
-      const detail = 'Effects changed while the stem was buffering. Submit again.';
-      if (capture.stem.phase !== 'active') resetStem(capture, detail);
-      return { ok: false, message: detail };
-    }
-    stream.select(mode);
-    capture.monitor = 'modified';
-    engine.setStemActive(true);
-    engine.setMonitor('modified');
-    await new Promise(resolve => setTimeout(resolve, 60));
-    if (live !== capture || request !== capture.stemRequest) return { ok: false, message: 'Stem selection changed.' };
-    if (capture.context.state !== 'running') {
-      const detail = 'Audio output paused while the stem was activating.';
-      resetStem(capture, detail);
-      return { ok: false, message: detail };
-    }
-    capture.stem = { phase: 'active', mode };
-    statusChanged();
-    return { ok: true, status: read() };
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : 'Stem output unavailable.' };
-  }
-}
-
 chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendResponse) => {
   if (message.target !== 'audio') return;
-  if (message.type === 'SET_STEM') {
-    void selectStem(message).then(sendResponse, () => sendResponse({ ok: false, message: 'Stem output unavailable.' }));
-    return true;
-  }
   void queue(async (): Promise<Reply> => {
     if (message.type === 'START') await start(message.session, message.streamId, readTuning(message.tuning));
     if (message.type === 'STOP') await stop(message.sessionId);
@@ -370,7 +273,6 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
         if (message.muted !== undefined) {
           capture.engine.setMuted(message.muted);
           capture.session.muted = message.muted;
-          if (message.muted && capture.stemStream) resetStem(capture, 'Source muted. Select a stem after unmuting.');
         }
       }
     }

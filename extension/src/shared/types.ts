@@ -25,7 +25,6 @@ export type CaptureStatus = (
       audioTiming?: AudioTiming;
       revision: number;
       monitor: MonitorMode;
-      stem: StemStatus;
       features: AudioFeatures;
       outputPaused: boolean;
     }
@@ -33,13 +32,6 @@ export type CaptureStatus = (
 ) & { tuning?: TuningSettings };
 
 export type MonitorMode = 'original' | 'modified';
-export const stemModes = ['full', 'instrumental', 'vocals'] as const;
-export type StemMode = typeof stemModes[number];
-export type StemStatus =
-  | { phase: 'idle'; mode: 'full' }
-  | { phase: 'loading' | 'buffering' | 'active'; mode: Exclude<StemMode, 'full'> }
-  | { phase: 'unavailable'; mode: 'full'; message: string };
-
 export interface AudioFeatures {
   rms: number;
   bassEnergy: number;
@@ -58,18 +50,6 @@ export interface Interpretation {
   patch: EffectPatch;
   summary: string;
   unsupported: string[];
-  stemMode?: StemMode;
-}
-
-export function directStemIntent(prompt: string): StemMode | 'unsupported' | undefined {
-  const phrase = prompt.trim().toLowerCase().replace(/[.!?]+$/, '')
-    .replaceAll('-only', ' only')
-    .replace(/^please\s+/, '').replace(/^(?:just\s+)?(?:play|give me)\s+/, '').replace(/^(?:just|only)\s+/, '')
-    .replace(/^the\s+/, '');
-  if (/^(?:instrumental(?: only)?|remove (?:the )?vocals)$/.test(phrase)) return 'instrumental';
-  if (/^(?:vocals(?: only)?|isolate (?:the )?vocals)$/.test(phrase)) return 'vocals';
-  if (/^(?:back to (?:the )?)?full (?:mix|song)$/.test(phrase)) return 'full';
-  if (/^(?:underlying )?(?:beat|drums|bass)(?: only)?$/.test(phrase)) return 'unsupported';
 }
 
 function plainText(value: unknown, max: number): string {
@@ -83,13 +63,10 @@ export function parseInterpretation(input: unknown, current: AudioEffectState): 
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Invalid interpretation response.');
   }
-  const { mode, patch: rawPatch, summary, unsupported, stemMode } = input as Record<string, unknown>;
-  if (Object.keys(input).some(key => !['mode', 'patch', 'summary', 'unsupported', 'stemMode'].includes(key))
+  const { mode, patch: rawPatch, summary, unsupported } = input as Record<string, unknown>;
+  if (Object.keys(input).some(key => !['mode', 'patch', 'summary', 'unsupported'].includes(key))
     || (mode !== 'patch' && mode !== 'reset' && mode !== 'unsupported')) {
     throw new Error('Invalid interpretation mode or fields.');
-  }
-  if (stemMode !== undefined && (mode === 'unsupported' || !stemModes.includes(stemMode as StemMode))) {
-    throw new Error('Invalid stem request.');
   }
   if (!Array.isArray(unsupported) || unsupported.length > 5) throw new Error('Invalid unsupported operations.');
   const notices = unsupported.map(item => plainText(item, 100));
@@ -101,8 +78,6 @@ export function parseInterpretation(input: unknown, current: AudioEffectState): 
     const value = validated[key];
     if (value !== undefined && value !== current[key]) patch[key] = value;
   }
-  const result: Interpretation = { mode, patch, summary: plainText(summary, 240), unsupported: notices };
-  if (stemMode !== undefined) result.stemMode = stemMode as StemMode;
-  return result;
+  return { mode, patch, summary: plainText(summary, 240), unsupported: notices };
 }
 

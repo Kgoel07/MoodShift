@@ -1,4 +1,4 @@
-import { demoCodePattern, deployment, localStemWsUrl, usesCloudStems, type DeploymentConfig } from './shared/deployment';
+import { demoCodePattern, deployment, type DeploymentConfig } from './shared/deployment';
 
 export const demoCodeKey = 'moodshiftDemoAccessCode';
 export const cloudAccessMessage = 'Online processing isn’t set up for this installation. Contact whoever provided MoodShift.';
@@ -38,6 +38,7 @@ const apiErrors: Record<string, string> = {
   gemini_upstream: 'Gemini returned a temporary service error. Try again shortly.',
 };
 
+export const releaseBackendMessage = 'This backend needs the Chrome release command API. Contact whoever provided MoodShift.';
 export const olderBackendMessage = 'Pitch and other newer commands need an updated MoodShift backend. Redeploy the API from the current branch.';
 
 export async function apiErrorDetail(response: Response, config = deployment): Promise<string> {
@@ -70,6 +71,7 @@ export async function apiConnectionDetail(signal: AbortSignal, config = deployme
     if (response.ok) {
       const health = await response.json();
       if (health.aiConfigured === false) return apiErrors.gemini_not_configured;
+      if (health.ok === true && config.mode === 'production' && !response.headers.has('X-MoodShift-Release')) return releaseBackendMessage;
       if (health.ok === true && !response.headers.has('X-MoodShift-Controls')) return olderBackendMessage;
       return 'The backend responds, but the command request failed. Check the extension origin allowlist and try again.';
     }
@@ -77,15 +79,4 @@ export async function apiConnectionDetail(signal: AbortSignal, config = deployme
   return config.mode === 'development'
     ? 'Gemini unavailable. Start the local MoodShift proxy with npm run dev:server.'
     : 'Gemini unavailable. Check the configured API URL and open /health on that domain.';
-}
-
-export function stemStartMessage(sampleRate: number, sessionId: string, config: DeploymentConfig, code?: string) {
-  if (usesCloudStems(config)) {
-    if (!code || !demoCodePattern.test(code)) throw new Error('Cloud stems require a private demo code.');
-    return { type: 'start', sampleRate, sessionId, token: code };
-  }
-  if (config.mode === 'production' && config.stemWsUrl !== localStemWsUrl) {
-    throw new Error('Cloud stems require WSS.');
-  }
-  return { type: 'start', sampleRate, sessionId };
 }

@@ -28,7 +28,6 @@
       </div>
       <meter id="meter" min="0" max="1" value="0" aria-label="Input level"></meter>
       <p id="input-status"></p>
-      <p id="stem-status" role="status"></p>
     </section>
 
     <div class="panel-tabs" role="tablist" aria-label="MoodShift controls">
@@ -46,7 +45,7 @@
         <label for="prompt">Describe an effect</label>
         <textarea id="prompt" rows="3" maxlength="500" placeholder="Make it warmer and more dreamy" aria-describedby="prompt-help"></textarea>
         <div class="form-actions">
-          <span id="prompt-help">Enter to apply · Shift+Enter for a new line</span>
+          <span id="prompt-help">Enter to apply · Sends the command and audio settings to Gemini</span>
           <button id="voice-command" type="button" aria-label="Open voice commands" title="Voice command">🎙️</button>
           <button id="apply" type="submit" disabled>Apply</button>
         </div>
@@ -56,7 +55,6 @@
         <button type="button" data-mode="modified" aria-pressed="true">Modified</button>
       </div>
       <div id="home-lyrics" hidden></div>
-      <div id="home-stems" hidden></div>
       <div id="home-equalizer" hidden></div>
       <div id="home-pitch" hidden></div>
       <div id="home-reverb" hidden></div>
@@ -108,17 +106,6 @@
           <div id="other-presets" role="group" aria-label="More presets"></div>
         </details>
       </div>
-      <div id="settings-stems">
-        <details id="stem-controls" open>
-          <summary id="stem-label">Stems</summary>
-          <div id="stems" role="group" aria-labelledby="stem-label">
-            <button type="button" data-stem="full" aria-pressed="true" disabled>Full mix</button>
-            <button type="button" data-stem="instrumental" aria-pressed="false" disabled>Instrumental</button>
-            <button type="button" data-stem="vocals" aria-pressed="false" disabled>Vocals</button>
-          </div>
-          <p id="cloud-stem-note" hidden>Vocals and Instrumental send audio from this tab for online processing.</p>
-        </details>
-      </div>
       <div id="settings-reverb">
         <details id="audio-effects">
           <summary>Reverb</summary>
@@ -139,6 +126,7 @@
       <div id="settings-lyrics">
         <details id="lyrics" open>
           <summary>Lyrics</summary>
+          <p class="setting-help">MoodShift sends the song title and artist to LRCLIB for matching lyrics.</p>
           <p id="lyrics-status" role="status">Select a playing tab with the MoodShift icon.</p>
           <div id="lyrics-viewport" role="region" aria-label="Song lyrics" tabindex="0" hidden></div>
           <details id="lyric-options" hidden>
@@ -154,7 +142,7 @@
                 </label>
                 <label><input id="lyrics-follow" type="checkbox" checked disabled> Follow playback</label>
               </div>
-              <p id="lyrics-offset-help">Positive values delay lyrics and chord highlights.</p>
+              <p id="lyrics-offset-help">Positive values delay lyrics.</p>
               <button id="lyrics-submit" type="submit" disabled>Search lyrics</button>
             </form>
           </details>

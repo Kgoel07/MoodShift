@@ -29,7 +29,7 @@ export function commandFixture() {
   };
 }
 
-export async function checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read, startStemHelper, stopStemHelper }) {
+export async function checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read }) {
   const { targetId: tab } = await send('Target.createTarget', { url: url + '/commands', forTab: true });
   const page = await attach((await find(t => t.type === 'page' && t.url === url + '/commands', 'Local player')).targetId);
   await until(() => evaluate(page, "Boolean(document.querySelector('audio'))"), Boolean, 'Local player loaded');
@@ -47,7 +47,7 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   await click(panel, '#settings-tab');
   await evaluate(panel, "document.querySelector('#chords').open = true");
   await until(() => evaluate(panel, "document.querySelector('#chord-current').textContent"), value => value === 'C', 'C major from actual captured non-YouTube audio');
-  assert.match(await evaluate(panel, "document.querySelector('#chords-status').textContent"), /Live chord estimates/);
+  assert.match(await evaluate(panel, "document.querySelector('#chords-status').textContent"), /Locally estimated chords/);
   console.log('Cross-platform Chrome capture, Media Session metadata, page captions and local C-major detection passed.');
 
   const change = (view, selector, value) => evaluate(view, `{
@@ -190,22 +190,13 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   assert.equal((await capture()).audioTiming.pitch.phase, 'active');
   console.log('Browser microphone denial and real MediaRecorder capture with a fake device passed, along with cleanup and voice-to-DSP updates using mocked Gemini.');
 
-  if (process.env.MOODSHIFT_REVERB_STEMS) {
-    await startStemHelper(id);
-    assert.match(await submit('Remove vocals and add reverb', [set('mix', 'instrumental'), set('reverb.preset', 'dreamy')]), /^Applied ✓/);
-    state = await capture();
-    assert.equal(state.stem.phase, 'active');
-    assert.equal(state.stem.mode, 'instrumental');
-    assert.equal(state.effects.reverbMix, 0.28);
-    assert.equal(state.audioTiming.stemSeconds, 2.8);
-    await stopStemHelper();
-    console.log('Text commands selected an actual Instrumental worklet route with the local PCM worker and changed reverb.');
-  }
+  const beforeUnsupported = await capture();
+  assert.match(await submit('Isolate the vocals.', []), /^Unsupported .* currently unsupported/);
+  assert.equal((await capture()).revision, beforeUnsupported.revision);
   assert.match(await submit('Reset the whole audio mix', [{ control: 'audio.reset', operation: 'reset' }]), /^Applied ✓/);
   state = await capture();
   assert.equal(state.session.id, initial.session.id);
   assert.equal(state.audioTiming.processingSeconds, 0);
-  assert.equal(state.stem.mode, 'full');
   assert.equal(state.tuning.eq.bands.length, 6);
   assert.equal(state.tuning.pitch.semitones, 0);
   assert.equal(await evaluate(page, "document.querySelector('audio').playbackRate"), 1);

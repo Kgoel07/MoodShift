@@ -1,10 +1,19 @@
-import { synchronizedPosition, type YouTubePlayback } from './lyrics';
+import { playbackKey, type PlayerPlayback } from './lyrics';
+
+export function livePlaybackChanged(previous: PlayerPlayback | null, next: PlayerPlayback | null): boolean {
+  if (playbackKey(previous) !== playbackKey(next) || Boolean(previous?.ad) !== Boolean(next?.ad)) return true;
+  if (!previous || !next || previous.sampledAt === undefined || next.sampledAt === undefined
+    || next.sampledAt <= previous.sampledAt) return false;
+  const elapsed = (next.sampledAt - previous.sampledAt) / 1000;
+  const naturalAdvance = previous.paused && next.paused ? 0 : elapsed * Math.max(previous.rate, next.rate);
+  const advance = next.position - previous.position;
+  return advance < -1 || advance > naturalAdvance + 1;
+}
 
 export interface ChordEvent {
   startTime: number;
   endTime: number;
   chord: string;
-  source: 'songle' | 'manual' | 'ai' | 'live';
 }
 
 export const liveChordPort = 'moodshift-live-chords:';
@@ -25,44 +34,9 @@ export class LiveChordTimeline {
     const recent = this.events.slice(-23);
     const last = recent.at(-1);
     if (last?.endTime === Infinity) recent[recent.length - 1] = { ...last, endTime: capturedAt };
-    if (chord) recent.push({ startTime: capturedAt, endTime: Infinity, chord, source: 'live' });
+    if (chord) recent.push({ startTime: capturedAt, endTime: Infinity, chord });
     this.events = recent;
   }
-}
-
-export type ChordResult =
-  | { kind: 'found'; events: ChordEvent[] }
-  | { kind: 'missing' | 'empty' | 'unavailable' | 'invalid' };
-
-export const validChordVideo = (id: unknown): id is string =>
-  typeof id === 'string' && /^[\w-]{11}$/.test(id);
-
-export function normalizeSongle(body: unknown): ChordResult {
-  const rows = (body as { chords?: unknown } | null)?.chords;
-  if (!Array.isArray(rows) || rows.length > 5000) return { kind: 'invalid' };
-  const events: ChordEvent[] = [];
-  let previous = -1;
-  for (const row of rows) {
-    const { start, duration, name } = row ?? {};
-    if (!Number.isSafeInteger(start) || start < 0 || start <= previous
-      || !Number.isSafeInteger(duration) || duration <= 0 || !Number.isSafeInteger(start + duration)
-      || typeof name !== 'string' || !/^(?:N|[A-G][#b♯♭]?[\w#b♯♭/()+°ø-]{0,23})$/.test(name)) {
-      return { kind: 'invalid' };
-    }
-    previous = start;
-    // Songle's rounded timestamps can overlap by a millisecond.
-    const prev = events.at(-1);
-    if (prev) prev.endTime = Math.min(prev.endTime, start / 1000);
-    if (name !== 'N') {
-      events.push({ startTime: start / 1000, endTime: (start + duration) / 1000, chord: name, source: 'songle' });
-    }
-  }
-  return events.length ? { kind: 'found', events } : { kind: 'empty' };
-}
-
-export function chordPosition(events: readonly ChordEvent[], playback: YouTubePlayback, offset: number) {
-  if (playback.ad) return { current: -1, next: -1 };
-  return chordPositionAt(events, synchronizedPosition(playback, offset));
 }
 
 export function chordPositionAt(events: readonly ChordEvent[], time: number) {
@@ -116,5 +90,13 @@ const guitarAliases: Record<string, string> = { 'A#': 'Bb', 'D#': 'Eb', Gbm: 'F#
 export function guitarFrets(chord: string): readonly number[] | undefined {
   const name = chord.replaceAll('♯', '#').replaceAll('♭', 'b');
   const key = Object.hasOwn(guitarAliases, name) ? guitarAliases[name] : name;
-  return Object.hasOwn(fingerings, key) ? fingerings[key] : undefined;
+  if (Object.hasOwn(fingerings, key)) return fingerings[key];
+  const triad = /^([A-G][#b]?)(m?)$/.exec(name);
+  if (!triad) return;
+  const root = pitch(triad[1]);
+  const lowE = (root - 4 + 12) % 12;
+  const lowA = (root - 9 + 12) % 12;
+  return lowE <= lowA
+    ? [lowE, lowE + 2, lowE + 2, lowE + (triad[2] ? 0 : 1), lowE, lowE]
+    : [-1, lowA, lowA + 2, lowA + 2, lowA + (triad[2] ? 1 : 2), lowA];
 }

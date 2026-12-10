@@ -9,7 +9,7 @@ type Capture = Extract<CaptureStatus, { phase: 'capturing' }>;
 const capture: Capture = {
   phase: 'capturing', session: { id: 'current', tabId: 42, title: 'Music', muted: false },
   effects: { ...neutralEffects, reverbMix: 0.283 }, revision: 0, outputPaused: false,
-  monitor: 'original', stem: { phase: 'active', mode: 'vocals' }, features: silentFeatures,
+  monitor: 'original', features: silentFeatures,
 };
 
 let storage: Record<string, unknown>;
@@ -70,7 +70,7 @@ describe('local saved presets', () => {
     const [original] = (await listPresets()).presets;
     expect(original).toMatchObject({
       id, name: 'Midnight Drive', description: 'Soft', schemaVersion: 1,
-      audioSettings: capture.effects, stemMode: 'vocals', monitor: 'original',
+      audioSettings: capture.effects, monitor: 'original',
     });
     await expect(save()).rejects.toThrow('already uses this name');
     await editPreset({ type: 'rename', id, name: ' Late Night ', description: ' Roomy ' });
@@ -101,8 +101,13 @@ describe('local saved presets', () => {
     expect(result.presets[0].audioSettings.bassDb).toBe(8);
     await editPreset({ type: 'delete', id: base.id });
     expect(storage[savedPresetsKey]).toEqual([rows[0], rows[2], rows[3]]);
-    expect(() => validatePreset({ ...base, stemMode: 'drums' })).toThrow();
-    await expect(save({ ...capture, stem: { phase: 'buffering', mode: 'vocals' } })).rejects.toThrow('Wait');
+  });
+
+  it('loads an older separated-mix preset using its retained audio and monitor settings', async () => {
+    await save();
+    const [saved] = (await listPresets()).presets;
+    storage[savedPresetsKey] = [{ ...saved, stemMode: 'vocals' }];
+    expect(await listPresets()).toEqual({ presets: [saved], skipped: 0 });
   });
 
   it('keeps both records when saves overlap', async () => {
@@ -114,43 +119,32 @@ describe('local saved presets', () => {
 describe('restoring a saved preset', () => {
   let preset: SavedPreset;
   const before: Capture = {
-    ...capture, effects: { ...neutralEffects }, monitor: 'modified', stem: { phase: 'idle', mode: 'full' },
+    ...capture, effects: { ...neutralEffects }, monitor: 'modified',
   };
   beforeEach(async () => {
     await save();
     [preset] = (await listPresets()).presets;
   });
 
-  it('restores exact values through DSP, stem, and monitor ACKs with no network call', async () => {
+  it('restores exact values through DSP and monitor ACKs with no network call', async () => {
     const network = vi.fn();
     vi.stubGlobal('fetch', network);
     const ack = (status: Capture): Reply => ({ ok: true, status });
     const effects = { ...before, effects: preset.audioSettings, revision: 1 };
-    const stem = { ...effects, stem: capture.stem };
     const send = vi.fn<(message: WorkerCommand) => Promise<Reply>>()
-      .mockResolvedValueOnce(ack(effects)).mockResolvedValueOnce(ack(stem))
-      .mockResolvedValueOnce(ack({ ...stem, monitor: preset.monitor }));
+      .mockResolvedValueOnce(ack(effects))
+      .mockResolvedValueOnce(ack({ ...effects, monitor: preset.monitor }));
     const restored = await applySavedPreset(preset, before, () => true, send);
     expect(send.mock.calls.map(([message]) => message)).toEqual([
       { type: 'APPLY_EFFECTS', sessionId: 'current', patch: preset.audioSettings, baseRevision: 0 },
-      { type: 'SET_STEM', sessionId: 'current', mode: 'vocals', baseRevision: 1 },
       { type: 'SET_MONITOR', sessionId: 'current', monitor: 'original', baseRevision: 1 },
     ]);
-    expect(restored.status).toMatchObject({ effects: preset.audioSettings, monitor: 'original', stem: capture.stem });
-    expect(restored.limitation).toBeUndefined();
+    expect(restored.status).toMatchObject({ effects: preset.audioSettings, monitor: 'original' });
     expect(network).not.toHaveBeenCalled();
   });
 
-  it('reports an unavailable stem and requires an exact, current effects ACK', async () => {
-    const fallback: Capture = {
-      ...before, effects: preset.audioSettings, monitor: 'original',
-      stem: { phase: 'unavailable', mode: 'full', message: 'Helper offline.' },
-    };
-    const send = vi.fn<(message: WorkerCommand) => Promise<Reply>>()
-      .mockResolvedValueOnce({ ok: true, status: fallback }).mockResolvedValueOnce({ ok: false, message: 'Helper offline.' })
-      .mockResolvedValueOnce({ ok: true, status: fallback });
-    expect(await applySavedPreset(preset, before, () => true, send)).toEqual({ status: fallback, limitation: 'Helper offline.' });
-    send.mockResolvedValue({ ok: true, status: before });
+  it('requires an exact, current effects ACK', async () => {
+    const send = vi.fn<(message: WorkerCommand) => Promise<Reply>>().mockResolvedValue({ ok: true, status: before });
     await expect(applySavedPreset(preset, before, () => true, send)).rejects.toThrow('changed');
     await expect(applySavedPreset(preset, before, () => false, send)).rejects.toThrow('superseded');
   });

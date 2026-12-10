@@ -21,7 +21,7 @@ export async function prepareReverb() {
   return { dsp, audio, mime: 'audio/wav' };
 }
 
-export async function checkReverb({ send, evaluate, find, attach, until, url, origin, id, sw, read, startStemHelper, stopStemHelper }) {
+export async function checkReverb({ send, evaluate, find, attach, until, url, origin, id, sw, read }) {
   const { targetId: tab } = await send('Target.createTarget', { url: url + '/reverb', forTab: true });
   const page = await attach((await find(t => t.url === url + '/reverb', 'reverb local player')).targetId);
   await until(() => evaluate(page, "document.querySelector('audio')?.readyState"), value => value >= 2, 'Local audio loaded');
@@ -91,7 +91,7 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
     await choose(preset);
     await until(state, value => value.reverb?.preset === preset && value.effects.reverbMix === amount && value.reverb.duration === duration, 'Reverb preset ' + preset);
     await wait(450);
-    const current = await state(); assert.equal(current.session.id, initial.session.id); assert.equal(current.stem.mode, 'full');
+    const current = await state(); assert.equal(current.session.id, initial.session.id);
     await until(() => evaluate(audio, 'readReverbSignal().output'), value => value > 0.00001, 'Processed audio reaches the actual output');
   }
   assert.equal((await state()).reverb.speed.state, 'unavailable');
@@ -111,18 +111,6 @@ export async function checkReverb({ send, evaluate, find, attach, until, url, or
   await evaluate(view, "document.querySelector('[data-mode=original]').click()");
   await until(state, value => value.monitor === 'original', 'Original plus reverb');
   assert.equal((await state()).effects.reverbMix, 0.19);
-  if (process.env.MOODSHIFT_REVERB_STEMS) {
-    await startStemHelper(id);
-    for (const mode of ['instrumental', 'vocals', 'full']) {
-      await evaluate(view, `document.querySelector('[data-stem=${mode}]').click()`);
-      await until(state, value => value.stem.mode === mode && (mode === 'full' || value.stem.phase === 'active'), 'Reverb with stem ' + mode, 48);
-      assert.equal((await state()).effects.reverbMix, 0.19); assert.equal((await state()).reverb.duration, 1.1);
-      await wait(400);
-      await until(() => evaluate(audio, 'readReverbSignal().output'), value => value > 0.00001, 'Audible PCM route ' + mode);
-    }
-    await stopStemHelper();
-    console.log('Reverb with real stem worker/worklet routing passed using half-gain PCM protocol fixture; no AI separation was tested.');
-  }
   await evaluate(page, "document.querySelector('audio').currentTime = 2.1");
   await wait(300);
   await evaluate(page, "document.querySelector('audio').pause()");

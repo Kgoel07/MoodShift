@@ -20,7 +20,7 @@ export function createApp(config: ModelConfig, fetcher: typeof fetch = fetch,
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.set('Access-Control-Allow-Headers', policy.mode === 'local' ? 'Content-Type' : 'Content-Type, Authorization');
-      res.set('Access-Control-Expose-Headers', 'X-MoodShift-Controls, X-MoodShift-Voice');
+      res.set('Access-Control-Expose-Headers', 'X-MoodShift-Controls, X-MoodShift-Voice, X-MoodShift-Release');
     }
     if (req.method === 'OPTIONS') {
       res.sendStatus(origin ? 204 : 403);
@@ -30,6 +30,7 @@ export function createApp(config: ModelConfig, fetcher: typeof fetch = fetch,
   });
 
   app.get('/health', (_req, res) => {
+    res.set('X-MoodShift-Release', '1');
     res.set('X-MoodShift-Controls', '2');
     res.set('X-MoodShift-Voice', '1');
     res.json({ ok: true, aiConfigured: Boolean(config.apiKey), model: config.model });

@@ -1,7 +1,6 @@
-import { ChordSession } from './chords-provider';
-import { chordPosition, chordPositionAt, guitarFrets, liveChordPort, LiveChordTimeline, pianoNotes,
-  type ChordEvent, type ChordResult, type LiveChordSample } from './shared/chords';
-import { playbackKey, type PlayerPlayback } from './shared/lyrics';
+import { chordPositionAt, guitarFrets, livePlaybackChanged, liveChordPort, LiveChordTimeline, pianoNotes,
+  type ChordEvent, type LiveChordSample } from './shared/chords';
+import { type PlayerPlayback } from './shared/lyrics';
 import { observeDisplay, setDisplay } from './display-client';
 
 const pianoKeys = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -9,12 +8,6 @@ const element = (tag: string, content: string) => {
   const node = document.createElement(tag);
   node.textContent = content;
   return node;
-};
-
-const songleStatus: Record<ChordResult['kind'], string> = {
-  found: 'Songle · Estimated chords', missing: 'No chords found for this track.',
-  empty: 'No chords found for this track.', invalid: 'Could not load chords. Try again.',
-  unavailable: 'Could not load chords. Try again.',
 };
 
 function piano(chord: string): HTMLElement {
@@ -68,15 +61,12 @@ export function mountChords(root: HTMLElement) {
   let liveUnavailable = false;
   let outputDelay = 0;
   const liveTimeline = new LiveChordTimeline();
-  let offset = 0;
   let events: ChordEvent[] | undefined;
   let buttons: HTMLElement[] = [];
   let selected: number | undefined;
   let highlighted = -1;
   let drawn = '';
-  const session = new ChordSession(id => chrome.runtime.sendMessage({ target: 'chords', videoId: id }), render);
 
-  const youtubePlayback = () => playback && 'videoId' in playback ? playback : null;
   const open = () => details.open && !document.hidden && !details.closest('[hidden]');
 
   function disconnectLive(): void {
@@ -84,6 +74,7 @@ export function mountChords(root: HTMLElement) {
     livePort = undefined;
     port?.disconnect();
     liveTimeline.clear();
+    outputDelay = 0;
     liveUnavailable = false;
   }
 
@@ -113,35 +104,29 @@ export function mountChords(root: HTMLElement) {
   }
 
   function render(): void {
-    const result = session.result;
-    const youtube = youtubePlayback();
-    const live = Boolean(captureId && !youtube);
-    const visible = Boolean(captureId && (live || (youtube && !youtube.ad && Number.isFinite(youtube.song.duration) && youtube.song.duration > 0)));
-    const found = live ? liveTimeline.events : result?.kind === 'found' ? result.events : undefined;
-    const position = live ? chordPositionAt(liveTimeline.events, (performance.timeOrigin + performance.now()) / 1000 - outputDelay)
-      : found && youtube ? chordPosition(found, youtube, offset) : { current: -1, next: -1 };
-    retry.hidden = !visible || (live ? !liveUnavailable : result?.kind !== 'unavailable' && result?.kind !== 'invalid');
-    let message = 'Select a playing tab with the MoodShift icon.';
-    if (live) {
-      if (liveUnavailable) message = 'Could not start live chords. Try again.';
-      else message = position.current >= 0 ? 'Live chord estimates' : 'Listening for chords…';
-    } else if (youtube?.ad) message = 'Chords will resume after the ad.';
-    else if (youtube) message = visible ? (result ? songleStatus[result.kind] : 'Finding chords…') : 'Chords will appear when the track starts.';
+    const visible = Boolean(captureId && !playback?.ad);
+    const found = liveTimeline.events;
+    const position = chordPositionAt(found, (performance.timeOrigin + performance.now()) / 1000 - outputDelay);
+    retry.hidden = !visible || !liveUnavailable;
+    const message = !captureId ? 'Select a playing tab with the MoodShift icon.'
+      : playback?.ad ? 'Chord estimates will resume after the ad.'
+      : liveUnavailable ? 'Could not start chord estimation. Try again.'
+      : position.current >= 0 ? 'Locally estimated chords' : 'Listening for chords…';
     if (status.textContent !== message) status.textContent = message;
 
-    content.hidden = !visible || !found?.length;
+    content.hidden = !visible || !found.length;
     if (found !== events) {
-      const pinned = live && selected !== undefined ? events?.[selected]?.startTime : undefined;
-      const pinnedIndex = pinned === undefined ? -1 : (found?.findIndex(event => event.startTime === pinned) ?? -1);
+      const pinned = selected !== undefined ? events?.[selected]?.startTime : undefined;
+      const pinnedIndex = pinned === undefined ? -1 : found.findIndex(event => event.startTime === pinned);
       const hadFocus = pinnedIndex >= 0 && progression.contains(document.activeElement);
       events = found;
       selected = pinnedIndex < 0 ? undefined : pinnedIndex;
       highlighted = -1;
-      buttons = (events ?? []).map(({ chord, startTime }, index) => {
+      buttons = found.map(({ chord }, index) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = chord;
-        button.setAttribute('aria-label', live ? `Detected chord ${chord}` : `${chord} at ${startTime.toFixed(2)} seconds`);
+        button.setAttribute('aria-label', `Estimated chord ${chord}`);
         button.addEventListener('click', () => {
           selected = selected === index ? undefined : index;
           render();
@@ -151,7 +136,7 @@ export function mountChords(root: HTMLElement) {
       progression.replaceChildren(...buttons);
       if (hadFocus) buttons[pinnedIndex]?.focus({ preventScroll: true });
     }
-    if (!found || !visible) {
+    if (!found.length || !visible) {
       showDiagram();
       return;
     }
@@ -183,9 +168,7 @@ export function mountChords(root: HTMLElement) {
 
   function sync(): void {
     const active = open();
-    const youtube = youtubePlayback();
-    session.setPlayback(active ? youtube : null);
-    if (!active || !captureId || youtube) disconnectLive();
+    if (!active || !captureId || playback?.ad) disconnectLive();
     else if (!livePort && !liveUnavailable) connectLive(captureId);
     if (active) render();
   }
@@ -199,8 +182,8 @@ export function mountChords(root: HTMLElement) {
   if (settings) new MutationObserver(sync).observe(settings, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('visibilitychange', sync);
   retry.addEventListener('click', () => {
-    if (youtubePlayback()) session.retry();
-    else { liveUnavailable = false; sync(); }
+    liveUnavailable = false;
+    sync();
   });
   return {
     setCapture(id?: string): void {
@@ -210,10 +193,9 @@ export function mountChords(root: HTMLElement) {
       playback = null;
       sync();
     },
-    setPlayback(update: PlayerPlayback | null, timingOffset: number) {
-      if (livePort && playbackKey(update) !== playbackKey(playback)) liveTimeline.clear();
+    setPlayback(update: PlayerPlayback | null) {
+      if (livePlaybackChanged(playback, update)) disconnectLive();
       playback = update;
-      offset = timingOffset;
       sync();
     },
   };
