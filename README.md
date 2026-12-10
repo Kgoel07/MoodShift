@@ -22,13 +22,21 @@ Load `extension/dist-cloud` for an unpacked production test. On macOS, run `(cd 
 
 The production extension connects over HTTPS to Vercel for Gemini. The existing deployment requires operator-provisioned access. The updated release API advertises `X-MoodShift-Release: 1` on `/health`. See [Vercel setup](docs/DEPLOY_VERCEL.md) and the [Chrome Web Store checklist](CHROME_STORE_CHECKLIST.md) for release blockers.
 
+## Side panel navigation
+
+- **Listen** shows the live input meter, four moods, the Gemini command card, Now Applied and a playback preview. Select an effect chip to adjust it. Use **A / B** in the header to compare Original and Modified.
+- **Shape** contains Tone, Space, Pitch and Grit. Reset one category at a time, pin live controls to Listen, or open Presets to save the complete mix. Existing pinned effect choices carry over from the previous Home layout.
+- **Lyrics** includes synchronized lyrics and a **Chords** view for locally estimated chords and instrument diagrams.
+- **Presets** contains built-in moods and saved configurations. Select a preset to apply it or manage its name, settings and description.
+- The header menu opens **Settings**, with **Stop processing** and Sound Preferences.
+
 ## Audio controls
 
 - **Pitch Control** uses the packaged Signalsmith Stretch worklet and changes pitch by up to ±6 semitones in 0.1-semitone steps. Zero takes the dry path.
 - **Equalizer** has six bands, built-in and custom EQ presets, and a detailed **Domain Expansion** graph for custom frequency, gain, and bandwidth points.
 - **Reverb** includes Dreamy Reverb, Concert Hall, and Slowed + Reverb, with amount and duration controls. Slowed + Reverb can change supported YouTube watch playback to 85% of the previous speed and restores it when disabled or when you stop capture. [Reverb guide](docs/REVERB_AUDIO_EFFECTS.md)
 - **Audio Controls** includes bass, treble, high-pass and low-pass filters, echo, distortion, and gain. **Original** bypasses these controls. Pitch, EQ, and Reverb are shared across Original and Modified. Disable all three for a dry comparison.
-- **My Presets** saves audio, tuning, reverb, and monitoring settings locally. **Customize Home** lets you choose which sections appear on Home. Existing records keep their supported settings on upgrade.
+- **My Presets** saves audio, tuning, reverb, and monitoring settings locally. **Pin to Listen** lets you keep selected effect controls on Listen. Existing records keep their supported settings on upgrade.
 
 ## Text, voice, and preferences
 
@@ -42,7 +50,7 @@ Sound Preferences saves notes locally. Enable **Use remembered sound preferences
 
 **Lyrics** looks up title and artist with LRCLIB and uses available playback clocks to follow the song. You can correct the search, change the Lyric offset, and use page captions when available. Playback and latency compensation account for pause, seeks, player rate, and the active pitch stage. LRCLIB remains part of this release. See the [lyrics copyright considerations](CHROME_STORE_CHECKLIST.md#rights-and-provider-terms).
 
-Open **Settings → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
+Open **Lyrics → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
 
 MoodShift supports one Chrome tab at a time. YouTube watch pages have the most complete playback integration. Metadata from YouTube Music, Spotify Web, SoundCloud, and ordinary media pages depends on the site and the browser. Protected playback may limit capture. Spotify audio compatibility is unverified for this release. Standalone apps and system audio are outside the capture scope.
 

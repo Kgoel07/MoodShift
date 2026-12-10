@@ -1,4 +1,5 @@
 import { effectiveFrequency, equalizerResponse, frequencyAt, frequencyPosition } from './shared/eq-response';
+import { effectSpecs, type AudioEffectState } from './shared/effects';
 import { eqRange, type EqBand, type EqSettings } from './shared/equalizer';
 
 export function frequencyLabel(hz: number): string {
@@ -9,6 +10,13 @@ export const gainLabel = (gain: number) => `${gain > 0 ? '+' : ''}${gain.toFixed
 const gainSpan = eqRange.maxGain - eqRange.minGain;
 const clampUnit = (n: number) => Math.max(0, Math.min(1, n));
 const points = 256;
+const toneStages = [
+  { key: 'bassDb', type: 'lowshelf', frequency: 150 },
+  { key: 'trebleDb', type: 'highshelf', frequency: 4000 },
+  { key: 'highpassHz', type: 'highpass' },
+  { key: 'lowpassHz', type: 'lowpass' },
+] as const;
+
 
 /** Draws the target response of the actual cascade, plus optional live log-bin spectrum data. */
 export class EqChart {
@@ -23,6 +31,9 @@ export class EqChart {
   private ratio = 1;
   private rate = 48000;
   private spectrum?: number[];
+  private tone?: Readonly<AudioEffectState>;
+  private filters?: { rate: number; nodes: BiquadFilterNode[] };
+  private markers: number[] = [];
   private eq?: EqSettings;
   trimDb = 0;
 
@@ -38,10 +49,10 @@ export class EqChart {
     }).observe(canvas);
   }
 
-  private get left() { return this.compact ? 26 : 48; }
-  private get top() { return this.compact ? 8 : 18; }
-  private get graphWidth() { return Math.max(1, this.width - this.left - (this.compact ? 9 : 22)); }
-  private get graphHeight() { return Math.max(1, this.height - this.top - (this.compact ? 18 : 30)); }
+  private get left() { return this.compact ? 2 : 48; }
+  private get top() { return this.compact ? 12 : 18; }
+  private get graphWidth() { return Math.max(1, this.width - this.left - (this.compact ? 2 : 22)); }
+  private get graphHeight() { return Math.max(1, this.height - this.top - (this.compact ? 26 : 30)); }
   private y(gain: number) { return this.top + (eqRange.maxGain - gain) / gainSpan * this.graphHeight; }
 
   position(band: EqBand) {
@@ -56,14 +67,42 @@ export class EqChart {
     return { frequency: Math.round(frequencyAt(clampUnit(x))), gain: Number((eqRange.maxGain - gainSpan * clampUnit(y)).toFixed(1)) };
   }
 
-  setEq(eq: EqSettings, rate = 48000): void {
-    if (this.eq === eq && this.rate === rate) return;
+  setEq(eq: EqSettings, rate = 48000, tone?: Readonly<AudioEffectState>): void {
+    if (this.eq === eq && this.rate === rate && this.tone === tone) return;
+    this.tone = tone;
     this.eq = eq;
     this.rate = rate;
     const { gainDb, trimDb } = equalizerResponse(eq, rate);
     this.trimDb = trimDb;
     for (let i = 0; i <= points; i++) this.curve[i] = gainDb(frequencyAt(i / points));
+    this.markers = eq.enabled ? eq.bands.filter(band => band.gain !== 0).map(band => band.frequency) : [];
+    if (tone) this.addToneResponse(tone, rate);
     this.draw();
+  }
+
+  private addToneResponse(tone: Readonly<AudioEffectState>, rate: number): void {
+    if (!this.filters || this.filters.rate !== rate) {
+      const context = new OfflineAudioContext(1, 128, rate);
+      const nodes = toneStages.map(stage => {
+        const node = context.createBiquadFilter();
+        node.type = stage.type;
+        node.Q.value = -3;
+        return node;
+      });
+      this.filters = { rate, nodes };
+    }
+    const frequencies = Float32Array.from(this.curve, (_, i) => effectiveFrequency(frequencyAt(i / points), rate));
+    const magnitude = new Float32Array(frequencies.length);
+    const phase = new Float32Array(frequencies.length);
+    toneStages.forEach((stage, i) => {
+      if (tone[stage.key] === effectSpecs[stage.key].neutral) return;
+      const node = this.filters!.nodes[i];
+      node.frequency.value = Math.min('frequency' in stage ? stage.frequency : tone[stage.key], rate / 2);
+      if ('frequency' in stage) node.gain.value = tone[stage.key];
+      node.getFrequencyResponse(frequencies, magnitude, phase);
+      for (let bin = 0; bin < magnitude.length; bin++) this.curve[bin] += 20 * Math.log10(Math.max(1e-6, magnitude[bin]));
+      this.markers.push(node.frequency.value);
+    });
   }
 
   setSpectrum(data?: number[]): void {
@@ -88,11 +127,12 @@ export class EqChart {
       ctx.fillText(`${db > 0 ? '+' : ''}${db}${this.compact ? '' : ' dB'}`, left - 5, y);
     }
     ctx.textAlign = 'center';
-    const ticks = this.compact ? [60, 400, 3000, 10_000] : [20, 60, 200, 600, 2000, 6000, 20_000];
+    const ticks = this.compact ? [20, 1000, 20_000] : [20, 60, 200, 600, 2000, 6000, 20_000];
     for (const hz of ticks) {
       const x = left + frequencyPosition(hz) * width;
-      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
-      ctx.fillText(frequencyLabel(hz), x, top + height + (this.compact ? 9 : 15));
+      if (!this.compact) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke(); }
+      ctx.textAlign = this.compact && hz !== 1000 ? (hz === 20 ? 'left' : 'right') : 'center';
+      ctx.fillText(this.compact ? (hz < 1000 ? hz + ' Hz' : hz / 1000 + ' kHz') : frequencyLabel(hz), x, top + height + 15);
     }
 
     ctx.save();
@@ -123,6 +163,16 @@ export class EqChart {
     ctx.strokeStyle = this.accent;
     ctx.lineWidth = this.compact ? 1.6 : 2;
     ctx.stroke();
+    if (this.compact) {
+      ctx.fillStyle = this.accent;
+      for (const hz of this.markers) {
+        const position = clampUnit(frequencyPosition(hz));
+        const gain = this.curve[Math.round(position * points)];
+        ctx.beginPath();
+        ctx.arc(left + position * width, this.y(gain), 4.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 }

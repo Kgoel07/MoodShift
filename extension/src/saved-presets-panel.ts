@@ -93,7 +93,9 @@ export function mountSavedPresets(
     return 'Preset audio settings updated.';
   }));
   remove.addEventListener('click', () => void run(async () => {
-    await editPreset({ type: 'delete', id: select.value });
+    const target = presets.find(preset => preset.id === select.value);
+    if (!target || !window.confirm('Delete “' + target.name + '”?')) return 'Delete canceled.';
+    await editPreset({ type: 'delete', id: target.id });
     await reload('');
     fillName();
     return 'Preset deleted.';

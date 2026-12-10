@@ -1,3 +1,22 @@
+# UI redesign verification
+
+December 10, 2026. These results cover the redesigned Chrome Store branch on Windows and Chrome 158. Earlier release verification follows below.
+
+| Check | Result |
+| --- | --- |
+| Dependency install, development and production builds, TypeScript and Vitest | PASS (automated). 122 unit tests passed. |
+| Production Chrome redesign harness | PASS (automated). Live tab capture, A/B, real meter, category resets, chip values and focus, migration, pin writes, and four pages at 320, 360, 375, 400 and 500 pixels. Domain Expansion, voice and the settings dialog opened successfully. |
+| Combined Chrome regression | PASS (automated). Stereo pitch, EQ response, reverb tails, current controls, offline presets, restart persistence, sound preferences and uninterrupted capture across panel closure and navigation. Text and voice UI transport used simulated Gemini responses and a fake Chrome microphone. |
+| YouTube, LRCLIB and local chords | PASS (automated). Real YouTube capture and latency-aware lyrics, seek, rate, and same-tab navigation. Local chords and both diagrams displayed on YouTube. C major was detected from a captured local test signal. |
+| Gemini release proxy | PASS (automated). Live text and synthetic WebM voice requests through the loopback proxy both returned HTTP 200 and a validated pitch change. |
+| Production package | PASS (automated). 20 files, root manifest and licenses, two approved HTTPS hosts, package matches the production build. Reference PDF, removed providers, source tools and local credentials are absent from the package. |
+| Store-provisioned Gemini, hardware microphone, macOS, and subjective listening | NOT RUN for this redesign. The production API onboarding and policy work remains documented in the Store checklist. |
+
+The Listen and Tone screenshots were compared against the provided reference. The live fixture supplies its own values and meter. The darker reference palette and four fixed navigation destinations are also applied to Lyrics, Presets and the secondary windows. The header menu keeps Settings and Stop available. Tone retains the collapsible six-band editor.
+
+To repeat the layout and screenshot checks, set MOODSHIFT_REDESIGN_TEST=1, choose the built folder with MOODSHIFT_EXTENSION_PATH, and optionally set MOODSHIFT_SCREENSHOT_DIR. Run node tests/chrome-smoke.mjs with Chrome installed.
+
+
 # MoodShift Chrome release verification
 
 Tested December 9, 2026 on Windows with Node 22.20.0 and Chrome 158.0.8127.108.

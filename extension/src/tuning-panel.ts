@@ -9,7 +9,7 @@ export function mountPitch(root: HTMLElement, client: TuningClient): void {
   const enabled = root.querySelector<HTMLInputElement>('#pitch-enabled')!;
   const slider = root.querySelector<HTMLInputElement>('#pitch-value')!;
   const value = root.querySelector<HTMLOutputElement>('#pitch-readout')!;
-  const reset = root.querySelector<HTMLButtonElement>('#pitch-reset')!;
+  const reset = document.querySelector<HTMLButtonElement>('#pitch-reset')!;
   const notice = root.querySelector<HTMLElement>('#pitch-status')!;
   const controls = root.querySelector<HTMLFieldSetElement>('fieldset')!;
   slider.min = String(pitchRange.min);
@@ -28,7 +28,7 @@ export function mountPitch(root: HTMLElement, client: TuningClient): void {
     slider.value = String(pitch.semitones);
     value.value = `${gainLabel(pitch.semitones)} st`;
     slider.setAttribute('aria-valuetext', `${gainLabel(pitch.semitones)} semitones`);
-    reset.disabled = pitch.semitones === 0;
+    reset.disabled = !ready || pitch.semitones === 0;
     paintRange(slider);
     let text = '';
     switch (playback?.phase) {
@@ -43,8 +43,9 @@ export function mountCompactEq(root: HTMLElement, client: TuningClient, report: 
   const graph = new EqChart(root.querySelector('canvas')!, true);
   const enabled = root.querySelector<HTMLInputElement>('#eq-enabled')!;
   const reset = root.querySelector<HTMLButtonElement>('#eq-reset')!;
-  const controls = root.querySelector<HTMLFieldSetElement>('fieldset')!;
+  const controls = root.querySelector<HTMLFieldSetElement>('fieldset[aria-label="Six band equalizer"]')!;
   const bands = root.querySelector('#eq-bands')!;
+  const graphButton = root.querySelector<HTMLButtonElement>('#open-tone-graph')!;
   const expand = root.querySelector<HTMLButtonElement>('#open-domain')!;
 
   const knobs = defaultBands.map(({ id, name }) => {
@@ -72,17 +73,20 @@ export function mountCompactEq(root: HTMLElement, client: TuningClient, report: 
   });
   enabled.addEventListener('change', () => client.edit({ kind: 'eq-enabled', enabled: enabled.checked }));
   reset.addEventListener('click', () => client.edit({ kind: 'eq-reset' }));
-  expand.addEventListener('click', () => {
+  const open = () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('domain.html') }).catch(error => {
       console.warn('MoodShift could not open Domain Expansion', error);
       report('Couldn’t open Domain Expansion. Please try again.');
     });
-  });
+  };
+  expand.addEventListener('click', open);
+  graphButton.addEventListener('click', open);
   mountEqPresetControls(root, client, report);
   client.subscribe(({ settings, status, ready }) => {
     controls.disabled = !ready;
     enabled.checked = settings.eq.enabled;
-    graph.setEq(settings.eq, status.phase === 'capturing' ? status.audioTiming?.sampleRate : undefined);
+    graph.setEq(settings.eq, status.phase === 'capturing' ? status.audioTiming?.sampleRate : undefined,
+      status.phase === 'capturing' && status.monitor === 'modified' ? status.effects : undefined);
     for (const [i, { name, input, value, frequency }] of knobs.entries()) {
       const band = settings.eq.bands[i];
       const db = gainLabel(band.gain);

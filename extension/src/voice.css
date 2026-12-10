@@ -5,3 +5,5 @@
 #voice-status { margin: 12px 0 4px; }
 #voice-status[data-listening] { color: var(--accent); }
 #voice-transcript { color: var(--muted); overflow-wrap: anywhere; }
+.voice-command { margin: 18px auto; width: calc(100% - 24px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.voice-actions button { border-radius: 999px; min-height: 37px; }

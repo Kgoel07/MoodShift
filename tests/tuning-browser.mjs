@@ -255,13 +255,13 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     const input = document.querySelector(${JSON.stringify(selector)});
     input.value = ${JSON.stringify(String(value))}; input.dispatchEvent(new Event('change', { bubbles: true }));
   }`);
-  await until(() => evaluate(view, "document.querySelector('[data-home-section=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
-  await click(view, '#settings-tab');
+  await until(() => evaluate(view, "document.querySelector('[data-pin=pitch]')?.disabled === false"), Boolean, 'Tuning controls available');
+  await click(view, '#nav-shape');
   await until(() => evaluate(view, "!document.querySelector('#pitch-control fieldset').disabled"), Boolean, 'Tuning status loaded');
-  await evaluate(view, "if (!document.querySelector('[data-home-section=pitch]').checked) document.querySelector('[data-home-section=pitch]').click()");
-  await click(view, '#home-tab');
-  await until(() => evaluate(view, "Boolean(document.querySelector('#home-pitch #pitch-value'))"), Boolean, 'Pitch mounted on Home');
-  assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('.preset-emoji')].map(icon => icon.textContent)"), ['🌙', '☀️', '🌊', '🔊']);
+  await evaluate(view, "if (!document.querySelector('[data-pin=pitch]').checked) document.querySelector('[data-pin=pitch]').click()");
+  await click(view, '#nav-listen');
+  await until(() => evaluate(view, "Boolean(document.querySelector('#pinned-controls #pitch-value'))"), Boolean, 'Pitch pinned to Listen');
+  assert.deepEqual(await evaluate(view, "[...document.querySelectorAll('#presets button strong')].map(label => label.textContent)"), ['Dreamy', 'Warm', 'Underwater', 'Bass Boost']);
   await evaluate(view, `document.querySelector('#pitch-control').open = true;
     document.querySelector('#equalizer').open = true; window.tuningRequests = 0;
     window.fetch = () => { tuningRequests++; return Promise.reject(new Error('Controls should be local')); };`);
@@ -389,13 +389,13 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   const after = (predicate, label) => until(state, predicate, label);
   const command = (type, fields) => evaluate(view,
     'chrome.runtime.sendMessage(' + JSON.stringify({ target: 'worker', type, sessionId: initial.session.id, ...fields }) + ')');
-  await click(view, '#settings-tab');
-  await click(view, '[data-home-section=equalizer]');
-  await click(view, '[data-home-section=pitch]');
-  await click(view, '#home-tab');
-  assert.equal(await evaluate(view, "document.querySelector('#home-pitch').hidden && document.querySelector('#home-equalizer').hidden"), true);
+  await click(view, '#nav-shape');
+  await evaluate(view, "for (const id of ['tone', 'pitch']) { const pin = document.querySelector('[data-pin=' + id + ']'); if (pin.checked) pin.click(); }");
+  await until(() => evaluate(view, "chrome.storage.local.get('moodshiftHomeLayout').then(data => data.moodshiftHomeLayout?.equalizer === false && data.moodshiftHomeLayout?.pitch === false)"), Boolean, 'Pins cleared');
+  await click(view, '#nav-listen');
+  await until(() => evaluate(view, "!document.querySelector('#pinned-controls #pitch-value') && !document.querySelector('#pinned-controls #eq-enabled')"), Boolean, 'Hidden controls');
   await until(measure, signal => toneMatches(signal, 3), 'Hidden controls keep processing');
-  await click(view, '#settings-tab');
+  await click(view, '#nav-shape');
   assert.equal(await evaluate(view, "document.querySelector('#settings-pitch #pitch-value').value"), '3');
   assert.equal(await evaluate(view, "document.querySelector('#settings-equalizer #eq-preset').value"), saved.id);
 

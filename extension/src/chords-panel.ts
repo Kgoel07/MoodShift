@@ -46,7 +46,7 @@ function guitar(chord: string): HTMLElement {
   return diagram;
 }
 
-export function mountChords(root: HTMLElement) {
+export function mountChords(root: HTMLElement, onPreview: (chord?: string, upcoming?: boolean) => void) {
   const details = root as HTMLDetailsElement;
   const status = root.querySelector('#chords-status')!;
   const content = root.querySelector<HTMLElement>('#chords-content')!;
@@ -57,6 +57,8 @@ export function mountChords(root: HTMLElement) {
   const retry = root.querySelector<HTMLButtonElement>('#chords-retry')!;
   let playback: PlayerPlayback | null = null;
   let captureId: string | undefined;
+  let preview = false;
+
   let livePort: chrome.runtime.Port | undefined;
   let liveUnavailable = false;
   let outputDelay = 0;
@@ -114,6 +116,8 @@ export function mountChords(root: HTMLElement) {
       : position.current >= 0 ? 'Locally estimated chords' : 'Listening for chords…';
     if (status.textContent !== message) status.textContent = message;
 
+    onPreview(visible ? found[position.current]?.chord : undefined);
+
     content.hidden = !visible || !found.length;
     if (found !== events) {
       const pinned = selected !== undefined ? events?.[selected]?.startTime : undefined;
@@ -136,6 +140,8 @@ export function mountChords(root: HTMLElement) {
       progression.replaceChildren(...buttons);
       if (hadFocus) buttons[pinnedIndex]?.focus({ preventScroll: true });
     }
+    current.textContent = visible ? found[position.current]?.chord ?? '—' : '—';
+    next.textContent = visible ? found[position.next]?.chord ?? '—' : '—';
     if (!found.length || !visible) {
       showDiagram();
       return;
@@ -149,8 +155,6 @@ export function mountChords(root: HTMLElement) {
         centerActive();
       }
     }
-    current.textContent = found[position.current]?.chord ?? '—';
-    next.textContent = found[position.next]?.chord ?? '—';
     const previous = progression.querySelector('[aria-pressed="true"]');
     previous?.setAttribute('aria-pressed', 'false');
     if (selected !== undefined) buttons[selected].setAttribute('aria-pressed', 'true');
@@ -167,10 +171,11 @@ export function mountChords(root: HTMLElement) {
   new ResizeObserver(centerActive).observe(progression);
 
   function sync(): void {
-    const active = open();
+    const active = open() || (preview && !document.hidden);
     if (!active || !captureId || playback?.ad) disconnectLive();
     else if (!livePort && !liveUnavailable) connectLive(captureId);
     if (active) render();
+    else onPreview();
   }
   let displayReady = false;
   observeDisplay(settings => { details.open = settings.chordsOpen; displayReady = true; sync(); });
@@ -178,14 +183,18 @@ export function mountChords(root: HTMLElement) {
     sync();
     if (displayReady) void setDisplay('chords.open', details.open).catch(() => undefined);
   });
-  const settings = details.closest('#settings-panel');
-  if (settings) new MutationObserver(sync).observe(settings, { attributes: true, attributeFilter: ['hidden'] });
+  const observer = new MutationObserver(sync);
+  for (const id of ['page-lyrics', 'view-chords']) {
+    const parent = document.getElementById(id);
+    if (parent) observer.observe(parent, { attributes: true, attributeFilter: ['hidden'] });
+  }
   document.addEventListener('visibilitychange', sync);
   retry.addEventListener('click', () => {
     liveUnavailable = false;
     sync();
   });
   return {
+    setPreview(enabled: boolean) { preview = enabled; sync(); },
     setCapture(id?: string): void {
       if (captureId === id) return;
       disconnectLive();
@@ -193,7 +202,7 @@ export function mountChords(root: HTMLElement) {
       playback = null;
       sync();
     },
-    setPlayback(update: PlayerPlayback | null) {
+    setPlayback(update: PlayerPlayback | null, _nextLineTime?: number) {
       if (livePlaybackChanged(playback, update)) disconnectLive();
       playback = update;
       sync();
