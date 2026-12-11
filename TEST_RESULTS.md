@@ -1,3 +1,16 @@
+# Public infrastructure verification
+
+December 10, 2026, Windows, Node 22 and Chrome 159.
+
+- Passed dependency install, TypeScript, 138 Vitest cases and nine Python stem cases. `dist` and `dist-cloud` built successfully. The full branch refused public mode without touching `dist-public`.
+- Chrome kept the same extension ID, anonymous installation ID and lyric settings across full-to-Store rebuilding at `dist-cloud`. The Store build replaced the old full worklets and Songle-enabled manifest at that path.
+- The full API validated separate text and voice payloads for full and Store. HTTP tests covered removed mix rejection, CORS, body validation, Gemini failure, emergency disable and Redis failure. Both branches reached live Gemini through loopback Chrome text and microphone commands using synthetic speech. Hosted credentials and live Upstash were not used.
+- Local Redis 6 ran the production Lua. All four limits, daily/minute expiries, namespace separation and a concurrent test allowing exactly five of forty requests passed. The Upstash billing count still needs measurement on the selected plan.
+- The live LRCLIB results contained multiple synchronized recordings for both original test tracks and additional real songs. Chrome ranked, switched, synchronized after seeks and retained a selected version using a generated timing source and live provider responses. The full build captured Kevin MacLeod's authorized YouTube track, kept playback moving, applied Dreamy, and passed background capture, reopening and Stop. The separate YouTube lyrics runs did not reach capture on Chrome 159.
+- The Chrome layout test verified the placeholder contrast, focus, empty submit, live meter, Original/Modified, long titles, navigation and preservation of local settings. Hosted developer WSS still requires the documented ingress migration. Subjective listening, actual deployed Gemini and macOS were not run.
+
+Set `MOODSHIFT_RECORDING_TEST=1` to exercise the live LRCLIB recording picker with `node tests/chrome-smoke.mjs`. To check the Lua against an installed local Redis, export `quotaScript` from `server/src/rate-limit.ts` to a temporary `.lua` file and run `python tests/redis-quota.integration.py <file>`. The script starts a disposable loopback Redis.
+
 # Manual-feedback fixes
 
 December 10, 2026 · Windows · Chrome 158. The following results cover the refined interface.

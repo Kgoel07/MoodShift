@@ -345,7 +345,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
 
 // The former access-code key is removed on upgrade. No code is read or transmitted.
 chrome.runtime.onInstalled.addListener(() => {
-  void chrome.storage.local.remove(['moodshift', 'DemoAccess', 'Code'].join('')).catch(console.warn);
+  void chrome.storage.local.remove('moodshiftDemoAccessCode').catch(console.warn);
   void initializeInstallation().catch(console.warn);
 });
 chrome.runtime.onMessage.addListener((message: { target?: string; type?: string }, sender, sendResponse) => {

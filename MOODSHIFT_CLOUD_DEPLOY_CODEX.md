@@ -28,7 +28,7 @@ Implement one typed, validated, centralized extension configuration with dev and
 
 Use the existing esbuild script to substitute verified build-time constants or package a small non-secret config. Do NOT embed Gemini, Supermemory, AWS access keys, or backend demo access secrets in the extension build. Reject invalid protocols or unexpected hosts. Update host permissions for the chosen production HTTPS/WSS endpoints while retaining legitimate lyrics/chords host access; apply least privilege, don't request `<all_urls>`.
 
-Implement a tiny optional **private-demo access code** field in extension settings if a no-account hackathon deployment is desired. It must be entered by the user after installing the unpacked extension, stored via `chrome.storage.local`, and sent only over HTTPS/WSS. Never commit or bundle it. Make it explicitly documented as **private demo protection only**, NOT a multi-user identity system. Prefer separate per-user login/authorization for any actual public launch. The app must continue to function locally without a demo code in development mode.
+Current hosted access and rate limits are documented in [the Vercel deployment guide](docs/DEPLOY_VERCEL.md).
 
 Use a shared API client/helper so Gemini and Supermemory use the same configured API base URL and authentication header. Do not change their request/response schemas unnecessarily.
 
@@ -38,9 +38,9 @@ Keep `createApp()` and the current tests working. Add a Vercel-recognized root e
 
 Routes `/health`, `/api/interpret`, and `/api/memory` must function under the deployment URL with consistent paths. Health must not leak any keys. Keep Zod/schema limits, upstream aborts, timeouts, and error handling. Implement safe, exact `ALLOWED_EXTENSION_ORIGINS` (comma separated) for production: don't accept every syntactically valid Chrome extension ID. Development can allow specifically configured local extension ID(s). Treat CORS/Origin as browser protections, NOT authentication.
 
-Protect paid API endpoints with a private-demo code mechanism **if that is the deployment model**; validate a server-side secret with timing-safe comparison and add best-effort bounded rate limiting and quotas, with instructions for provider-side Vercel firewall/budget controls. Reject unauthenticated requests BEFORE invoking Gemini/Supermemory. Do not treat a `chrome.storage.local` installation ID as authorization to read/delete other users' memories. Because a single shared demo code is not per-user authentication, restrict or disable Supermemory `view/clear/remember` in publicly shared deployments unless proper identity-bound authorization is implemented. State limitations plainly. Validate any security feature with negative tests.
+Protect paid API endpoints with a strict origin allowlist, persistent quotas, and provider-side spending controls. Installation IDs are supplementary quota inputs.
 
-Environment example (NO actual secrets): `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPERMEMORY_API_KEY`, `ALLOWED_EXTENSION_ORIGINS`, optional `DEMO_ACCESS_TOKEN`, deployment mode. Ensure production requires explicit configuration rather than silently running insecure. Update `.env.example` and `.gitignore` appropriately.
+Environment example (NO actual secrets): `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPERMEMORY_API_KEY`, `ALLOWED_EXTENSION_ORIGINS`, deployment mode. Ensure production requires explicit configuration rather than silently running insecure. Update `.env.example` and `.gitignore` appropriately.
 
 Document BOTH Vercel dashboard Git import and `vercel` CLI deployment, setting Environment Variables in Vercel, production deployment, and calling `/health`. Do not claim real Vercel deployment or real Gemini/Supermemory calls passed without credentials/network access.
 

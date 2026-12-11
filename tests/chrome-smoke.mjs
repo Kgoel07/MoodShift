@@ -1,3 +1,4 @@
+import { checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
 import { checkRedesign } from './redesign-browser.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -38,7 +39,9 @@ const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undef
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
 let helper;
+const recording = process.env.MOODSHIFT_RECORDING_TEST === '1' ? recordingFixture() : undefined;
 const fixture = createServer((req, res) => {
+  if (recording && recording(req, res)) return;
   if (commands && commands(req, res)) return;
   if (tuning && req.url === '/tuning') {
     res.setHeader('Content-Type', 'text/html');
@@ -474,6 +477,7 @@ try {
     .find(tab => tab.tabId === current.session.tabId)?.status, state => state === 'stopped', 'Tab capture released');
   console.log('Local tone, DSP controls, tab switching and Stop checks passed.');
   if (commands) await checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read, startStemHelper, stopStemHelper });
+  if (recording) await checkRecordings({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   const tuningSnapshot = tuning ? await checkTuning({ send, evaluate, find, attach, until, url, origin, id, sw, read,
     startStemHelper, stopStemHelper }) : undefined;
   if (reverb) {
@@ -546,6 +550,7 @@ try {
     await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
     const media = await until(readMedia, result => Math.abs(result.duration - duration) < 12 && !result.ad,
       'Expected YouTube recording to load', 160);
+    await send('Target.activateTarget', { targetId: track.targetId });
     await send('Extensions.triggerAction', { id, targetId: songTab });
     const capture = await until(async () => (await evaluate(sw, read)).status,
       state => state.phase === 'capturing' && state.session.title.includes(songTitle), 'Lyrics capture');

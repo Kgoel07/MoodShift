@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
+  "ignoreCommand": "test \"$MOODSHIFT_DEPLOYMENT\" != developer || test -z \"$UPSTASH_REDIS_REST_URL\" || test -z \"$UPSTASH_REDIS_REST_TOKEN\" || test -z \"$RATE_LIMIT_KEY_SECRET\" || test -z \"$ALLOWED_EXTENSION_ORIGINS\"",
   "functions": {
     "index.ts": { "maxDuration": 30, "supportsCancellation": true }
   }

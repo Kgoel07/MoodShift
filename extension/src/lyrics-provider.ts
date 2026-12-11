@@ -54,6 +54,7 @@ export function matchLyrics(payload: unknown, song: SongQuery): LyricsResult {
     seen.add(id);
     const recordAlbum = typeof row.albumName === 'string' ? row.albumName.trim().slice(0, 200) : '';
     const albumKey = trackKey(recordAlbum);
+    if (/\blive (?:at|in|from)\b/.test(albumKey) && albumKey !== album && !/\blive\b/.test(trackKey(title.base))) continue;
     const score = difference + (editionRank(albumKey) - 1) * 0.8 - (album && album === albumKey ? 4 : 0)
       - (reliableTiming ? 0.35 : 0) - (guestMatch ? 0.6 : 0) + (artistMatches ? 0 : 0.2);
     candidates.push({ id, score, title: row.trackName.slice(0, 200), artist: row.artistName.slice(0, 200),

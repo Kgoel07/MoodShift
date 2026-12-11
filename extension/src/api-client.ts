@@ -36,6 +36,7 @@ const apiErrors: Record<string, string> = {
   ai_busy: 'Online commands are busy. Try again shortly.',
   quota_unavailable: 'Online commands are temporarily unavailable. Your audio controls still work.',
   client_identity: 'Could not verify the request for usage limits. Reload MoodShift and try again.',
+  voice_duration: 'Try a new microphone recording of up to eight seconds.',
   origin_denied: 'This browser’s extension ID is missing from the backend’s allowed origins.',
   gemini_not_configured: 'The backend is missing GEMINI_API_KEY. Set it and restart or redeploy the backend.',
   gemini_access: 'Google rejected the Gemini key or model. Check key access and GEMINI_MODEL on the backend.',

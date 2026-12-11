@@ -17,6 +17,8 @@ The developer API validates the two request shapes separately. Its Store interpr
 4. In Google AI Studio, create or select independent developer and public projects. Choose a text-and-audio model with structured output, and use separate API keys. For public, enable billing manually in the intended paid Gemini project. Begin with an approximately $10 monthly target. Set a project spend cap where AI Studio offers one. Set Cloud Billing scoped budget alerts independently and review Gemini usage and model token pricing. Alerts and application request counts do not guarantee a dollar ceiling. [Gemini billing](https://ai.google.dev/gemini-api/docs/billing) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) · [Cloud Billing budgets](https://cloud.google.com/billing/docs/how-to/budgets)
 5. Enter the runtime variables below in **Vercel → Settings → Environment Variables** for each project. Remove the obsolete `DEMO_ACCESS_TOKEN` variable from active Vercel environments and rotate or retire old reachable deployments as appropriate. Deploy each chosen branch only after configuration. Use restricted Preview credentials and avoid assigning production secrets to unrelated preview branches. Keep the exact HTTPS domain used by Chrome accessible without an interactive Vercel login. [Vercel environment variables](https://vercel.com/docs/environment-variables)
 
+The Git build guard skips a deployment while the branch's mode, Redis variables, counter secret or extension allowlist are unset. After you configure the project, trigger a fresh deployment of the intended branch. [Vercel ignored build configuration](https://vercel.com/docs/project-configuration/vercel-json#ignorecommand)
+
 ### Backend runtime environment
 
 | Variable | Developer | Public |

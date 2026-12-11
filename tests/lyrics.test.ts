@@ -123,6 +123,16 @@ describe('LRCLIB matching', () => {
     expect(matchLyrics([deluxe, original], { ...song, album: deluxe.albumName }))
       .toMatchObject({ kind: 'synced', lines: parseLrc(deluxe.syncedLyrics) });
   });
+
+  it('normalizes featured credits and remasters while rejecting alternate performances', () => {
+    const base = { ...record, id: 10 };
+    const featured = { ...record, id: 11, trackName: 'Morning Signal [2019 Remaster]', artistName: 'Sample Artist, Guest' };
+    const exclusions = ['Live', 'Acoustic', 'Remix', 'Instrumental', 'Extended'].map((kind, index) => ({
+      ...featured, id: index + 20, trackName: `Morning Signal (${kind})`,
+    }));
+    const result = matchLyrics([base, ...exclusions, featured], { ...song, title: 'Morning Signal (feat. Guest) [Official Music Video]' });
+    expect(result).toMatchObject({ kind: 'synced', recordings: [{ id: 11 }, { id: 10 }] });
+  });
 });
 
 describe('LRCLIB requests', () => {
