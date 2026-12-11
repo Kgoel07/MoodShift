@@ -1,56 +1,23 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-import type { RequestHandler } from 'express';
+import { createRateLimit, type Limit } from './rate-limit.js';
 
 export const extensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/;
-const tokenFormat = /^[A-Za-z0-9_-]{32,128}$/;
-type OriginPolicy = { origins: ReadonlySet<string> };
-export type AccessPolicy =
-  | { mode: 'local'; origins?: ReadonlySet<string> }
-  | (OriginPolicy & { mode: 'cloud-demo'; token: string });
+export type AccessPolicy = {
+  aiEnabled?: boolean;
+} & ({ mode: 'local'; origins?: ReadonlySet<string> }
+  | { mode: 'developer' | 'public-release'; origins: ReadonlySet<string>; limit: Limit });
 
-export function accessFromEnv(env: NodeJS.ProcessEnv, target: 'local' | 'cloud'): AccessPolicy {
+export function accessFromEnv(env: NodeJS.ProcessEnv, target: 'local' | 'cloud', hostedMode: 'developer' | 'public-release'): AccessPolicy {
   const supplied = env.ALLOWED_EXTENSION_ORIGINS?.trim();
   const origins = supplied ? new Set(supplied.split(',').map(origin => origin.trim())) : undefined;
   if (origins && [...origins].some(origin => !extensionOrigin.test(origin))) {
     throw new Error('ALLOWED_EXTENSION_ORIGINS must contain exact Chrome extension origins.');
   }
-  if (target === 'local') return { mode: 'local', origins };
-  const mode = env.MOODSHIFT_DEPLOYMENT;
-  const token = env.DEMO_ACCESS_TOKEN ?? '';
-  if (!origins?.size || !tokenFormat.test(token) || (mode !== 'cloud-demo' && mode !== 'cloud-owner')) {
-    throw new Error('Set MOODSHIFT_DEPLOYMENT, ALLOWED_EXTENSION_ORIGINS and a 32–128 character URL-safe DEMO_ACCESS_TOKEN.');
+  const enabled = env.AI_ENABLED ?? 'true';
+  if (!['true', 'false'].includes(enabled)) throw new Error('AI_ENABLED must be true or false.');
+  const aiEnabled = enabled === 'true';
+  if (target === 'local') return { mode: 'local', origins, aiEnabled };
+  if (env.MOODSHIFT_DEPLOYMENT !== hostedMode || !origins?.size) {
+    throw new Error(`Set MOODSHIFT_DEPLOYMENT=${hostedMode} and ALLOWED_EXTENSION_ORIGINS for this branch.`);
   }
-  // Existing owner deployments still use the same exact origin and bearer-token checks.
-  return { mode: 'cloud-demo', origins, token };
-}
-
-const digest = (value: string) => createHash('sha256').update(value).digest();
-
-export function demoGuard(token: string): RequestHandler {
-  const expected = digest(token);
-  const minute = { size: 60_000, limit: 12, bucket: -1, count: 0 };
-  const day = { size: 86_400_000, limit: 250, bucket: -1, count: 0 };
-  return (req, res, next) => {
-    const supplied = /^Bearer ([A-Za-z0-9_-]{32,128})$/.exec(req.get('Authorization') ?? '')?.[1];
-    if (!supplied || !timingSafeEqual(digest(supplied), expected)) {
-      res.status(401).json({ error: 'This installation is not authorized for online processing.' });
-      return;
-    }
-    const time = Date.now();
-    for (const quota of [minute, day]) {
-      const bucket = Math.floor(time / quota.size);
-      if (bucket !== quota.bucket) {
-        quota.bucket = bucket;
-        quota.count = 0;
-      }
-      if (quota.count >= quota.limit) {
-        res.set('Retry-After', String(Math.ceil(((bucket + 1) * quota.size - time) / 1000)));
-        res.status(429).json({ error: 'The private demo request quota is exhausted. Try again later.' });
-        return;
-      }
-    }
-    minute.count++;
-    day.count++;
-    next();
-  };
+  return { mode: hostedMode, origins, aiEnabled, limit: createRateLimit(env, hostedMode) };
 }

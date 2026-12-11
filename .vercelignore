@@ -20,5 +20,4 @@ extension/dist-cloud/
 scripts/
 docs/
 tests/
-extension/dist-full/
-extension/dist-full-cloud/
+extension/dist-public/

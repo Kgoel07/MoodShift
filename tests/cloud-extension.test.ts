@@ -1,64 +1,50 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiErrorDetail, apiRequest, demoCodeKey } from '../extension/src/api-client';
+import { apiErrorDetail, apiRequest, initializeInstallation } from '../extension/src/api-client';
 import { deploymentFromEnv } from '../extension/src/shared/deployment';
 
-const env = { API_BASE_URL: 'https://moodshift.example.com' };
-const local = deploymentFromEnv('development', {});
-const cloud = deploymentFromEnv('production', env);
-const code = 'test-code-' + 'z'.repeat(32);
-
+const id = '48d6a9cd-bb63-4a3f-8036-1ca90c718c50';
+const env = { DEV_API_BASE_URL: 'https://developer.example.com' };
+const config = deploymentFromEnv('production', env);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('extension deployment settings', () => {
-  it('prefers a dedicated Store API only for production', () => {
-    expect(deploymentFromEnv('production', {
-      API_BASE_URL: 'https://full.example.com', STORE_API_BASE_URL: 'https://store.example.com',
-    }).apiBaseUrl).toBe('https://store.example.com');
-    expect(deploymentFromEnv('development', {
-      STORE_API_BASE_URL: 'https://store.example.com',
-    }).apiBaseUrl).toBe('http://127.0.0.1:8787');
-  });
-  it('uses fixed local defaults and validates secure remote URLs', () => {
-    expect(local).toEqual({
-      mode: 'development', apiBaseUrl: 'http://127.0.0.1:8787',
-    });
-    expect(cloud).toEqual({ mode: 'production', apiBaseUrl: env.API_BASE_URL });
-    expect(() => deploymentFromEnv('production', {})).toThrow('API_BASE_URL');
-    expect(() => deploymentFromEnv('preview', env)).toThrow('Build mode');
-    for (const bad of ['http://moodshift.example.com', 'https://127.0.0.1', 'https://x.internal',
-      'https://moodshift.example.com/extra', 'https://moodshift.example.com/x/..',
-      'https://user@moodshift.example.com', 'https://moodshift.example.com?key=1',
-      'https://moodshift.example.com:9443']) {
-      expect(() => deploymentFromEnv('production', { ...env, API_BASE_URL: bad })).toThrow('API_BASE_URL');
+describe('extension build and Gemini client', () => {
+  it('uses the shared developer URL and a loopback default', () => {
+    expect(config.apiBaseUrl).toBe(env.DEV_API_BASE_URL);
+    expect(deploymentFromEnv('development', {}).apiBaseUrl).toBe('http://127.0.0.1:8787');
+    expect(deploymentFromEnv('production', { ...env, DEV_API_BASE_URL: undefined, API_BASE_URL: env.DEV_API_BASE_URL }).apiBaseUrl)
+      .toBe(env.DEV_API_BASE_URL);
+    for (const invalid of ['http://api.example.com', 'https://127.0.0.1', 'https://api.example.com/path', 'https://a:b@api.example.com']) {
+      expect(() => deploymentFromEnv('production', { ...env, DEV_API_BASE_URL: invalid })).toThrow('DEV_API_BASE_URL');
     }
-
   });
 
-  it('reads demo authentication only for cloud requests and sends it only over HTTPS', async () => {
-    const read = vi.fn().mockResolvedValue({ [demoCodeKey]: code });
-    vi.stubGlobal('chrome', { storage: { local: { get: read } } });
-    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
-    vi.stubGlobal('fetch', fetcher);
-    const signal = new AbortController().signal;
-    await apiRequest('/api/interpret', {}, signal, local);
-    expect(read).not.toHaveBeenCalled();
-    expect(fetcher.mock.calls[0][1].headers.Authorization).toBeUndefined();
-    await apiRequest('/api/interpret', {}, signal, cloud);
-    expect(fetcher.mock.calls[1]).toEqual(['https://moodshift.example.com/api/interpret',
-      expect.objectContaining({ headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + code }, redirect: 'error' })]);
-    await expect(apiRequest('/api/interpret', {}, signal, { ...cloud, apiBaseUrl: local.apiBaseUrl })).rejects.toThrow('HTTPS');
-    read.mockResolvedValue({});
-    await expect(apiRequest('/api/interpret', {}, signal, cloud)).rejects.toThrow('Online processing');
-    expect(fetcher).toHaveBeenCalledTimes(2);
+  it('persists one anonymous installation ID across concurrent requests and sends no authorization', async () => {
+    const get = vi.fn().mockResolvedValue({});
+    const set = vi.fn().mockResolvedValue(undefined);
+    const sendMessage = vi.fn().mockResolvedValue(id);
+    vi.stubGlobal('chrome', { storage: { local: { get, set } }, runtime: { sendMessage } });
+    const [first, second] = await Promise.all([initializeInstallation(), initializeInstallation()]);
+    expect(first).toBe(second);
+    expect(set).toHaveBeenCalledWith({ moodshiftInstallationId: first });
+    expect(set).toHaveBeenCalledTimes(1);
+    const outbound = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    vi.stubGlobal('fetch', outbound);
+    await apiRequest('/api/interpret/v2', {}, new AbortController().signal, config);
+    expect(outbound).toHaveBeenCalledWith('https://developer.example.com/api/store/interpret/v2', expect.objectContaining({
+      headers: { 'Content-Type': 'application/json', 'X-MoodShift-Installation': id }, redirect: 'error', credentials: 'omit',
+    }));
   });
 
-  it('uses plain language for access, rate and service errors', async () => {
-    const unauthorized = Response.json({ error: 'Internal diagnostic' }, { status: 401 });
-    expect(await apiErrorDetail(unauthorized)).toContain('Contact whoever provided MoodShift');
-    expect(await apiErrorDetail(new Response(null, { status: 429 }))).toContain('Try again in a moment');
-    expect(await apiErrorDetail(new Response(null, { status: 502 }))).toContain('unavailable right now');
-    expect(await apiErrorDetail(Response.json({ code: 'gemini_access', error: 'private text' }, { status: 503 })))
-      .toContain('Google rejected the Gemini key or model');
-    expect(await apiErrorDetail(Response.json({ code: 'origin_denied' }, { status: 403 }))).toContain('extension ID');
+  it('requires a distinct public endpoint without accepting a legacy fallback', () => {
+    expect(() => deploymentFromEnv('public', env)).toThrow('PUBLIC_API_BASE_URL');
+    expect(() => deploymentFromEnv('public', { ...env, PUBLIC_API_BASE_URL: env.DEV_API_BASE_URL })).toThrow('dedicated');
+    expect(deploymentFromEnv('public', { ...env, PUBLIC_API_BASE_URL: 'https://public.example.com' }).apiBaseUrl)
+      .toBe('https://public.example.com');
+  });
+
+  it('shows a usage limit with retry information and keeps local controls available', async () => {
+    expect(await apiErrorDetail(Response.json({ code: 'ai_rate_limited', retryAfter: 61 }, { status: 429 }), config))
+      .toMatch(/usage limit.*audio controls.*2 min/);
+    expect(await apiErrorDetail(Response.json({ code: 'quota_unavailable' }, { status: 503 }), config)).toMatch(/audio controls/);
   });
 });

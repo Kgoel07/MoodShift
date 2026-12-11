@@ -1,7 +1,6 @@
-export const storeCommandVersion = '2';
-export const demoCodePattern = /^[A-Za-z0-9_-]{32,128}$/;
+export const storeCommandVersion = '3';
 export type DeploymentConfig = {
-  mode: 'development' | 'production';
+  mode: 'development' | 'production' | 'public';
   apiBaseUrl: string;
 };
 
@@ -24,11 +23,15 @@ function endpoint(raw: string, name: string, protocol: string, local: boolean): 
 }
 
 export function deploymentFromEnv(mode: string, env: Record<string, string | undefined>): DeploymentConfig {
-  if (mode !== 'development' && mode !== 'production') throw new Error('Build mode must be development or production.');
+  if (mode !== 'development' && mode !== 'production' && mode !== 'public') throw new Error('Choose development, production or public.');
   const local = mode === 'development';
-  const storeOrigin = local ? undefined : env.STORE_API_BASE_URL;
-  const api = endpoint(storeOrigin ?? env.API_BASE_URL ?? (local ? 'http://127.0.0.1:8787' : ''),
-    storeOrigin === undefined ? 'API_BASE_URL' : 'STORE_API_BASE_URL', local ? 'http:' : 'https:', local);
+  const developer = env.DEV_API_BASE_URL ?? env.API_BASE_URL;
+  const api = local ? endpoint(env.API_BASE_URL ?? 'http://127.0.0.1:8787', 'API_BASE_URL', 'http:', true)
+    : mode === 'public' ? endpoint(env.PUBLIC_API_BASE_URL ?? '', 'PUBLIC_API_BASE_URL', 'https:', false)
+    : endpoint(developer ?? '', 'DEV_API_BASE_URL', 'https:', false);
+  if (mode === 'public' && developer && api.origin === new URL(developer).origin) {
+    throw new Error('PUBLIC_API_BASE_URL must use a dedicated origin, separate from DEV_API_BASE_URL.');
+  }
   return { mode, apiBaseUrl: api.origin };
 }
 

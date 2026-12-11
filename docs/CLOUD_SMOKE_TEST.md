@@ -1,20 +1,3 @@
 # Cloud API smoke test
 
-Run this against the dedicated Store API with the installed extension’s exact origin. It verifies release contract 2, preflight and denied requests without invoking Gemini.
-
-```powershell
-node scripts/smoke-cloud-api.mjs https://YOUR-PROJECT.vercel.app chrome-extension://YOUR_EXTENSION_ID
-```
-
-With PowerShell 7.2+, optionally enter the test token privately and send one synthetic Gemini request.
-
-```powershell
-$env:MOODSHIFT_SMOKE_TOKEN = Read-Host 'Private demo access code' -MaskInput
-try {
-  node scripts/smoke-cloud-api.mjs https://YOUR-PROJECT.vercel.app chrome-extension://YOUR_EXTENSION_ID --authorized
-} finally {
-  Remove-Item Env:MOODSHIFT_SMOKE_TOKEN
-}
-```
-
-Then provision the unpacked extension on an authorized Chrome profile, capture a playing tab, and try both a typed and a recorded pitch command. Verify the change is acknowledged only after the audio engine accepts it. Repeat with a wrong or missing token and check that local effects continue working. [Vercel setup](DEPLOY_VERCEL.md)
+Use the steps in the [deployment guide](DEPLOY_VERCEL.md#verify-and-package). Check both project URLs with `scripts/smoke-cloud-api.mjs`. Then verify text and voice from the unpacked Store extensions using authorized test material.

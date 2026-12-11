@@ -3,7 +3,7 @@
 ## Try it in Chrome
 
 1. Run `npm run build:extension`. If you use the production extension, run `npm run build:extension -- --mode production` instead.
-2. Reload your existing MoodShift entry in `chrome://extensions`. Its unpacked directory must be `extension/dist` for development or `extension/dist-cloud` for production. Reload an already-open YouTube page to install its updated content script.
+2. Reload your MoodShift entry in `chrome://extensions`. Use `extension/dist` locally, `extension/dist-cloud` for hosted development, or `extension/dist-public` for the Store production build. Refresh the playing YouTube tab so Chrome runs the updated content script.
 3. Play a local audio file in a browser tab, or play authorized audio on YouTube. Click the MoodShift toolbar icon on that tab.
 4. Open **Shape → Space**. Select a reverb preset, adjust Amount and Duration, and toggle Enable reverb. The feature works with no proxy running.
 5. Try Original and Modified. Original sends the raw capture to the output. Modified restores the selected reverb and other configured effects.

@@ -1,3 +1,4 @@
+import { initializeInstallation } from './api-client';
 import { statusChanged, toAudio, type AudioCommand, type Reply, type WorkerMessage } from './shared/messages';
 import type { CaptureStatus, SourceTab } from './shared/types';
 import { installLyricsLookup } from './lyrics-provider';
@@ -319,5 +320,16 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
     sendResponse,
     error => sendResponse({ ok: false, message: String(error.message ?? error) } satisfies Reply),
   );
+  return true;
+});
+
+// The former access-code key is removed on upgrade. No code is read or transmitted.
+chrome.runtime.onInstalled.addListener(() => {
+  void chrome.storage.local.remove('moodshiftDemoAccessCode').catch(console.warn);
+  void initializeInstallation().catch(console.warn);
+});
+chrome.runtime.onMessage.addListener((message: { target?: string; type?: string }, sender, sendResponse) => {
+  if (message.target !== 'installation' || message.type !== 'GET_INSTALLATION_ID' || sender.id !== chrome.runtime.id) return;
+  void initializeInstallation().then(sendResponse, () => sendResponse(null));
   return true;
 });

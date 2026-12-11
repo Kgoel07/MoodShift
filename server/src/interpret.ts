@@ -1,4 +1,3 @@
-import { setTimeout as wait } from 'node:timers/promises';
 import { isolationNotice, unsupportedIsolation } from '../../extension/src/shared/unsupported-command.js';
 import { neutralEffects } from '../../extension/src/shared/effects.js';
 import { controlDescriptions } from '../../extension/src/shared/controls.js';
@@ -65,16 +64,12 @@ async function requestModel<T>(
         generationConfig: {
           responseMimeType: 'application/json',
           responseJsonSchema: schema,
+          maxOutputTokens: 2048,
         },
       }),
       signal,
     };
-    let upstream = await fetcher(url, options);
-    if (upstream.status === 503) {
-      await upstream.body?.cancel();
-      await wait(500, undefined, { signal });
-      upstream = await fetcher(url, options);
-    }
+    const upstream = await fetcher(url, options);
     if (!upstream.ok) {
       await upstream.body?.cancel();
       if (upstream.status === 429) throw new ProxyError(429, 'Gemini quota reached. Check your project limits in Google AI Studio and try again later.', 'gemini_quota');

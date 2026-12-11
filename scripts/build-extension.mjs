@@ -1,5 +1,5 @@
-import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { copyFile, lstat, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'dotenv';
@@ -11,41 +11,39 @@ const { values } = parseArgs({
   options: { mode: { type: 'string', default: 'development' }, outdir: { type: 'string' }, 'env-file': { type: 'string' } },
 });
 const envFile = values['env-file'] ?? new URL('.env.local', dir);
-const fileEnv = values.mode === 'production'
+const fileEnv = values.mode !== 'development'
   ? parse(await readFile(envFile, 'utf8').catch(error => {
       if (values['env-file'] !== undefined || error.code !== 'ENOENT') throw error;
       return '';
     }))
   : {};
-const config = deploymentFromEnv(values.mode, { ...process.env, ...fileEnv });
-const outdir = resolve(values.outdir ?? (config.mode === 'production' ? 'extension/dist-cloud' : 'extension/dist'));
+const config = deploymentFromEnv(values.mode, { ...fileEnv, ...process.env });
+const target = config.mode === 'development' ? 'dist' : config.mode === 'public' ? 'dist-public' : 'dist-cloud';
+const outdir = resolve(values.outdir ?? `extension/${target}`);
 const workspacePath = relative(process.cwd(), outdir);
-if (!workspacePath || workspacePath.startsWith('..') || isAbsolute(workspacePath)) {
-  throw new Error('Choose a build output directory inside the MoodShift project.');
+if (!workspacePath || isAbsolute(workspacePath) || (values.outdir !== undefined
+    && (config.mode === 'public' || !workspacePath.startsWith(`.moodshift-test${sep}`)))) {
+  throw new Error('Use the standard output directory. Test overrides must be inside .moodshift-test.');
 }
+// Refuse to follow links before clearing generated output, including parent junctions.
+let current = process.cwd();
+for (const part of workspacePath.split(sep)) {
+  current = resolve(current, part);
+  const entry = await lstat(current).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  if (entry && (!entry.isDirectory() || entry.isSymbolicLink())) throw new Error('The output path contains a link or file.');
+}
+await rm(outdir, { recursive: true, force: true });
 const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
 const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
 const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
 const icons = Object.values(manifest.icons);
-const contents = new Set(['manifest.json', 'pitch-processor.mjs', 'THIRD_PARTY_LICENSES.txt',
-  ...icons, ...pages, ...entries.map(name => name + '.js')]);
 const apiUrl = new URL(config.apiBaseUrl);
 const apiPattern = apiUrl.protocol + '//' + apiUrl.hostname + '/*';
 manifest.host_permissions = [apiPattern, ...manifest.host_permissions.filter(pattern => pattern !== 'http://127.0.0.1/*')];
 manifest.content_security_policy.extension_pages += " connect-src 'self' " + config.apiBaseUrl
   + " https://lrclib.net; img-src 'self' https://i.ytimg.com;";
 
-// Keep release output closed to files from earlier builds or local development.
-await mkdir(outdir, { recursive: true });
 await mkdir(resolve(outdir, 'assets'), { recursive: true });
-for (const directory of ['', 'assets/']) {
-  for (const entry of await readdir(resolve(outdir, directory), { withFileTypes: true })) {
-    if (!directory && entry.name === 'assets' && entry.isDirectory()) continue;
-    if (!entry.isFile() || !contents.has(directory + entry.name)) {
-      throw new Error('Build into a clean output directory. Unexpected entry: ' + directory + entry.name);
-    }
-  }
-}
 await build({
   entryPoints: entries
     .map(name => `extension/src/${name}.ts`),
@@ -55,7 +53,7 @@ await build({
     __MOODSHIFT_API_ORIGIN__: JSON.stringify(config.apiBaseUrl),
   },
   bundle: true,
-  minifySyntax: config.mode === 'production',
+  minifySyntax: config.mode !== 'development',
   format: 'iife',
   target: 'chrome116',
   logLevel: 'info',
@@ -68,4 +66,4 @@ await Promise.all([
   ...pages.map(name =>
     copyFile(new URL(`src/${name}`, dir), resolve(outdir, name))),
 ]);
-if (config.mode === 'production') console.log(`MoodShift cloud API: ${config.apiBaseUrl}`);
+if (config.mode !== 'development') console.log(`MoodShift ${target} API: ${config.apiBaseUrl}`);

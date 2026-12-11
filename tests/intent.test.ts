@@ -45,16 +45,10 @@ describe('Gemini HTTP adapter', () => {
       .rejects.toMatchObject({ status: status === 429 ? 429 : status === 500 ? 502 : 503 });
   });
 
-  it('retries a busy model once within the same deadline', async () => {
-    const busy = () => new Response(null, { status: 503 });
-    const upstream = vi.fn<typeof fetch>(async () => busy());
-    upstream.mockResolvedValueOnce(busy()).mockResolvedValueOnce(completion(relative));
-    await expect(interpret(request, config, upstream)).resolves.toEqual(relative);
-    expect(upstream).toHaveBeenCalledTimes(2);
-    expect(upstream.mock.calls[0][1]?.signal).toBe(upstream.mock.calls[1][1]?.signal);
-    upstream.mockClear();
+  it('reports a busy provider without spending a second request', async () => {
+    const upstream = vi.fn<typeof fetch>(async () => new Response(null, { status: 503 }));
     await expect(interpret(request, config, upstream)).rejects.toMatchObject({ status: 503, code: 'gemini_busy' });
-    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(upstream).toHaveBeenCalledTimes(1);
   });
 
   it('handles invalid envelopes and syntax as upstream failures', async () => {
@@ -104,7 +98,7 @@ describe('Express proxy', () => {
       const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
       const endpoint = url + '/api/interpret';
       const origin = 'chrome-extension://' + 'a'.repeat(32);
-      expect(await (await fetch(url + '/health')).json()).toEqual({ ok: true, aiConfigured: true, model: config.model });
+      expect(await (await fetch(url + '/health')).json()).toEqual({ ok: true, aiEnabled: true, aiConfigured: true, model: config.model });
       const preflight = await fetch(endpoint, { method: 'OPTIONS', headers: { Origin: origin } });
       expect(preflight.status).toBe(204);
       expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(origin);

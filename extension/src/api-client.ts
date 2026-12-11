@@ -1,31 +1,42 @@
-import { demoCodePattern, deployment, storeCommandVersion, type DeploymentConfig } from './shared/deployment';
+import { deployment, storeCommandVersion, type DeploymentConfig } from './shared/deployment';
 
-export const demoCodeKey = 'moodshiftDemoAccessCode';
-export const cloudAccessMessage = 'Online processing isn’t set up for this installation. Contact whoever provided MoodShift.';
-export class CloudAccessError extends Error {}
+const installationKey = 'moodshiftInstallationId';
+let installation: Promise<string> | undefined;
 
-export async function cloudDemoCode(config: DeploymentConfig = deployment): Promise<string | undefined> {
-  if (config.mode !== 'production') return;
-  const code = (await chrome.storage.local.get(demoCodeKey))[demoCodeKey];
-  if (typeof code !== 'string' || !demoCodePattern.test(code)) {
-    throw new CloudAccessError(cloudAccessMessage);
-  }
-  return code;
+async function readInstallation(): Promise<string> {
+  const id = (await chrome.storage.local.get(installationKey))[installationKey];
+  if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return id;
+  const next = crypto.randomUUID();
+  await chrome.storage.local.set({ [installationKey]: next });
+  return next;
+}
+
+export async function initializeInstallation(): Promise<string> {
+  installation ??= readInstallation().catch(error => { installation = undefined; throw error; });
+  return installation;
 }
 
 export async function apiRequest(path: '/api/interpret' | '/api/interpret/v2' | '/api/interpret/voice', body: unknown, signal: AbortSignal,
   config: DeploymentConfig = deployment): Promise<Response> {
-  const code = await cloudDemoCode(config);
-  const url = new URL(path, config.apiBaseUrl);
-  if (code && url.protocol !== 'https:') throw new Error('Private demo codes require HTTPS.');
+  const url = new URL(config.mode === 'development' ? path : path.replace('/api/', '/api/store/'), config.apiBaseUrl);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (code) headers.Authorization = `Bearer ${code}`;
+  if (config.mode !== 'development') {
+    const reply = await chrome.runtime.sendMessage({ target: 'installation', type: 'GET_INSTALLATION_ID' });
+    if (typeof reply !== 'string') throw new Error('Could not load MoodShift’s installation ID.');
+    headers['X-MoodShift-Installation'] = reply;
+  }
   return fetch(url.href, {
     method: 'POST', headers, body: JSON.stringify(body), signal, credentials: 'omit', redirect: 'error',
   });
 }
 
 const apiErrors: Record<string, string> = {
+  ai_disabled: 'Online commands are temporarily disabled. Your audio controls still work.',
+  ai_rate_limited: 'Your AI usage limit has been reached. Your audio controls still work.',
+  ai_busy: 'Online commands are busy. Try again shortly.',
+  quota_unavailable: 'Online commands are temporarily unavailable. Your audio controls still work.',
+  client_identity: 'Could not verify the request for usage limits. Reload MoodShift and try again.',
+  voice_duration: 'Try a new microphone recording of up to eight seconds.',
   origin_denied: 'This browser’s extension ID is missing from the backend’s allowed origins.',
   gemini_not_configured: 'The backend is missing GEMINI_API_KEY. Set it and restart or redeploy the backend.',
   gemini_access: 'Google rejected the Gemini key or model. Check key access and GEMINI_MODEL on the backend.',
@@ -45,12 +56,14 @@ export async function apiErrorDetail(response: Response, config = deployment): P
   const json = response.headers.get('Content-Type')?.includes('application/json');
   if (json) {
     const payload = await response.json().catch(() => null);
+    if (payload?.code === 'ai_rate_limited' && Number.isInteger(payload.retryAfter) && payload.retryAfter > 0) {
+      return `${apiErrors.ai_rate_limited} Try again in about ${Math.ceil(payload.retryAfter / 60)} min.`;
+    }
     if (typeof payload?.code === 'string' && Object.hasOwn(apiErrors, payload.code)) return apiErrors[payload.code];
   }
-  if ((response.status === 401 || response.status === 403) && !json && config.mode === 'production') {
+  if ((response.status === 401 || response.status === 403) && !json && config.mode !== 'development') {
     return 'The API returned a sign-in or access page. Use the Vercel domain where /health opens without a login.';
   }
-  if (response.status === 401) return cloudAccessMessage;
   if (response.status === 403) return apiErrors.origin_denied;
   if (response.status === 429) return 'Too many requests right now. Try again in a moment.';
   if (response.status === 504) return apiErrors.gemini_timeout;
@@ -65,13 +78,13 @@ export async function apiConnectionDetail(signal: AbortSignal, config = deployme
     const response = await fetch(new URL('/health', config.apiBaseUrl).href, {
       credentials: 'omit', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
     });
-    if (config.mode === 'production' && (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403)) {
+    if (config.mode !== 'development' && (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403)) {
       return 'The API requires a browser login. Use the Vercel domain where /health opens without a login.';
     }
     if (response.ok) {
       const health = await response.json();
       if (health.aiConfigured === false) return apiErrors.gemini_not_configured;
-      if (health.ok === true && config.mode === 'production' && response.headers.get('X-MoodShift-Release') !== storeCommandVersion) return releaseBackendMessage;
+      if (health.ok === true && config.mode !== 'development' && response.headers.get('X-MoodShift-Release') !== storeCommandVersion) return releaseBackendMessage;
       if (health.ok === true && !response.headers.has('X-MoodShift-Controls')) return olderBackendMessage;
       return 'The backend responds, but the command request failed. Check the extension origin allowlist and try again.';
     }

@@ -11,16 +11,7 @@ Use Chrome 116+ on Windows or macOS and Node.js 22.
 3. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose `extension/dist`.
 4. Play authorized music on YouTube, click MoodShift on that tab, then try **Dreamy**, a Gemini command, **Original / Modified**, and **Stop**.
 
-For a production build, copy `extension/.env.example` to `extension/.env.local` if needed, set `STORE_API_BASE_URL` to the dedicated Store API HTTPS origin, and run:
-
-```powershell
-npm run build:extension -- --mode production
-Compress-Archive -Path extension/dist-cloud/* -DestinationPath extension/moodshift-chrome-store.zip -Force
-```
-
-Load `extension/dist-cloud` for an unpacked production test. On macOS, run `(cd extension/dist-cloud && zip -r ../moodshift-chrome-store.zip .)` with a fresh archive path. The ZIP must contain `manifest.json` and `THIRD_PARTY_LICENSES.txt` at its root. Use a fresh `--outdir` inside the project when a previous build folder contains extra files. Output folders and ZIPs are generated and ignored by Git.
-
-The production extension connects over HTTPS to Vercel for Gemini. The existing deployment requires operator-provisioned access. The updated release API advertises `X-MoodShift-Release: 2` on `/health`. See [Vercel setup](docs/DEPLOY_VERCEL.md) and the [Chrome Web Store checklist](CHROME_STORE_CHECKLIST.md) for release blockers.
+Use the shared developer cloud build for branch switching. Build the submission ZIP exclusively from `dist-public`. [Vercel build and packaging guide](docs/DEPLOY_VERCEL.md)
 
 ## Side panel navigation
 
@@ -59,7 +50,7 @@ MoodShift supports one Chrome tab at a time. YouTube watch pages have the most c
 | Symptom | Check |
 |---|---|
 | Capture is silent | Start or unmute the intended tab, then click MoodShift on it. Refresh the source after an extension update. Check browser and system audio output. |
-| Gemini unavailable | For local use, start the proxy and check the server key, model, and quota. For production, check the release API health, extension origin allowlist and demo authorization. |
+| Gemini unavailable | For local use, start the proxy and check the server key, model, and quota. For production, check the release API health, extension origin allowlist and usage limits. |
 | Microphone denied | Grant permission from the voice tab and check Chrome and system microphone settings. |
 | Audio stops after reloading the extension | Click MoodShift again on the source tab. Closing only the side panel keeps the session alive. |
 | Lyrics or chords missing | Try a song with clear harmony. Verify the lyrics title and artist, correct the offset if needed, and expand Chords while audio plays. |
@@ -74,3 +65,15 @@ MoodShift supports one Chrome tab at a time. YouTube watch pages have the most c
 6. Use speakers or wired headphones for a sustained listening check. Repeat on macOS when available. See [TEST_RESULTS.md](TEST_RESULTS.md) for executed checks.
 
 Run `npm run typecheck` and `npm test`. Run `node tests/chrome-smoke.mjs` with an isolated supported Chrome build. Set `MOODSHIFT_CHROME_PATH` if Chrome is installed elsewhere. See the test report for optional suite switches.
+
+## Extension builds
+
+Run these from the repository root. Each command clears only its own output.
+
+| Command | Folder | Availability |
+| --- | --- | --- |
+| `npm run build:extension:local` | `extension/dist` | Both branches |
+| `npm run build:extension:cloud` | `extension/dist-cloud` | Both branches |
+| `npm run build:extension:public` | `extension/dist-public` | `chrome-store-release` |
+
+Use the same absolute `dist-cloud` path across branch switches and reload the unpacked extension in Chrome. Set `DEV_API_BASE_URL` for either developer build and `PUBLIC_API_BASE_URL` for the public build. The local build uses the loopback proxy. Legacy `npm run build:extension` runs the local build and `-- --mode production` selects the developer cloud build. [Vercel setup and packaging](docs/DEPLOY_VERCEL.md)

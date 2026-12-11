@@ -40,10 +40,19 @@ export interface LyricLine {
   text: string;
 }
 
+export type LyricContent = { kind: 'synced'; lines: LyricLine[] } | { kind: 'plain'; text: string };
+export interface LyricRecording {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+  lyrics: LyricContent;
+}
+
 export type LyricsResult =
-  | { kind: 'synced'; lines: LyricLine[] }
-  | { kind: 'plain'; text: string }
-  | { kind: 'missing' | 'instrumental' | 'invalid' | 'error' | 'ambiguous' }
+  | (LyricContent & { recordings?: LyricRecording[]; uncertain?: boolean })
+  | { kind: 'missing' | 'instrumental' | 'invalid' | 'error' }
   | { kind: 'limited'; retryAt: number };
 
 export interface LyricsRequest {

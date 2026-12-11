@@ -85,10 +85,10 @@ describe('LRCLIB matching', () => {
   it('prefers synchronized lyrics from a verified recording', () => {
     expect(matchLyrics([
       { ...record, duration: 148 },
-      { ...record, duration: 119.8, syncedLyrics: null },
+      { ...record, duration: 120.8, syncedLyrics: null },
       { ...record, duration: 120.5 },
       { ...record, artistName: 'An unrelated artist' },
-    ], song)).toEqual({ kind: 'synced', lines: parseLrc(record.syncedLyrics) });
+    ], song)).toMatchObject({ kind: 'synced', lines: parseLrc(record.syncedLyrics) });
   });
 
   it('shows plain lyrics if timing is absent or invalid', () => {
@@ -105,23 +105,33 @@ describe('LRCLIB matching', () => {
     expect(matchLyrics(null, song)).toEqual({ kind: 'error' });
   });
 
-  it('flags equally plausible recordings with conflicting lyrics or timing', () => {
-    expect(matchLyrics([record, { ...record, syncedLyrics: '[00:05] Unrelated words' }], song)).toEqual({ kind: 'ambiguous' });
+  it('shows a ranked default and alternatives when timings or lyrics disagree', () => {
+    expect(matchLyrics([record, { ...record, syncedLyrics: '[00:05] Unrelated words' }], song)).toMatchObject({ kind: 'synced', uncertain: true, recordings: expect.arrayContaining([expect.objectContaining({ lyrics: { kind: 'synced', lines: expect.any(Array) } })]) });
     expect(matchLyrics([record, { ...record, syncedLyrics: '[00:10] First line\n[00:15] Second line' }], song))
-      .toEqual({ kind: 'ambiguous' });
+      .toMatchObject({ kind: 'synced', uncertain: true, recordings: expect.arrayContaining([expect.objectContaining({ lyrics: { kind: 'synced', lines: expect.any(Array) } })]) });
   });
 
   it('prefers a distinctly closer duration when releases have different timings', () => {
-    expect(matchLyrics([record, { ...record, duration: 120.45, syncedLyrics: '[00:12] Different words' }], song))
-      .toEqual({ kind: 'synced', lines: parseLrc(record.syncedLyrics) });
+    expect(matchLyrics([record, { ...record, duration: 121.25, syncedLyrics: '[00:12] Different words' }], song))
+      .toMatchObject({ kind: 'synced', lines: parseLrc(record.syncedLyrics) });
   });
 
   it('prefers the player album and prioritizes the original recording within a close duration match', () => {
     const original = { ...record, albumName: 'Original Recording', duration: 120.2 };
     const deluxe = { ...record, albumName: 'Anniversary Deluxe', syncedLyrics: '[00:05] Deluxe opening' };
-    expect(matchLyrics([deluxe, original], song)).toEqual({ kind: 'synced', lines: parseLrc(original.syncedLyrics) });
+    expect(matchLyrics([deluxe, original], song)).toMatchObject({ kind: 'synced', lines: parseLrc(original.syncedLyrics) });
     expect(matchLyrics([deluxe, original], { ...song, album: deluxe.albumName }))
-      .toEqual({ kind: 'synced', lines: parseLrc(deluxe.syncedLyrics) });
+      .toMatchObject({ kind: 'synced', lines: parseLrc(deluxe.syncedLyrics) });
+  });
+
+  it('normalizes featured credits and remasters while rejecting alternate performances', () => {
+    const base = { ...record, id: 10 };
+    const featured = { ...record, id: 11, trackName: 'Morning Signal [2019 Remaster]', artistName: 'Sample Artist, Guest' };
+    const exclusions = ['Live', 'Acoustic', 'Remix', 'Instrumental', 'Extended'].map((kind, index) => ({
+      ...featured, id: index + 20, trackName: `Morning Signal (${kind})`,
+    }));
+    const result = matchLyrics([base, ...exclusions, featured], { ...song, title: 'Morning Signal (feat. Guest) [Official Music Video]' });
+    expect(result).toMatchObject({ kind: 'synced', recordings: [{ id: 11 }, { id: 10 }] });
   });
 });
 

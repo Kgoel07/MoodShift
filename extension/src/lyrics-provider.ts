@@ -1,10 +1,15 @@
-import { normalizeSongTitle, parseLrc, trackKey, validSong, type LyricsCancel, type LyricsRequest, type LyricsResult, type SongQuery } from './shared/lyrics';
+import { normalizeSongTitle, parseLrc, trackKey, validSong, type LyricRecording, type LyricsCancel, type LyricsRequest, type LyricsResult, type SongQuery } from './shared/lyrics';
 
-type Available = Extract<LyricsResult, { kind: 'synced' | 'plain' }> | { kind: 'instrumental' };
-interface Candidate {
-  difference: number;
-  album: string;
-  lyrics: Available;
+type Candidate = LyricRecording & { score: number };
+const featured = /(?:\s*[[(]\s*|\s+)(?:feat(?:uring)?|ft)\.?\s+([^\])]+)(?:[\])]|$)/ig;
+const remaster = /\s*(?:[[(]|[-–—]\s*)(?:(?:19|20)\d{2}\s+)?remaster(?:ed)?(?:\s+(?:19|20)\d{2})?[\])]?\s*$/i;
+
+function splitCredits(value: string) {
+  return { base: value.replace(featured, '').trim(), guests: Array.from(value.matchAll(featured), match => trackKey(match[1])) };
+}
+
+function recordingTitle(value: string) {
+  return splitCredits(normalizeSongTitle(value).replace(remaster, ''));
 }
 
 function editionRank(album: string): number {
@@ -16,50 +21,52 @@ function editionRank(album: string): number {
 export function matchLyrics(payload: unknown, song: SongQuery): LyricsResult {
   if (!Array.isArray(payload)) return { kind: 'error' };
   const candidates: Candidate[] = [];
-  const title = trackKey(normalizeSongTitle(song.title));
-  const artist = trackKey(song.artist);
+  const title = recordingTitle(song.title), artist = splitCredits(song.artist);
+  const guests = [...title.guests, ...artist.guests];
+  const album = trackKey(song.album ?? '');
+  const seen = new Set<number>();
+  let instrumental = false;
   for (const row of payload.slice(0, 20)) {
     if (!row || typeof row !== 'object' || typeof row.trackName !== 'string' || typeof row.artistName !== 'string'
       || typeof row.duration !== 'number' || !Number.isFinite(row.duration)) continue;
     const difference = Math.abs(row.duration - song.duration);
-    if (difference > 2 || trackKey(normalizeSongTitle(row.trackName)) !== title || trackKey(row.artistName) !== artist) continue;
+    const candidateTitle = recordingTitle(row.trackName), candidateArtist = splitCredits(row.artistName);
+    if (difference > 3 || trackKey(candidateTitle.base) !== trackKey(title.base)) continue;
+    const artistMatches = trackKey(candidateArtist.base) === trackKey(artist.base);
+    const guestCredits = [...candidateTitle.guests, ...candidateArtist.guests];
+    if (!artistMatches) {
+      const [primary, ...additional] = candidateArtist.base.split(/,| & /);
+      if (trackKey(primary) !== trackKey(artist.base) || !additional.length || !guests.length) continue;
+      guestCredits.push(...additional.map(trackKey));
+    }
+    const guestMatch = guests.some(guest => guestCredits.includes(guest));
+    if (guests.length && guestCredits.length && !guestMatch) continue;
+    if (row.instrumental === true) { instrumental = true; continue; }
 
     const plain = typeof row.plainLyrics === 'string' && row.plainLyrics.length <= 32_000 ? row.plainLyrics.trim() : '';
     const timed = typeof row.syncedLyrics === 'string' && row.syncedLyrics.length <= 32_000
       ? parseLrc(row.syncedLyrics) : [];
     const reliableTiming = timed.some(line => line.text) && timed.length <= 1_500
       && timed.at(-1)!.time < song.duration + 2;
-    const album = typeof row.albumName === 'string' ? trackKey(row.albumName) : '';
-    if (row.instrumental === true) candidates.push({ difference, album, lyrics: { kind: 'instrumental' } });
-    else if (reliableTiming) candidates.push({ difference, album, lyrics: { kind: 'synced', lines: timed } });
-    else if (plain) candidates.push({ difference, album, lyrics: { kind: 'plain', text: plain } });
+    if (!reliableTiming && !plain) continue;
+    const id = Number.isSafeInteger(row.id) && row.id > 0 ? row.id : -candidates.length - 1;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const recordAlbum = typeof row.albumName === 'string' ? row.albumName.trim().slice(0, 200) : '';
+    const albumKey = trackKey(recordAlbum);
+    if (/\blive (?:at|in|from)\b/.test(albumKey) && albumKey !== album && !/\blive\b/.test(trackKey(title.base))) continue;
+    const score = difference + (editionRank(albumKey) - 1) * 0.8 - (album && album === albumKey ? 4 : 0)
+      - (reliableTiming ? 0.35 : 0) - (guestMatch ? 0.6 : 0) + (artistMatches ? 0 : 0.2);
+    candidates.push({ id, score, title: row.trackName.slice(0, 200), artist: row.artistName.slice(0, 200),
+      album: recordAlbum, duration: row.duration, lyrics: reliableTiming ? { kind: 'synced', lines: timed } : { kind: 'plain', text: plain } });
   }
 
-  candidates.sort((left, right) => left.difference - right.difference);
-  if (!candidates.length) return { kind: 'missing' };
-  const album = trackKey(song.album ?? '');
-  const sameAlbum = album ? candidates.filter(candidate => candidate.album === album) : [];
-  const pool = sameAlbum.length ? sameAlbum : candidates;
-  const close = pool.filter(candidate => candidate.difference <= pool[0].difference + 0.75);
-  const withLyrics = close.filter(candidate => candidate.lyrics.kind !== 'instrumental');
-  const available = withLyrics.length ? withLyrics : close;
-  const bestRank = Math.min(...available.map(candidate => editionRank(candidate.album)));
-  const best = available.filter(candidate => editionRank(candidate.album) === bestRank);
-  const selected = best.find(candidate => candidate.lyrics.kind === 'synced') ?? best[0];
-  const signature = (lyrics: Available) => lyrics.kind === 'instrumental' ? ''
-    : trackKey(lyrics.kind === 'plain' ? lyrics.text : lyrics.lines.map(line => line.text).join(' '));
-  for (const { lyrics, difference } of best) {
-    if (lyrics.kind !== selected.lyrics.kind || Math.abs(difference - selected.difference) > 0.25) continue;
-    if (signature(lyrics) !== signature(selected.lyrics)) return { kind: 'ambiguous' };
-    if (lyrics.kind === 'synced' && selected.lyrics.kind === 'synced') {
-      const reference = selected.lyrics.lines.filter(line => line.text);
-      const other = lyrics.lines.filter(line => line.text);
-      if (reference.length !== other.length || other.some((line, i) => Math.abs(line.time - reference[i].time) > 2)) {
-        return { kind: 'ambiguous' };
-      }
-    }
-  }
-  return selected.lyrics;
+  candidates.sort((a, b) => a.score - b.score || b.id - a.id);
+  const best = candidates[0];
+  if (!best) return { kind: instrumental ? 'instrumental' : 'missing' };
+  if (candidates.length === 1) return best.lyrics;
+  const recordings = candidates.slice(0, 8).map(({ score: _score, ...recording }) => recording);
+  return { ...best.lyrics, recordings, uncertain: candidates[1].score - best.score <= 0.75 };
 }
 
 interface CacheEntry {
@@ -91,7 +98,7 @@ export class LyricsLookup {
 
   search(song: SongQuery, retry = false, signal?: AbortSignal): Promise<LyricsResult> {
     if (!validSong(song)) return Promise.resolve({ kind: 'invalid' });
-    const key = JSON.stringify(['recording-v2', trackKey(normalizeSongTitle(song.title)), trackKey(song.artist),
+    const key = JSON.stringify(['recording-v3', trackKey(normalizeSongTitle(song.title)), trackKey(song.artist),
       trackKey(song.album ?? ''), Math.round(song.duration * 10)]);
     const requestKey = signal ?? key;
     const pending = this.requests.get(requestKey);
@@ -133,8 +140,8 @@ export class LyricsLookup {
 
   private async fetchLyrics(song: SongQuery, state: LookupState, signal?: AbortSignal): Promise<LyricsResult> {
     const endpoint = new URL('https://lrclib.net/api/search');
-    endpoint.searchParams.set('track_name', normalizeSongTitle(song.title));
-    endpoint.searchParams.set('artist_name', song.artist.trim());
+    endpoint.searchParams.set('track_name', recordingTitle(song.title).base);
+    endpoint.searchParams.set('artist_name', splitCredits(song.artist).base);
     try {
       const timeout = AbortSignal.timeout(8000);
       const response = await this.fetcher(endpoint, {

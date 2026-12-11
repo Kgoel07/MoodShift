@@ -1,3 +1,4 @@
+import { checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
 import { checkRedesign } from './redesign-browser.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,12 +13,15 @@ import { checkCommands, commandFixture } from './commands-browser.mjs';
 const testDir = resolve('.moodshift-test');
 await mkdir(testDir, { recursive: true });
 const profile = await mkdtemp(resolve(testDir, 'profile-'));
-const cloudBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === '1';
-let extensionPath = resolve(cloudBuild ? 'extension/dist-cloud' : 'extension/dist');
+const publicBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === 'public';
+const cloudBuild = process.env.MOODSHIFT_CLOUD_BUILD_TEST === '1' || publicBuild;
+let extensionPath = resolve(publicBuild ? 'extension/dist-public' : cloudBuild ? 'extension/dist-cloud' : 'extension/dist');
 const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undefined;
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
+const recording = process.env.MOODSHIFT_RECORDING_TEST === '1' ? recordingFixture() : undefined;
 const fixture = createServer((req, res) => {
+  if (recording && recording(req, res)) return;
   if (commands && commands(req, res)) return;
   if (tuning && req.url === '/tuning') {
     res.setHeader('Content-Type', 'text/html');
@@ -238,19 +242,17 @@ try {
       const submit = () => evaluate(view, "(() => { const field = document.querySelector('#prompt'); field.value = 'A little more bass'; field.dispatchEvent(new Event('input')); document.querySelector('#interpret').requestSubmit(); })()");
       await evaluate(view, 'window.unmockedFetch = window.fetch.bind(window)');
       if (cloudBuild) {
-        await submit();
-        await until(getFeedback, text => text.includes('isn’t set up'), 'Missing demo authorization is reported');
-        const smokeCode = 'test-only-chrome-profile-' + 'x'.repeat(32);
-        await evaluate(view, `chrome.storage.local.set({moodshiftDemoAccessCode: ${JSON.stringify(smokeCode)}})`);
-        await evaluate(view, `window.fetch = (url, init) => {
-          window.cloudRequest = { url: String(url), authorization: init.headers.Authorization, redirect: init.redirect };
+        await evaluate(view, `window.unmockedFetch = window.fetch.bind(window); window.fetch = (url, init) => {
+          window.cloudRequest = { url: String(url), authorization: init.headers.Authorization ?? null, installation: init.headers['X-MoodShift-Installation'], redirect: init.redirect };
           return Promise.resolve(Response.json({ actions:[], summary:'Unsupported', unsupported:['test'] }));
         }`);
         await submit();
         await until(getFeedback, text => text.includes('Unsupported'), 'Production API request completed');
-        assert.deepEqual(await evaluate(view, 'window.cloudRequest'),
-          { url: new URL('/api/interpret/v2', cloudApiOrigin).href, authorization: 'Bearer ' + smokeCode, redirect: 'error' });
-        console.log('Production extension loaded with exact host permissions and sent demo authentication only to its configured HTTPS API.');
+        const cloudRequest = await evaluate(view, 'window.cloudRequest');
+        assert.match(cloudRequest.installation, /^[0-9a-f-]{36}$/);
+        assert.deepEqual(cloudRequest,
+          { url: new URL('/api/store/interpret/v2', cloudApiOrigin).href, authorization: null, installation: cloudRequest.installation, redirect: 'error' });
+        console.log('Production extension loaded with exact host permissions and sent an anonymous installation ID to its configured HTTPS API.');
       }
       await evaluate(view, "window.fetch = () => Promise.reject(new TypeError('Simulated proxy outage'));");
       await submit();
@@ -266,11 +268,13 @@ try {
       assert.doesNotMatch(await getFeedback(), /Applied/);
       assert.equal((await evaluate(sw, read)).status.revision, revision);
 
+      if (!cloudBuild) {
       await evaluate(view, "window.fetch = url => url.endsWith('/v2') ? Promise.resolve(new Response(null,{status:404})) : respond({mode:'patch',patch:{bassDb:5},summary:'More bass.',unsupported:[]})");
       await submit();
       await wait(300);
       assert.match(await getFeedback(), /^Applied ✓/);
       assert.equal((await evaluate(sw, read)).status.effects.bassDb, 5);
+      }
 
       await evaluate(view, "window.fetch = () => new Promise(resolve => { window.releaseReply = () => resolve(Response.json({actions:[{control:'bassDb',operation:'set',value:8}],summary:'More bass.',unsupported:[]})); })");
       await submit();
@@ -411,6 +415,7 @@ try {
     .find(tab => tab.tabId === current.session.tabId)?.status, state => state === 'stopped', 'Tab capture released');
   console.log('Local tone, DSP controls, tab switching and Stop checks passed.');
   if (commands) await checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read });
+  if (recording) await checkRecordings({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   const tuningSnapshot = tuning ? await checkTuning({ send, evaluate, find, attach, until, url, origin, id, sw, read }) : undefined;
   if (reverb) await checkReverb({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   if (process.env.MOODSHIFT_LYRICS_TEST) {
@@ -430,6 +435,7 @@ try {
     await evaluate(song, "document.querySelector('#movie_player video').play().catch(() => undefined)");
     const media = await until(readMedia, result => Math.abs(result.duration - duration) < 12 && !result.ad,
       'Expected YouTube recording to load', 160);
+    await send('Target.activateTarget', { targetId: track.targetId });
     await send('Extensions.triggerAction', { id, targetId: songTab });
     const capture = await until(async () => (await evaluate(sw, read)).status,
       state => state.phase === 'capturing' && state.session.title.includes(songTitle), 'Lyrics capture');
@@ -442,7 +448,7 @@ try {
       count: document.querySelector('#lyrics-viewport')?.childElementCount ?? 0,
     })`);
     const synced = state => state.title === songTitle && state.artist === songArtist
-      && state.status === 'Synchronized lyrics' && state.count > 2;
+      && /Synchronized lyrics|Showing the closest match/.test(state.status) && state.count > 2;
     await until(readLyrics, synced, 'LRCLIB synchronized result for YouTube duration ' + media.duration, 56);
     await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words').click()");
     assert.equal(await evaluate(lyricsPanel, "document.querySelector('#page-lyrics').contains(document.querySelector('#lyrics-viewport'))"), true);
@@ -474,6 +480,30 @@ try {
     assert.equal((await evaluate(sw, read)).status.session.id, capture.session.id);
     assert.equal(await highlighted(), secondLine);
     console.log('Live LRCLIB synchronized lyrics, title/artist, pause, seek, playback rate, offset and panel reopen passed.');
+
+    if (process.env.MOODSHIFT_LYRICS_VERSIONS_TEST === '1') {
+      await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words').click(); document.querySelector('#lyric-versions').open = true");
+      const alternative = await until(() => evaluate(lyricsPanel, `Array.from(document.querySelectorAll('#lyric-version-list button')).find(
+        button => button.getAttribute('aria-pressed') === 'false' && button.textContent.includes('Synchronized'))?.dataset.id`),
+      Boolean, 'Another synchronized LRCLIB recording');
+      const screenshots = process.env.MOODSHIFT_SCREENSHOT_DIR;
+      if (screenshots) {
+        await mkdir(screenshots, { recursive: true });
+        await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 834, deviceScaleFactor: 1, mobile: false }, lyricsPanel);
+        const { data } = await send('Page.captureScreenshot', { format: 'png' }, lyricsPanel);
+        await writeFile(resolve(screenshots, 'lyric-versions.png'), Buffer.from(data, 'base64'));
+      }
+      await evaluate(lyricsPanel, `document.querySelector('#lyric-version-list button[data-id="${alternative}"]').click()`);
+      await until(highlighted, line => line >= 0, 'Chosen recording synchronizes');
+      await evaluate(sw, 'chrome.sidePanel.close({windowId:' + windowId + '})');
+      await until(async () => (await send('Target.getTargets')).targetInfos.some(t => t.url === origin + '/sidepanel.html'),
+        present => !present, 'Close recording selection panel');
+      await send('Extensions.triggerAction', { id, targetId: songTab });
+      lyricsPanel = await lyricsView();
+      await until(() => evaluate(lyricsPanel, "document.querySelector('#lyric-version-list [aria-pressed=true]')?.dataset.id"),
+        selected => selected === alternative, 'Chosen recording persisted after panel reopen');
+      console.log('A real alternate LRCLIB recording synchronized and remained selected after panel reopen.');
+    }
 
     await evaluate(lyricsPanel, "document.querySelector('[data-audio-preset=Dreamy]').click()");
     await until(async () => (await evaluate(sw, read)).status.effects?.reverbMix,

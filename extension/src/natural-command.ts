@@ -1,4 +1,4 @@
-import { apiConnectionDetail, apiErrorDetail, apiRequest, CloudAccessError, olderBackendMessage, releaseBackendMessage } from './api-client';
+import { apiConnectionDetail, apiErrorDetail, apiRequest, olderBackendMessage, releaseBackendMessage } from './api-client';
 import { deployment, storeCommandVersion } from './shared/deployment';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
 import { editLocalPreference, promptPreferences } from './local-preferences';
@@ -64,13 +64,13 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
     } };
     let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
       : await apiRequest('/api/interpret/v2', { ...command, prompt }, signal);
-    if (response.status === 404) {
+    if (response.status === 404 && deployment.mode === 'development') {
       if (audio) throw new CommandFeedbackError('Voice commands need the updated MoodShift API. Redeploy the backend or start the updated local proxy.');
       legacy = true;
       await response.body?.cancel();
       response = await apiRequest('/api/interpret', { ...request, prompt }, signal);
     }
-    if (response.status === 400 && deployment.mode === 'production' && !legacy) {
+    if ([400, 401, 404].includes(response.status) && deployment.mode !== 'development') {
       const health = await fetch(new URL('/health', deployment.apiBaseUrl), {
         credentials: 'omit', redirect: 'error', signal,
       }).catch(() => undefined);
@@ -88,7 +88,6 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
     options.signal.throwIfAborted();
     if (deadline.aborted) throw new CommandFeedbackError('Gemini timed out. Try again.');
     if (error instanceof TypeError) throw new CommandFeedbackError(await apiConnectionDetail(options.signal));
-    if (error instanceof CloudAccessError) throw new CommandFeedbackError(error.message);
     throw error;
   }
 
