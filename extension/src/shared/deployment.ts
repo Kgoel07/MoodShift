@@ -1,4 +1,3 @@
-export const demoCodePattern = /^[A-Za-z0-9_-]{32,128}$/;
 export const localStemWsUrl = 'ws://127.0.0.1:8788';
 export type DeploymentConfig = {
   mode: 'development' | 'production';
@@ -28,8 +27,8 @@ function endpoint(raw: string, name: string, protocol: string, local: boolean, f
 export function deploymentFromEnv(mode: string, env: Record<string, string | undefined>): DeploymentConfig {
   if (mode !== 'development' && mode !== 'production') throw new Error('Build mode must be development or production.');
   const local = mode === 'development';
-  const api = endpoint(env.API_BASE_URL ?? (local ? 'http://127.0.0.1:8787' : ''),
-    'API_BASE_URL', local ? 'http:' : 'https:', local, false);
+  const api = endpoint((local ? env.API_BASE_URL : env.DEV_API_BASE_URL ?? env.API_BASE_URL) ?? (local ? 'http://127.0.0.1:8787' : ''),
+    local ? 'API_BASE_URL' : 'DEV_API_BASE_URL', local ? 'http:' : 'https:', local, false);
   const stemUrl = env.STEM_WS_URL ?? (local ? localStemWsUrl : '');
   const localStem = local || stemUrl === localStemWsUrl || stemUrl === localStemWsUrl + '/';
   const stems = endpoint(stemUrl, 'STEM_WS_URL', localStem ? 'ws:' : 'wss:', localStem, true);

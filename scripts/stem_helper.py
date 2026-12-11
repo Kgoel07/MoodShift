@@ -1,7 +1,7 @@
 """Loopback-only MoodShift MDX-Net streaming helper."""
 
 import argparse
-import hmac
+import ipaddress
 import json
 import os
 import re
@@ -61,15 +61,24 @@ class PCMStream:
         return result
 
 
-def serve_connection(connection, predict, busy, token=None, session_seconds=3600, stopping=None):
+def serve_connection(connection, predict, busy, allowed_networks=(), session_seconds=3600, stopping=None):
     acquired = False
     hard_stop = None
     try:
-        if token is None:
-            acquired = busy.acquire(blocking=False)
-            if not acquired:
-                connection.close(1013, "Another stem session is active.")
+        if allowed_networks:
+            headers = connection.request.headers
+            client = headers.get_all("X-MoodShift-Client-IP")
+            try:
+                ip = ipaddress.ip_address(client[0]) if len(client) == 1 else None
+            except ValueError:
+                ip = None
+            if headers.get_all("X-Forwarded-Proto") != ["https"] or ip is None or not any(ip in net for net in allowed_networks):
+                connection.close(1008, "Stem access denied. Connect from an approved developer network.")
                 return
+        acquired = busy.acquire(blocking=False)
+        if not acquired:
+            connection.close(1013, "Another stem session is active.")
+            return
         request = connection.recv(timeout=2)
         if not isinstance(request, str) or len(request) > 384:
             raise ValueError("Expected a start message.")
@@ -80,24 +89,10 @@ def serve_connection(connection, predict, busy, token=None, session_seconds=3600
         session_id = hello.get("sessionId")
         if not isinstance(session_id, str) or not re.fullmatch(r"[0-9a-f]{32}", session_id):
             raise ValueError("Invalid session ID.")
-        if token is not None:
-            supplied = hello.get("token")
-            forwarded = connection.request.headers.get_all("X-Forwarded-Proto")
-            if (forwarded != ["https"] or not isinstance(supplied, str)
-                    or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", supplied)
-                    or not hmac.compare_digest(supplied, token)):
-                connection.close(1008, "Stem access denied. Check the private demo code.")
-                return
-        elif "token" in hello:
-            connection.close(1008, "The local stem helper does not use a demo code.")
-            return
-        if not acquired:
-            acquired = busy.acquire(blocking=False)
-        if not acquired:
-            connection.close(1013, "Another stem session is active.")
-            return
+        if set(hello) != {"type", "sampleRate", "sessionId"}:
+            raise ValueError("Invalid start fields.")
         deadline = time.monotonic() + session_seconds
-        # Bound blocked socket writes even when the authenticated peer stops reading.
+        # Bound blocked socket writes even when the peer stops reading.
         def disconnect():
             try:
                 connection.socket.shutdown(socket.SHUT_RDWR)
@@ -155,10 +150,16 @@ def main():
         origins.update(item.strip() for item in supplied_origins.split(","))
     if not origins or any(not re.fullmatch(r"chrome-extension://[a-p]{32}", item) for item in origins):
         parser.error("configure exact Chrome extension IDs via --extension-id or ALLOWED_EXTENSION_ORIGINS")
-    token = os.getenv("DEMO_ACCESS_TOKEN") if args.mode == "cloud" else None
-    if args.mode == "cloud" and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", token or ""):
-        parser.error("cloud mode requires a 32–128 character URL-safe DEMO_ACCESS_TOKEN")
-    session_seconds = args.session_seconds if args.session_seconds is not None else (900 if token else 3600)
+    allowed_networks = ()
+    if args.mode == "cloud":
+        try:
+            allowed_networks = tuple(ipaddress.ip_network(item.strip()) for item in
+                                     os.environ["STEM_ALLOWED_CLIENT_NETWORKS"].split(","))
+        except (ValueError, KeyError):
+            parser.error("cloud mode requires comma-separated CIDRs in STEM_ALLOWED_CLIENT_NETWORKS")
+        if not allowed_networks or any(net.prefixlen == 0 for net in allowed_networks):
+            parser.error("use restricted developer networks in STEM_ALLOWED_CLIENT_NETWORKS")
+    session_seconds = args.session_seconds if args.session_seconds is not None else (900 if allowed_networks else 3600)
     if not 30 <= session_seconds <= 3600 or args.device < 0:
         parser.error("expected a nonnegative device and a 30–3600 second session")
     provider = execution_provider(str(args.device))
@@ -175,7 +176,7 @@ def main():
                 parser.error(f"{provider} device {args.device} missed the startup deadline at {rate} Hz")
     busy = threading.Lock()
     stopping = threading.Event()
-    with serve(lambda connection: serve_connection(connection, model.vocals, busy, token, session_seconds, stopping),
+    with serve(lambda connection: serve_connection(connection, model.vocals, busy, allowed_networks, session_seconds, stopping),
                "127.0.0.1", PORT, origins=sorted(origins), open_timeout=3,
                ping_interval=15, ping_timeout=10, compression=None,
                max_size=PACKET_BYTES, max_queue=(24, 8), close_timeout=0.5) as server:

@@ -1,85 +1,70 @@
-# Deploy the MoodShift API on Vercel
+# Deploy MoodShift Gemini on Vercel
 
-The repository root is the Vercel project. Its Express entry point exports the app without opening a port. The Chrome extension is built and loaded separately. The AWS worker has its own deployment.
+## Projects and command contracts
 
-## Upgrade an existing API to command version 2
+| Project | Production branch | Extension outputs | Commands |
+| --- | --- | --- | --- |
+| Existing developer API | `ui-redesign` | `extension/dist-cloud` from either branch | Full requests use `/api/interpret/v2` and `/api/interpret/voice`. Store requests use `/api/store/interpret/v2` and `/api/store/interpret/voice`. |
+| Dedicated public API | `chrome-store-release` | `extension/dist-public` | Store text and voice only. The Store routes use strict settings schemas and reject fields such as `stemMode`. |
 
-1. In the project dashboard, check **Settings → Environments → Production → Branch Tracking** before pushing code. A push to the configured production branch can publish automatically. [Vercel Git deployments](https://vercel.com/docs/git)
-2. After confirming the intended branch is a preview branch, push it and open the resulting deployment under **Deployments**. You can also create a preview deployment from the chosen Git ref. Use the existing Preview environment variables for Gemini, permitted extension origins, and demo access. [Vercel deploying documentation](https://vercel.com/docs/deployments)
-3. Run `curl -i https://<deployment-domain>/health` and confirm HTTP 200 with `X-MoodShift-Controls: 2` and `X-MoodShift-Voice: 1`. Once you have verified the revision and want to release it, choose **Promote to Production** on that deployment. [Vercel promotion instructions](https://vercel.com/docs/deployments/promote-preview-to-production)
-4. Check that `API_BASE_URL` in `extension/.env.local` points to the current production domain. Run `npm run build:extension -- --mode production` and reload `extension/dist-full-cloud` in your browser's extension manager. Capture a playing tab and try “Lower pitch by two semitones and add Concert Hall reverb” as both a typed and a recorded command.
+The developer API validates the two request shapes separately. Its Store interpreter also rejects isolation actions in model output. The public API's registry has no stem controls. Both advertise Store contract `3`, Controls `2`, and Voice `1` through `/health`. The local build on either branch uses the branch’s loopback proxy at `127.0.0.1:8787`.
 
-The extension calls `POST /api/interpret/v2` for text and `POST /api/interpret/voice` for audio. When the text endpoint returns `404`, the extension can use `/api/interpret` for older DSP and stem actions. Pitch, advanced EQ, and voice commands require the updated backend. Following the preview and promotion workflow allows the existing production branch to stay where it is.
+## Configure the two projects
 
-## Prepare the extension ID and credentials
+1. In the existing Vercel project, open **Settings → Environments → Production → Branch Tracking**. Select `ui-redesign` and keep the current developer domain. Preview the new developer build with its own environment configuration before making it production.
+2. Import the same GitHub repository into a **new** Vercel project. Set the root to the repository root, use Express on Node.js 22, and select `chrome-store-release` for Production Branch Tracking. Use this project's separate HTTPS domain for the public extension. Leave the branches' Git history on `main` as it is. [Vercel Git projects](https://vercel.com/docs/git)
+3. In Upstash Console, create a Redis database on the free plan, preferably near the Vercel function region. Use a single primary and copy its HTTPS REST URL and writable REST token from **Details → REST API**. Both projects may share this database with separate namespaces. Use two databases if you also want separate provider command allowances. [Upstash Redis setup](https://upstash.com/docs/redis/overall/getstarted) · [REST API](https://upstash.com/docs/redis/features/restapi)
+4. In Google AI Studio, create or select independent developer and public projects. Choose a text-and-audio model with structured output, and use separate API keys. For public, enable billing manually in the intended paid Gemini project. Begin with an approximately $10 monthly target. Set a project spend cap where AI Studio offers one. Set Cloud Billing scoped budget alerts independently and review Gemini usage and model token pricing. Alerts and application request counts do not guarantee a dollar ceiling. [Gemini billing](https://ai.google.dev/gemini-api/docs/billing) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) · [Cloud Billing budgets](https://cloud.google.com/billing/docs/how-to/budgets)
+5. Enter the runtime variables below in **Vercel → Settings → Environment Variables** for each project. Remove the obsolete `DEMO_ACCESS_TOKEN` variable from active Vercel environments and rotate or retire old reachable deployments as appropriate. Deploy each chosen branch only after configuration. Use restricted Preview credentials and avoid assigning production secrets to unrelated preview branches. Keep the exact HTTPS domain used by Chrome accessible without an interactive Vercel login. [Vercel environment variables](https://vercel.com/docs/environment-variables)
 
-1. Build an unpacked production copy on the computer you will use for the demo. Use the final domains if you know them, or use the example placeholders to obtain the Chrome ID. Keep using this same unpacked directory and Chrome profile.
+### Backend runtime environment
 
-   ```powershell
-   npm ci
-   Copy-Item extension/.env.example extension/.env.local
-   npm run build:extension -- --mode production
-   ```
+| Variable | Developer | Public |
+| --- | --- | --- |
+| `MOODSHIFT_DEPLOYMENT` | `developer` | `public-release` |
+| `GEMINI_API_KEY` | Developer project's secret | Paid public project's secret |
+| `GEMINI_MODEL` | Model ID, default `gemini-3.1-flash-lite` | Same default, use the model enabled for this project |
+| `ALLOWED_EXTENSION_ORIGINS` | Exact comma-separated `chrome-extension://<id>` origins | Exact unpacked test ID and eventually the assigned Store origin |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | HTTPS origin and writable secret token | Same settings for this project's database |
+| `RATE_LIMIT_KEY_SECRET` | At least 32 random characters, kept stable | Separate secret, kept stable |
+| `RATE_LIMIT_PER_MINUTE` | 8 per IP | 10 per IP |
+| `RATE_LIMIT_PER_INSTALLATION_DAY` | 35 | 50 |
+| `RATE_LIMIT_PER_IP_DAY` | 75 | 200 |
+| `GLOBAL_DAILY_REQUEST_LIMIT` | 250 | 5,000 |
+| `AI_ENABLED` | `true` by default | `true` by default |
 
-   Edit `extension/.env.local` to set the public endpoints. The production extension build uses values from this file first and uses terminal variables for keys absent from the file. The build prints the API URL it used. Store Vercel secrets in Vercel.
+Generate each counter secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Treat it like the Redis token. Setting `AI_ENABLED=false` and redeploying disables paid calls. Local DSP, lyrics, chords, and presets remain in the extension. Hosted startup requires complete Redis configuration in both modes. For loopback, run `npm run dev:server` with `server/.env`; Redis is unnecessary there.
 
-2. Open your browser's extension manager, turn on **Developer mode**, click **Load unpacked**, and select `extension/dist-full-cloud`. Copy its 32-character **ID**. An installation in a different browser or from another path can have a different ID. Include each authorized installation's origin in `ALLOWED_EXTENSION_ORIGINS`.
-3. Generate a random demo code on your own machine and keep it in a password manager. One way to generate 32 random bytes in URL-safe format is `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Use a new code for the demo and keep it out of shell arguments, source files, and build variables. Use the same code in the AWS worker if one extension will access both services.
+### Extension build environment
 
-| Vercel environment variable | Value |
+Copy `extension/.env.example` to the ignored `extension/.env.local`. Keep browser-visible values here only.
+
+| Variable | Purpose |
 | --- | --- |
-| `MOODSHIFT_DEPLOYMENT` | `cloud-demo`. |
-| `ALLOWED_EXTENSION_ORIGINS` | Exact origins such as `chrome-extension://<ID>`. Separate multiple origins with commas. |
-| `DEMO_ACCESS_TOKEN` | The random 32–128 character URL-safe code. Store it as a sensitive variable. |
-| `GEMINI_API_KEY` | The operator’s Gemini API key. Store it as a sensitive variable. |
-| `GEMINI_MODEL` | Optional. Defaults to `gemini-3.1-flash-lite`. Use `gemini-3.5-flash-lite` if the default keeps reporting that the model is busy. Both support text and recorded commands on the free tier. [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
+| `DEV_API_BASE_URL` | Existing HTTPS developer origin used on both branches. `API_BASE_URL` is a legacy cloud alias. |
+| `PUBLIC_API_BASE_URL` | Separate public HTTPS origin, required for public builds. |
+| `STEM_WS_URL`, `STEM_DELAY_SECONDS` | Full cloud build only. Keep the existing WSS origin and measured buffer. Local uses the existing loopback worker. Migrate cloud ingress before trying it with the updated extension. |
 
-The API accepts bounded local sound preferences with typed Gemini prompts. `cloud-owner` is a backward-compatible alias for `cloud-demo`. Both use the same origin allowlist, token, and rate limits. Use `cloud-demo` for new deployments. These values configure the API. `npm run dev:server` selects loopback mode, and the extension build's `--mode` option separately selects development or production endpoints.
+| Command | Output | Branch |
+| --- | --- | --- |
+| `npm run build:extension:local` | `extension/dist` | Either |
+| `npm run build:extension:cloud` | `extension/dist-cloud` | Either |
+| `npm run build:extension:public` | `extension/dist-public` | Store only |
 
-## Provision the installed extension
+The old `npm run build:extension` means local; adding `-- --mode production` means cloud developer. Each build clears just its own output. For the developer extension ID, open `chrome://extensions`, enable Developer mode, load **the same absolute `dist-cloud` path** on each branch, and copy its ID. Reload after switching builds. Load `dist-public` into an isolated test profile to get its unpacked ID. Copy the actual assigned item ID from the Chrome Developer Dashboard and add that exact public origin before publication.
 
-An existing Chrome installation continues to use its saved access code. For a new authorized installation, open the MoodShift side panel's DevTools Console and run this snippet. Enter the operator-provided code in the prompt. Use the side panel's extension context.
+## Verify and package
 
-```js
-{
-  const code = prompt('Enter the access code provided by your MoodShift operator')?.trim();
-  if (code && /^[A-Za-z0-9_-]{32,128}$/.test(code)) {
-    await chrome.storage.local.set({ moodshiftDemoAccessCode: code });
-  }
-}
-```
+1. Run `node scripts/smoke-cloud-api.mjs https://YOUR_PROJECT.vercel.app chrome-extension://YOUR_ID` against both projects. This checks health and browser-origin handling without a Gemini call.
+2. From the shared developer directory, verify a typed and a microphone command in the full build, then rebuild that same path on the Store branch and repeat. Verify the public build separately using the public backend. Confirm that a bad origin is rejected, 429 responses include retry timing, and local sliders and presets still work during a failure.
+3. Run `npm run build:extension:public` and then `npm run package:extension:public` on `chrome-store-release`. Use `extension/moodshift-chrome-store.zip`. The packager accepts only the audited public directory. Complete the Store privacy and content-rights checks before distribution.
 
-The production backend still verifies the bearer token and the extension origin. The AWS worker also authenticates connections. Keep the credential in the local Chrome profile and backend secret settings.
+## Redis usage and monitoring
 
-## Deploy from the dashboard
+Only validated online command requests consult Redis. Each check makes **one REST request** with an atomic `EVAL`. The script reads at most four counters. It makes four increments and up to four expiry writes for an accepted request, and no writes for a denial. Authentication relies on neither the extension ID nor the anonymous installation ID. Vercel's ingress IP is used for independent network quotas. A backend secret HMACs canonical IPs and installation IDs before they become Redis keys. MoodShift stores only counters. The extension stores a random installation ID locally. No prompts, recordings, or lyrics go to Redis. [Vercel request headers](https://vercel.com/docs/headers/request-headers)
 
-1. Push the feature branch yourself to the Git provider your Vercel account can access. In Vercel choose **Add New → Project**, choose **Import** for the repository, and use a dedicated project for this demo.
-2. On the import screen, leave **Root Directory** at the repository root (`./`). Use the **Express** preset and default Express build settings. The extension shares TypeScript validation with the server, so selecting `server/` would hide those imports.
-3. Enter the environment variables above in **Environment Variables** for **Production**. Enable them for **Preview** when testing a branch with preview credentials. In **Settings → Environments → Production → Branch Tracking**, verify that the production branch is the one you intend to publish. You can also promote a verified preview from your feature branch.
-4. Deploy the production revision. Copy the HTTPS production domain from **Domains** and open `https://<project>.vercel.app/health`. Expect HTTP 200 with `ok: true`, the model name, and `aiConfigured: true` when a Gemini key is present. Health checks key presence. Use the [smoke test](CLOUD_SMOKE_TEST.md) to verify actual model access.
-5. In `extension/.env.local`, set `API_BASE_URL` to the production domain listed under **Domains**. Verify its `/health` returns JSON without a Vercel login. Set `STEM_WS_URL` to the AWS WSS address, or use `ws://127.0.0.1:8788` for the local stem helper. Start the local helper with the extension ID shown for `extension/dist-full-cloud` in `chrome://extensions`. Rebuild with `npm run build:extension -- --mode production` and reload `extension/dist-full-cloud` in Chrome. Follow [operator provisioning](#provision-the-installed-extension) if this is a new installation.
+Minute quotas use wall-clock minute boundaries. Day quotas reset at **00:00 UTC**. Keys expire at the same boundaries. Both voice and text count against the same quotas. Rejected requests report `Retry-After`. A Redis timeout or error prevents the model call. Gemini is called at most once per accepted request. The recording timer is eight seconds, and hosted validation tolerates up to 250 ms for the recorder to finish delivering packets.
 
-## Deploy using the CLI
+At 5,000 accepted calls every day in a 31-day month, the public project would send **155,000 EVAL requests**, plus one for each eligible denial. The developer default adds up to 7,750. One REST check can execute 4 reads, 4 increments, and up to 4 expiry writes. These are measured application command counts from the implementation, not verified Upstash invoice counts. Compare the Upstash **Usage** delta before and after a controlled batch to determine billing treatment for Lua subcommands on the chosen plan. If only top-level commands count, the accepted-call estimate is below the listed 500,000 monthly free commands, and 155,000 commands at the published pay-as-you-go rate of $0.20 per 100,000 would be about $0.31. If inner operations count, accepted-call traffic alone can exceed free usage. Denied traffic also consumes Redis resources. [Upstash pricing](https://upstash.com/pricing/redis)
 
-Run these commands yourself from the repository root with Node.js 22. `vercel link` lets you select or create the project. Use the prompts for values so secrets do not enter command history.
-
-```text
-npx vercel@latest login
-npx vercel@latest link
-npx vercel@latest env add MOODSHIFT_DEPLOYMENT production
-npx vercel@latest env add ALLOWED_EXTENSION_ORIGINS production
-npx vercel@latest env add DEMO_ACCESS_TOKEN production --type secret
-npx vercel@latest env add GEMINI_API_KEY production --type secret
-npx vercel@latest deploy --prod
-```
-
-To check a linked production build on your machine, use `npx vercel@latest pull --yes --environment=production` then `npx vercel@latest build --prod`. The pulled project settings and environment files are local to `.vercel/`. Keep them private. Use the returned deployment’s production alias for `/health` and the extension configuration.
-
-## Access controls, costs, and rotation
-
-- **Shared demo limits.** The API has per-instance limits of 12 authenticated requests per minute and 250 per UTC day. Serverless instances and deploys reset or multiply these counters. Configure a Vercel **Firewall → Configure → New Rule** rate limit for the interpretation endpoint if your plan supports it. Set Gemini project quotas and alerts independently. Review Vercel usage and configure Spend Management notifications or production pause where your plan supports it. [Vercel rate limits](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) · [Spend Management](https://vercel.com/docs/spend-management)
-- **Browser requests.** The server accepts exactly the configured browser origins. Requests without an Origin can use the API with the same bearer code. Keep Vercel’s interactive deployment protection off the production alias used by the extension, or the login page will block background requests. Use application authentication and WAF restrictions on the demo alias. A public launch needs per-user authentication, authorization, and durable quotas.
-- **Rotation.** Update `DEMO_ACCESS_TOKEN` on Vercel and the AWS worker, redeploy the Vercel production alias, restart the worker, and provision the new code. Remove old reachable Vercel deployments or apply deployment protection to them so their old code cannot still be used. To revoke GPU access immediately, stop the service or restrict the security group.
-- **Diagnose.** HTTP `401` means the code is missing or wrong. HTTP `403` indicates an unapproved browser origin. Check Vercel logs for startup configuration errors with the variable names only. HTTP `429` can come from the application, firewall, or Gemini quota. Local development still uses `npm run dev:server` on loopback without a demo code.
-
-[Vercel Express documentation](https://vercel.com/docs/frameworks/backend/express) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
+Each UTC day can hold up to roughly three keys per accepted call plus the global key at the public default, including short-lived per-minute keys. Budget low single-digit MB for those counters and check measured memory in Upstash. At the Free command ceiling, Redis errors will pause hosted Gemini. Monitor command volume and storage in Upstash, provider consumption in AI Studio, and Vercel rejected traffic. Restrict developer API traffic using a Vercel Firewall IP rule where practical, and configure an edge rate rule for public command routes to reduce abusive rejected traffic before Redis. Upgrade only after reviewing measured usage.

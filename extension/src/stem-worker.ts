@@ -1,10 +1,9 @@
 import { stemHeaderBytes, stereoFrameBytes, type PCMMessage, type StemWorkerStart } from './shared/stem-pcm';
 import { deployment, usesCloudStems } from './shared/deployment';
-import { stemStartMessage } from './api-client';
 
 self.onmessage = ({ data }: MessageEvent<StemWorkerStart>) => {
-  const { port, sampleRate, sessionId, demoCode } = data;
-  const hello = stemStartMessage(sampleRate, sessionId, deployment, demoCode);
+  const { port, sampleRate, sessionId } = data;
+  const hello = { type: 'start', sampleRate, sessionId };
   const socket = new WebSocket(deployment.stemWsUrl);
   socket.binaryType = 'arraybuffer';
   let ready = false;

@@ -1,7 +1,6 @@
 """Measure paced fixture PCM, WebSocket RTT and playout deadlines from the listener's machine."""
 
 import argparse
-import getpass
 import json
 import math
 import re
@@ -19,7 +18,7 @@ from websockets.sync.client import connect
 from .stem_protocol import HEADER, HOP_SECONDS, PACKET_FRAMES, SUPPORTED_RATES
 
 
-def run(url, origin, samples, rate, delay, token=None):
+def run(url, origin, samples, rate, delay):
     hop = round(rate * HOP_SECONDS)
     sample_count = len(samples) // PACKET_FRAMES * PACKET_FRAMES
     expected = max(0, 1 + (sample_count - 2 * rate) // hop)
@@ -33,8 +32,6 @@ def run(url, origin, samples, rate, delay, token=None):
     with connect(url, origin=origin, compression=None, max_size=HEADER.size + hop * 8,
                  max_queue=(4, 2), open_timeout=5, close_timeout=1) as connection:
         hello = {"type": "start", "sampleRate": rate, "sessionId": session}
-        if token is not None:
-            hello["token"] = token
         connection.send(json.dumps(hello))
         if json.loads(connection.recv(timeout=5)) != {"type": "ready", "sessionId": session, "hop": hop}:
             raise ValueError("The helper returned an unexpected startup message.")
@@ -118,9 +115,6 @@ def main():
     if (not re.fullmatch(r"chrome-extension://[a-p]{32}", args.origin)
             or not 3 <= args.seconds <= 600 or not 2.8 <= args.buffer <= 8):
         parser.error("Use an exact extension origin, 3–600 seconds of input and a 2.8–8 s buffer.")
-    token = getpass.getpass("Private demo access code: ") if url.scheme == "wss" else None
-    if token is not None and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", token):
-        parser.error("Invalid private demo access code.")
     with sf.SoundFile(args.fixture) as audio:
         source_rate = audio.samplerate
         samples = audio.read(args.seconds * source_rate, dtype="float32", always_2d=True)
@@ -131,7 +125,7 @@ def main():
     divisor = math.gcd(args.rate, source_rate)
     samples = resample_poly(samples, args.rate // divisor, source_rate // divisor, axis=0)
     try:
-        result = run(args.url, args.origin, samples, args.rate, args.buffer, token)
+        result = run(args.url, args.origin, samples, args.rate, args.buffer)
     except (OSError, ValueError, TimeoutError, WebSocketException) as error:
         raise SystemExit(f"FAIL: stem link did not complete ({type(error).__name__}).") from None
     print(json.dumps(result, indent=2))

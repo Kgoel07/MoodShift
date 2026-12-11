@@ -8,7 +8,7 @@ MoodShift applies live pitch shifting, EQ, filters, reverb, echo, and distortion
 2. For Gemini, copy `server/.env.example` to `server/.env`. On PowerShell, run `Copy-Item server/.env.example server/.env` if the file does not exist. Set `GEMINI_API_KEY` in that file using a key from a Google AI Studio project on the Free tier. The default model is Gemini 3.1 Flash-Lite (`gemini-3.1-flash-lite`), with free input and output within the project’s quota. Keep the key out of Git and the extension. [Google AI Studio API keys](https://aistudio.google.com/apikey) · [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite)
 3. Run `npm run dev:server` in one terminal. The proxy listens on `127.0.0.1:8787`. Visit [proxy health](http://127.0.0.1:8787/health) to check reachability and whether a key is configured. Account access and credits are verified by an actual prompt.
 4. Run `npm run build:extension`.
-5. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose `extension/dist-full`. Pin MoodShift from Chrome’s Extensions menu for quick access.
+5. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose `extension/dist`. Pin MoodShift from Chrome’s Extensions menu for quick access.
 6. Play authorized audio on YouTube. Click the MoodShift icon **from the playing tab** and look for its title and signal in the side panel. Try **Dreamy**, then a prompt such as “Make it warmer and more dreamy.” Press Enter or click **Apply**. Shift+Enter adds a line break. Try **Original**, **Modified**, then **Stop processing**.
 
 Open the panel from Chrome’s side panel menu to inspect the existing session. Use the toolbar icon on a different source tab to switch capture. **Reset** in **Audio Controls** restores neutral values for those controls. **Original** sends the captured mix directly to the output. **Modified** restores all configured effects, including pitch, EQ, reverb, echo and the selected mix.
@@ -168,8 +168,16 @@ Set `$env:MOODSHIFT_TUNING_TEST='1'` before running `node tests/chrome-smoke.mjs
 
 Set `$env:MOODSHIFT_COMMAND_TEST='1'` for the fixture player, command dispatcher, and microphone tests with Chromium's fake input device. Set `MOODSHIFT_CHROME_PATH` to the browser executable to repeat the check in another Chromium browser. Add `$env:MOODSHIFT_LIVE_COMMAND_TEST='1'` to use a running local Gemini proxy for one typed command. The proxy must allow the disposable extension origin if a local origin allowlist is configured.
 
-## Private cloud demo
+## Extension builds
 
-The full build uses separate output directories from the Store branch so prior bundles cannot be mixed. Chrome assigns unpacked IDs by path. To update an existing unpacked full installation in place, build with `--outdir` pointing to its existing path from a checkout dedicated to the full build.
+Run these from the repository root. Each command clears only its own output.
 
-The default build still uses the local Gemini proxy and the local stem helper. The production build writes to `extension/dist-full-cloud` and uses a configured HTTPS API and WSS stem worker. Existing provisioned credentials are reused. See the operator setup steps for new installations. [Vercel setup](docs/DEPLOY_VERCEL.md) · [AWS CUDA worker setup](docs/DEPLOY_AWS_GPU.md) · [Cloud smoke test](docs/CLOUD_SMOKE_TEST.md) · [Deployment status](CLOUD_DEPLOY_STATUS.md)
+| Command | Folder | Availability |
+| --- | --- | --- |
+| `npm run build:extension:local` | `extension/dist` | Both branches |
+| `npm run build:extension:cloud` | `extension/dist-cloud` | Both branches |
+| `npm run build:extension:public` | `extension/dist-public` | `chrome-store-release` |
+
+Use the same absolute `dist-cloud` path across branch switches and reload the unpacked extension in Chrome. Set `DEV_API_BASE_URL` for either developer build and `PUBLIC_API_BASE_URL` for the public build. The local build uses the loopback proxy. Legacy `npm run build:extension` runs the local build and `-- --mode production` selects the developer cloud build. [Vercel setup and packaging](docs/DEPLOY_VERCEL.md)
+
+See the [cloud stem worker setup](docs/DEPLOY_AWS_GPU.md) for full-build WSS configuration.

@@ -99,6 +99,14 @@ export const voiceRequestSchema = controlRequestSchema.omit({ prompt: true }).ex
 });
 export type VoiceRequest = Omit<z.output<typeof voiceRequestSchema>, 'localPreferences'>;
 
+const fullControls = controlRequestSchema.shape.controls;
+export const storeControlRequestSchema = controlRequestSchema.extend({
+  controls: fullControls.omit({ stemMode: true }).extend({ display: fullControls.shape.display.omit({ home: true }) }),
+});
+export const storeVoiceRequestSchema = storeControlRequestSchema.omit({ prompt: true }).extend({ audio: voiceRequestSchema.shape.audio });
+export type StoreControlRequest = Omit<z.output<typeof storeControlRequestSchema>, 'localPreferences'>;
+export type StoreVoiceRequest = Omit<z.output<typeof storeVoiceRequestSchema>, 'localPreferences'>;
+
 export const controlModelJsonSchema = {
   type: 'object', additionalProperties: false, required: ['actions', 'summary', 'unsupported'],
   properties: {

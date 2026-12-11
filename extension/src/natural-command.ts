@@ -1,4 +1,4 @@
-import { apiConnectionDetail, apiErrorDetail, apiRequest, CloudAccessError, olderBackendMessage } from './api-client';
+import { apiConnectionDetail, apiErrorDetail, apiRequest, olderBackendMessage } from './api-client';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
 import { editLocalPreference, promptPreferences } from './local-preferences';
 import { controlPresetLimit, parseControlResult, type ControlAction, type ControlResult } from './shared/controls';
@@ -64,8 +64,6 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
     try {
       const command = { ...request, controls: {
         ...settings,
-        // Wire compatibility with the deployed full-featured API. No local layout is read or sent.
-        display: { ...settings.display, home: { lyrics: true, stems: true, equalizer: true, pitch: false, reverb: false, controls: false, presets: false } },
         savedAudio: names(saved.audio), savedEq: names(saved.eq), youtubeWatch: session.platform === 'youtube',
       } };
       let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
@@ -88,7 +86,6 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
       options.signal.throwIfAborted();
       if (deadline.aborted) throw new CommandFeedbackError('Gemini timed out. Try again.');
       if (error instanceof TypeError) throw new CommandFeedbackError(await apiConnectionDetail(options.signal));
-      if (error instanceof CloudAccessError) throw new CommandFeedbackError(error.message);
       throw error;
     }
   }

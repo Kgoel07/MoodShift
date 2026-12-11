@@ -1,7 +1,6 @@
-import { statusChanged, toAudio, type AudioCommand, type Reply, type StemCodeReply, type StemCodeRequest, type WorkerMessage } from './shared/messages';
+import { statusChanged, toAudio, type AudioCommand, type Reply, type WorkerMessage } from './shared/messages';
 import type { CaptureStatus, SourceTab } from './shared/types';
-import { usesCloudStems } from './shared/deployment';
-import { cloudDemoCode } from './api-client';
+import { initializeInstallation } from './api-client';
 import { installLyricsLookup } from './lyrics-provider';
 import { installChordLookup } from './chords-provider';
 import { platformFor } from './shared/track';
@@ -267,7 +266,7 @@ chrome.tabCapture.onStatusChanged.addListener(({ status: captureState, tabId }) 
   }).catch(console.error);
 });
 
-chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest | {
+chrome.runtime.onMessage.addListener((message: WorkerMessage | {
   target: 'worker'; type: 'AUDIO_ENDED'; sessionId: string;
 } | {
   target: 'worker'; type: 'SYNC_REVERB_RATE'; sessionId: string; owner: string; enabled: boolean;
@@ -288,17 +287,6 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest |
         return speed ?? { state: 'unavailable', message: 'Reverb active. Slowing is supported on YouTube only.' };
       } finally { clearTimeout(timeout); }
     })().then(sendResponse, () => sendResponse({ state: 'unavailable', message: 'Reverb active. Slowing is supported on YouTube only.' }));
-    return true;
-  }
-  if (message.type === 'GET_STEM_CODE') {
-    if (!usesCloudStems() || sender.id !== chrome.runtime.id || sender.url !== offscreenUrl) {
-      sendResponse({ ok: false, message: 'Cloud stem authentication is unavailable.' } satisfies StemCodeReply);
-      return;
-    }
-    void cloudDemoCode().then(
-      code => sendResponse(code ? { ok: true, code } : { ok: false, message: 'Cloud stem authentication is unavailable.' }),
-      error => sendResponse({ ok: false, message: error instanceof Error ? error.message : 'Could not read the private demo code.' } satisfies StemCodeReply),
-    );
     return true;
   }
   if (message.type === 'AUDIO_ENDED') {
@@ -352,5 +340,16 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest |
     sendResponse,
     error => sendResponse({ ok: false, message: String(error.message ?? error) } satisfies Reply),
   );
+  return true;
+});
+
+// The former access-code key is removed on upgrade. No code is read or transmitted.
+chrome.runtime.onInstalled.addListener(() => {
+  void chrome.storage.local.remove(['moodshift', 'DemoAccess', 'Code'].join('')).catch(console.warn);
+  void initializeInstallation().catch(console.warn);
+});
+chrome.runtime.onMessage.addListener((message: { target?: string; type?: string }, sender, sendResponse) => {
+  if (message.target !== 'installation' || message.type !== 'GET_INSTALLATION_ID' || sender.id !== chrome.runtime.id) return;
+  void initializeInstallation().then(sendResponse, () => sendResponse(null));
   return true;
 });

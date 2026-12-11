@@ -269,7 +269,13 @@ footer { margin-top: 14px; }
 #interpret > label { color: var(--muted); font-size: 12px; font-weight: 500; }
 .command-row { display: grid; grid-template-columns: minmax(0, 1fr) 38px 38px; align-items: end; gap: 8px; margin-top: 8px; }
 .command-row #prompt { display: block; min-width: 0; min-height: 38px; max-height: 104px; margin: 0; padding: 8px 1px; border: 0; border-radius: 3px; resize: vertical; font-size: 15px; background: transparent; }
-.command-row #prompt::placeholder { color: var(--text); opacity: .85; }
+.command-row #prompt::placeholder { color: var(--muted); opacity: 1; }
+#lyric-versions { margin: 6px 0 10px; min-width: 0; }
+#lyric-versions > summary { color: var(--accent); cursor: pointer; font-size: 12px; }
+#lyric-version-list { display: grid; gap: 5px; max-height: 180px; overflow: auto; margin-top: 6px; }
+#lyric-version-list button { display: grid; gap: 4px; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+#lyric-version-list button[aria-pressed="true"] { border-color: var(--accent); }
+#lyric-version-list span { color: var(--muted); font-size: 11px; }
 .command-row .icon-button { width: 38px; height: 38px; margin: 0; padding: 0; background: var(--panel); }
 .app-shell .primary { color: var(--ink); background: var(--accent); border-color: var(--accent); font-weight: 650; }
 .app-shell .primary:hover:not(:disabled) { background: #b4eddd; }

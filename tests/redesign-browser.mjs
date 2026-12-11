@@ -37,6 +37,31 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   };
 
   await click('#nav-listen');
+  const promptStyle = await query(`(() => {
+    const prompt = document.querySelector('#prompt');
+    const read = () => getComputedStyle(prompt, '::placeholder').color;
+    const resting = read();
+    prompt.focus();
+    const focused = read();
+    const focusedInput = document.activeElement === prompt;
+    let sends = 0;
+    const original = window.fetch;
+    window.fetch = () => { sends++; throw Error('Empty prompt cannot submit'); };
+    document.querySelector('#interpret').requestSubmit();
+    window.fetch = original;
+    return { resting, focused, focusedInput, text: getComputedStyle(prompt).color,
+      background: getComputedStyle(document.querySelector('#interpret')).backgroundColor,
+      empty: prompt.value === '', sends };
+  })()`);
+  const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(Number).map(channel => {
+    const level = channel / 255;
+    return level <= .04045 ? level / 12.92 : ((level + .055) / 1.055) ** 2.4;
+  }).reduce((total, level, i) => total + level * [.2126, .7152, .0722][i], 0);
+  assert.ok(promptStyle.empty && promptStyle.focusedInput);
+  assert.equal(promptStyle.sends, 0);
+  assert.equal(promptStyle.resting, promptStyle.focused);
+  assert.ok(luminance(promptStyle.resting) < luminance(promptStyle.text));
+  assert.ok((luminance(promptStyle.resting) + .05) / (luminance(promptStyle.background) + .05) >= 4.5);
   await click('#presets [data-audio-preset=Dreamy]');
   await until(status, s => s.effects.reverbMix === 0.33, 'Dreamy applied from Listen');
   assert.equal(await query("document.querySelector('#presets [data-audio-preset=Dreamy]').getAttribute('aria-pressed')"), 'true');

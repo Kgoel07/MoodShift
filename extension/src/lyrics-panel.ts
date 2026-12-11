@@ -1,5 +1,5 @@
 import { LyricsSession } from './lyrics-session';
-import { activeLyric, playbackKey, validSong, youtubePlaybackPort, type LyricLine, type LyricsCancel, type LyricsRequest,
+import { activeLyric, playbackKey, trackKey, validSong, youtubePlaybackPort, type LyricLine, type LyricRecording, type LyricsCancel, type LyricsRequest,
   type LyricsResult, type PlayerPlayback } from './shared/lyrics';
 import type { CaptureSession } from './shared/types';
 import type { AudioTiming } from './shared/tuning';
@@ -20,6 +20,8 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   const artist = root.querySelector<HTMLInputElement>('#lyrics-artist')!;
   const search = root.querySelector<HTMLButtonElement>('#lyrics-submit')!;
   const status = root.querySelector<HTMLParagraphElement>('#lyrics-status')!;
+  const versions = root.querySelector<HTMLDetailsElement>('#lyric-versions')!;
+  const versionList = root.querySelector<HTMLDivElement>('#lyric-version-list')!;
   const viewport = root.querySelector<HTMLDivElement>('#lyrics-viewport')!;
   const follow = root.querySelector<HTMLInputElement>('#lyrics-follow')!;
   const offset = root.querySelector<HTMLInputElement>('#lyrics-offset')!;
@@ -50,6 +52,13 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   }
 
   function clearLyrics(): void {
+    versions.hidden = true;
+    versions.open = false;
+    versionList.replaceChildren();
+    clearLyricContent();
+  }
+
+  function clearLyricContent(): void {
     if (captionFallback) requestCaptions(false);
     captionFallback = undefined;
     active = -1;
@@ -111,7 +120,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   }
 
   function show(result: LyricsResult): void {
-    clearLyrics();
+    clearLyricContent();
     switch (result.kind) {
       case 'synced':
         status.textContent = 'Synchronized lyrics';
@@ -138,7 +147,6 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       case 'instrumental': status.textContent = 'This track is listed as instrumental.'; break;
       case 'invalid': status.textContent = 'Lyrics unavailable · Enter the title and artist to search.'; break;
       case 'missing': status.textContent = 'Lyrics unavailable · No matching recording found.'; break;
-      case 'ambiguous': status.textContent = 'Multiple recordings match. Check the song details.'; break;
       case 'error': status.textContent = 'Could not load lyrics. Try again shortly.'; break;
       case 'limited': {
         allowSearchAt = result.retryAt;
@@ -161,6 +169,39 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
     refreshControls();
   }
 
+  function showRecordings(recordings: LyricRecording[], saved: unknown, key: string, uncertain: boolean): void {
+    const selected = recordings.find(recording => recording.id === saved) ?? recordings[0];
+    const choose = (recording: LyricRecording) => {
+      show(recording.lyrics);
+      for (const button of versionList.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.id === String(recording.id)));
+      }
+    };
+    for (const recording of recordings) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.id = String(recording.id);
+      const title = document.createElement('strong');
+      title.textContent = `${recording.title} · ${recording.artist}`;
+      const details = document.createElement('span');
+      const seconds = Math.round(recording.duration);
+      const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      details.textContent = [recording.album || 'Unknown album', duration,
+        recording.lyrics.kind === 'synced' ? 'Synchronized' : 'Plain lyrics'].join(' · ');
+      button.append(title, details);
+      button.addEventListener('click', () => {
+        choose(recording);
+        versions.open = false;
+        versions.querySelector('summary')?.focus();
+        if (recording.id > 0) void chrome.storage.local.set({ [key]: recording.id }).catch(() => undefined);
+      });
+      versionList.append(button);
+    }
+    choose(selected);
+    if (uncertain && selected.id !== saved) status.textContent = 'Multiple recordings found. Showing the closest match.';
+    versions.hidden = false;
+  }
+
   async function find(revision: number, retry: boolean): Promise<void> {
     if (!session.acceptsLookup(revision)) return;
     cancelLookup();
@@ -177,7 +218,12 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       const result: LyricsResult = await chrome.runtime.sendMessage({
         target: 'lyrics', query, retry, requestId,
       } satisfies LyricsRequest);
-      if (session.acceptsLookup(revision)) show(result);
+      if (!session.acceptsLookup(revision)) return;
+      if ((result.kind === 'synced' || result.kind === 'plain') && result.recordings?.length) {
+        const key = 'lyricsVersion:' + JSON.stringify([playbackKey(session.playback), trackKey(query.title), trackKey(query.artist)]);
+        const saved = await chrome.storage.local.get(key).then(values => values[key]).catch(() => undefined);
+        if (session.acceptsLookup(revision)) showRecordings(result.recordings, saved, key, result.uncertain === true);
+      } else show(result);
     } catch {
       if (session.acceptsLookup(revision)) show({ kind: 'error' });
     } finally {

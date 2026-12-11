@@ -66,10 +66,10 @@ ssh -i <key.pem> -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8788:127.0.0.1:8788
 
 Use the [SSH smoke test](CLOUD_SMOKE_TEST.md#2-private-ssh-gpu-link) before adding public ports. The extension still connects to loopback and the audio between the laptop and EC2 travels inside SSH. If compute passes but the network misses the deadline, keep testing privately with a closer Region or a larger buffer and run the same link gate again.
 
-## 4. Enable public WSS for a private demo
+## 4. Enable WSS for approved developer networks
 
 1. Obtain a hostname you control and point its DNS A record at the EC2 public IPv4. If you use an Elastic IP, account for IPv4 charges and release it after the demo. A default public IPv4 can change after stop/start.
-2. In `/etc/moodshift-stem.env` set `STEM_DEPLOYMENT=cloud`, replace the allowlist with the **production** extension origin(s), and set the same `DEMO_ACCESS_TOKEN` you use for Vercel. Use `sudoedit` to enter the code. Restart the worker with `sudo systemctl restart moodshift-stem` and check its journal. An unauthenticated connection is rejected before a PCM session is allocated.
+2. In `/etc/moodshift-stem.env` set `STEM_DEPLOYMENT=cloud`, set the developer extension origin(s) and set `STEM_ALLOWED_CLIENT_NETWORKS` to the approved public CIDRs. Use `sudoedit` to enter the networks. Restart the worker with `sudo systemctl restart moodshift-stem` and check its journal. A connection outside the approved networks is rejected before a PCM session is allocated.
 3. Install Caddy using its [official Ubuntu package steps](https://caddyserver.com/docs/install#debian-ubuntu-raspbian). Keep external ports closed while replacing the default config.
 
    ```bash
@@ -86,9 +86,9 @@ Use the [SSH smoke test](CLOUD_SMOKE_TEST.md#2-private-ssh-gpu-link) before addi
    ```
 
 4. Validate the Caddyfile with `sudo env STEM_DOMAIN=<your DNS hostname> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`. In the EC2 security group, add inbound TCP 80 and 443 for TLS certificate validation and WSS. Keep SSH restricted and port 8788 closed. Run `sudo systemctl daemon-reload`, `sudo systemctl restart caddy`, and `sudo journalctl -u caddy -n 40 --no-pager`. Confirm a publicly trusted certificate on your hostname. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https) · [WebSocket reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-5. Build the production extension with `STEM_WS_URL=wss://<your DNS hostname>/stem`, the real `API_BASE_URL`, and the measured buffer. Reload Chrome, [provision the access code](DEPLOY_VERCEL.md#provision-the-installed-extension) on a fresh installation, then run the [final smoke test](CLOUD_SMOKE_TEST.md#3-public-wss-and-final-chrome-demo).
+5. Build the production extension with `STEM_WS_URL=wss://<your DNS hostname>/stem`, the shared `DEV_API_BASE_URL`, and the measured buffer. Run `npm run build:extension:cloud`, reload Chrome, and verify capture from an approved developer network.
 
-Caddy terminates TLS, sets the trusted protocol indicator, and proxies over loopback. The code is in the first WebSocket message, never in the URL. The worker keeps one authenticated stream, bounded queues and a session time limit. Pending connections have short handshakes and WebSockets have ping/pong timeouts. Limit ingress to trusted demo networks after certificate issuance if your certificate renewal setup permits it. A public launch requires per-user admission and quotas.
+Caddy overwrites the application IP header with the direct peer address and proxies over loopback. The worker checks HTTPS, the exact extension origin, and the approved CIDRs before allocating a stream. Keep Caddy directly internet-facing or use the private SSH path so an intermediate proxy cannot substitute its own shared address. Keep the existing one-stream, bounded queue, and session timeout limits. Restrict EC2 ingress to the approved networks wherever certificate renewal permits.
 
 ## Operate and clean up
 

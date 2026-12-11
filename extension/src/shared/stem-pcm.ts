@@ -12,5 +12,4 @@ export interface StemWorkerStart {
   port: MessagePort;
   sampleRate: number;
   sessionId: string;
-  demoCode?: string;
 }

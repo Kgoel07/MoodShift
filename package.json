@@ -8,6 +8,9 @@
   },
   "scripts": {
     "build:extension": "node --import tsx scripts/build-extension.mjs",
+    "build:extension:local": "npm run build:extension -- --mode development",
+    "build:extension:cloud": "npm run build:extension -- --mode production",
+    "build:extension:public": "npm run build:extension -- --mode public",
     "dev:server": "tsx server/src/local.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir tests"

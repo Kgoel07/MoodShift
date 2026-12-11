@@ -1,8 +1,7 @@
 import type { AudioEngine } from './audio-engine';
 import type { StemWorkerStart } from './shared/stem-pcm';
 import type { StemMode } from './shared/types';
-import { deployment, usesCloudStems } from './shared/deployment';
-import type { StemCodeReply, StemCodeRequest } from './shared/messages';
+import { deployment } from './shared/deployment';
 
 type Stem = Exclude<StemMode, 'full'>;
 type WorkerEvent = { type: 'buffering' } | { type: 'active'; queuedFrames: number } | { type: 'error'; message: string };
@@ -43,19 +42,6 @@ export class StemStream {
   }
 
   private async start(buffering: () => void): Promise<void> {
-    let demoCode: string | undefined;
-    if (usesCloudStems()) {
-      try {
-        const reply: StemCodeReply = await chrome.runtime.sendMessage({
-          target: 'worker', type: 'GET_STEM_CODE',
-        } satisfies StemCodeRequest);
-        if (!reply.ok) throw new Error(reply.message);
-        demoCode = reply.code;
-      } catch (error) {
-        this.fail(error instanceof Error ? error.message : 'Could not read the private demo code.');
-        return;
-      }
-    }
     if (this.closed) return;
     let module = loaded.get(this.context);
     if (!module) {
@@ -107,7 +93,6 @@ export class StemStream {
     node.port.postMessage(channel.port1, [channel.port1]);
     worker.postMessage({
       port: channel.port2, sampleRate: this.context.sampleRate, sessionId: crypto.randomUUID().replaceAll('-', ''),
-      demoCode,
     } satisfies StemWorkerStart, [channel.port2]);
   }
 

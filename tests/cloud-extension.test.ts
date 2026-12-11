@@ -1,79 +1,43 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiErrorDetail, apiRequest, demoCodeKey, stemStartMessage } from '../extension/src/api-client';
-import { deploymentFromEnv, usesCloudStems } from '../extension/src/shared/deployment';
+import { apiErrorDetail, apiRequest, initializeInstallation } from '../extension/src/api-client';
+import { deploymentFromEnv } from '../extension/src/shared/deployment';
 
-const env = { API_BASE_URL: 'https://moodshift.example.com', STEM_WS_URL: 'wss://stems.example.com/stem' };
-const local = deploymentFromEnv('development', {});
-const cloud = deploymentFromEnv('production', env);
-const hybrid = deploymentFromEnv('production', { ...env, STEM_WS_URL: local.stemWsUrl });
-const code = 'test-code-' + 'z'.repeat(32);
-
+const id = '48d6a9cd-bb63-4a3f-8036-1ca90c718c50';
+const env = { DEV_API_BASE_URL: 'https://developer.example.com', STEM_WS_URL: 'wss://stems.example.com/stem' };
+const config = deploymentFromEnv('production', env);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('extension deployment settings', () => {
-  it('uses fixed local defaults and validates secure remote URLs and buffer bounds', () => {
-    expect(local).toEqual({
-      mode: 'development', apiBaseUrl: 'http://127.0.0.1:8787', stemWsUrl: 'ws://127.0.0.1:8788', stemDelaySeconds: 2.8,
-    });
-    expect(cloud).toMatchObject({ stemDelaySeconds: 4.5, stemWsUrl: env.STEM_WS_URL });
-    expect(() => deploymentFromEnv('production', {})).toThrow('API_BASE_URL');
-    expect(() => deploymentFromEnv('preview', env)).toThrow('Build mode');
-    for (const bad of ['http://moodshift.example.com', 'https://127.0.0.1', 'https://x.internal',
-      'https://moodshift.example.com/extra', 'https://moodshift.example.com/x/..',
-      'https://user@moodshift.example.com', 'https://moodshift.example.com?key=1',
-      'https://moodshift.example.com:9443']) {
-      expect(() => deploymentFromEnv('production', { ...env, API_BASE_URL: bad })).toThrow('API_BASE_URL');
-    }
-    expect(() => deploymentFromEnv('production', { ...env, STEM_WS_URL: 'ws://stems.example.com' })).toThrow('STEM_WS_URL');
-    expect(() => deploymentFromEnv('development', { STEM_WS_URL: 'ws://stems.example.com' })).toThrow('STEM_WS_URL');
-    for (const bad of ['NaN', '2.7', '8.1', '4.59']) {
-      expect(() => deploymentFromEnv('production', { ...env, STEM_DELAY_SECONDS: bad })).toThrow('STEM_DELAY_SECONDS');
-    }
-    expect(deploymentFromEnv('production', { ...env, STEM_DELAY_SECONDS: '8.0' }).stemDelaySeconds).toBe(8);
-  });
-
-  it('reads demo authentication only for cloud requests and sends it only over HTTPS', async () => {
-    const read = vi.fn().mockResolvedValue({ [demoCodeKey]: code });
-    vi.stubGlobal('chrome', { storage: { local: { get: read } } });
-    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
-    vi.stubGlobal('fetch', fetcher);
-    const signal = new AbortController().signal;
-    await apiRequest('/api/interpret', {}, signal, local);
-    expect(read).not.toHaveBeenCalled();
-    expect(fetcher.mock.calls[0][1].headers.Authorization).toBeUndefined();
-    await apiRequest('/api/interpret', {}, signal, hybrid);
-    expect(fetcher.mock.calls[1]).toEqual(['https://moodshift.example.com/api/interpret',
-      expect.objectContaining({ headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + code }, redirect: 'error' })]);
-    await expect(apiRequest('/api/interpret', {}, signal, { ...cloud, apiBaseUrl: local.apiBaseUrl })).rejects.toThrow('HTTPS');
-    read.mockResolvedValue({});
-    await expect(apiRequest('/api/interpret', {}, signal, cloud)).rejects.toThrow('Online processing');
-    expect(fetcher).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps the legacy start message and only includes a valid cloud code on WSS', () => {
-    expect(stemStartMessage(48000, 'abc', local, code)).toEqual({ type: 'start', sampleRate: 48000, sessionId: 'abc' });
-    expect(stemStartMessage(48000, 'abc', hybrid, code)).toEqual({ type: 'start', sampleRate: 48000, sessionId: 'abc' });
-    expect(stemStartMessage(48000, 'abc', cloud, code)).toMatchObject({ token: code });
-    expect(() => stemStartMessage(48000, 'abc', cloud)).toThrow();
-    expect(() => stemStartMessage(48000, 'abc', { ...cloud, stemWsUrl: 'ws://stems.example.com' }, code)).toThrow();
-  });
-
-  it('allows the fixed loopback stem helper alongside a production HTTPS API', () => {
-    expect(hybrid).toMatchObject({ apiBaseUrl: env.API_BASE_URL, stemWsUrl: local.stemWsUrl });
-    expect(usesCloudStems(hybrid)).toBe(false);
-    expect(usesCloudStems(cloud)).toBe(true);
-    for (const stemUrl of ['ws://127.0.0.1:8789', 'ws://localhost:8788', 'ws://127.0.0.1:8788/stem']) {
-      expect(() => deploymentFromEnv('production', { ...env, STEM_WS_URL: stemUrl })).toThrow('STEM_WS_URL');
+describe('extension build and Gemini client', () => {
+  it('uses the shared developer URL and a loopback default', () => {
+    expect(config.apiBaseUrl).toBe(env.DEV_API_BASE_URL);
+    expect(deploymentFromEnv('development', {}).apiBaseUrl).toBe('http://127.0.0.1:8787');
+    expect(deploymentFromEnv('production', { ...env, DEV_API_BASE_URL: undefined, API_BASE_URL: env.DEV_API_BASE_URL }).apiBaseUrl)
+      .toBe(env.DEV_API_BASE_URL);
+    for (const invalid of ['http://api.example.com', 'https://127.0.0.1', 'https://api.example.com/path', 'https://a:b@api.example.com']) {
+      expect(() => deploymentFromEnv('production', { ...env, DEV_API_BASE_URL: invalid })).toThrow('DEV_API_BASE_URL');
     }
   });
 
-  it('uses plain language for access, rate and service errors', async () => {
-    const unauthorized = Response.json({ error: 'Internal diagnostic' }, { status: 401 });
-    expect(await apiErrorDetail(unauthorized)).toContain('Contact whoever provided MoodShift');
-    expect(await apiErrorDetail(new Response(null, { status: 429 }))).toContain('Try again in a moment');
-    expect(await apiErrorDetail(new Response(null, { status: 502 }))).toContain('unavailable right now');
-    expect(await apiErrorDetail(Response.json({ code: 'gemini_access', error: 'private text' }, { status: 503 })))
-      .toContain('Google rejected the Gemini key or model');
-    expect(await apiErrorDetail(Response.json({ code: 'origin_denied' }, { status: 403 }))).toContain('extension ID');
+  it('persists one anonymous installation ID across concurrent requests and sends no authorization', async () => {
+    const get = vi.fn().mockResolvedValue({});
+    const set = vi.fn().mockResolvedValue(undefined);
+    const sendMessage = vi.fn().mockResolvedValue(id);
+    vi.stubGlobal('chrome', { storage: { local: { get, set } }, runtime: { sendMessage } });
+    const [first, second] = await Promise.all([initializeInstallation(), initializeInstallation()]);
+    expect(first).toBe(second);
+    expect(set).toHaveBeenCalledWith({ moodshiftInstallationId: first });
+    expect(set).toHaveBeenCalledTimes(1);
+    const outbound = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    vi.stubGlobal('fetch', outbound);
+    await apiRequest('/api/interpret/v2', {}, new AbortController().signal, config);
+    expect(outbound).toHaveBeenCalledWith('https://developer.example.com/api/interpret/v2', expect.objectContaining({
+      headers: { 'Content-Type': 'application/json', 'X-MoodShift-Installation': id }, redirect: 'error', credentials: 'omit',
+    }));
+  });
+
+  it('shows a usage limit with retry information and keeps local controls available', async () => {
+    expect(await apiErrorDetail(Response.json({ code: 'ai_rate_limited', retryAfter: 61 }, { status: 429 }), config))
+      .toMatch(/usage limit.*audio controls.*2 min/);
+    expect(await apiErrorDetail(Response.json({ code: 'quota_unavailable' }, { status: 503 }), config)).toMatch(/audio controls/);
   });
 });

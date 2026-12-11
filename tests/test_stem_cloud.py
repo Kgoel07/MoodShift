@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import unittest
 from contextlib import contextmanager
@@ -15,14 +16,15 @@ from scripts.stem_helper import PCMStream, serve_connection
 from scripts.stem_model import VocalModel, execution_provider
 
 ORIGIN = "chrome-extension://" + "a" * 32
-TOKEN = "unit-test-placeholder-" + "z" * 32
+NETWORKS = (ipaddress.ip_network("203.0.113.2/32"),)
+PROXY = {"X-Forwarded-Proto": "https", "X-MoodShift-Client-IP": "203.0.113.2"}
 HELLO = {"type": "start", "sampleRate": 48000, "sessionId": "1" * 32}
 
 
 @contextmanager
-def socket_server(token=None, session_seconds=3600):
+def socket_server(networks=(), session_seconds=3600):
     busy = Lock()
-    handler = lambda connection: serve_connection(connection, np.copy, busy, token, session_seconds)
+    handler = lambda connection: serve_connection(connection, np.copy, busy, networks, session_seconds)
     with serve(handler, "127.0.0.1", 0, origins=[ORIGIN]) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -64,37 +66,34 @@ class CloudStemTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "CUDAExecutionProvider unavailable"):
                 VocalModel(Path(__file__), "0")
 
-    def test_cloud_proxy_transport_token_origin_and_busy_order(self):
-        with socket_server(TOKEN) as url, patch("scripts.stem_helper.PCMStream", wraps=PCMStream) as allocate:
+    def test_cloud_checks_proxy_ip_and_extension_origin_before_allocating(self):
+        with socket_server(NETWORKS) as url, patch("scripts.stem_helper.PCMStream", wraps=PCMStream) as allocate:
             with self.assertRaises(InvalidStatus):
                 connect(url, origin="https://example.com")
-            for headers, token in [({}, TOKEN), ({"X-Forwarded-Proto": "http"}, TOKEN),
-                                   ({"X-Forwarded-Proto": "https"}, None),
-                                   ({"X-Forwarded-Proto": "https"}, "x" * 32)]:
+            for headers in [{}, {**PROXY, "X-Forwarded-Proto": "http"},
+                            {**PROXY, "X-MoodShift-Client-IP": "203.0.113.9"},
+                            {**PROXY, "X-MoodShift-Client-IP": "203.0.113.2, 203.0.113.9"}]:
                 with connect(url, origin=ORIGIN, additional_headers=headers) as client:
-                    client.send(json.dumps({**HELLO, "token": token}))
                     with self.assertRaisesRegex(ConnectionClosed, "Stem access denied"):
                         client.recv(timeout=2)
             allocate.assert_not_called()
-            headers = {"X-Forwarded-Proto": "https"}
-            with connect(url, origin=ORIGIN, additional_headers=headers) as first:
-                first.send(json.dumps({**HELLO, "token": TOKEN}))
+            with connect(url, origin=ORIGIN, additional_headers=PROXY) as first:
+                first.send(json.dumps(HELLO))
                 self.assertEqual(json.loads(first.recv(timeout=2))["type"], "ready")
-                with connect(url, origin=ORIGIN, additional_headers=headers) as duplicate:
-                    duplicate.send(json.dumps({**HELLO, "token": TOKEN}))
+                with connect(url, origin=ORIGIN, additional_headers=PROXY) as duplicate:
                     with self.assertRaisesRegex(ConnectionClosed, "Another stem session"):
                         duplicate.recv(timeout=2)
                 allocate.assert_called_once()
 
-    def test_local_rejects_credentials_and_cloud_session_expires(self):
+    def test_local_start_fields_and_cloud_session_expiration(self):
         with socket_server() as url, connect(url, origin=ORIGIN) as client:
-            client.send(json.dumps({**HELLO, "token": TOKEN}))
-            with self.assertRaisesRegex(ConnectionClosed, "does not use a demo code"):
+            client.send(json.dumps({**HELLO, "extra": True}))
+            with self.assertRaisesRegex(ConnectionClosed, "Invalid stem session"):
                 client.recv(timeout=2)
-        with socket_server(TOKEN, session_seconds=0.12) as url:
+        with socket_server(NETWORKS, session_seconds=0.12) as url:
             for _ in range(2):
-                with connect(url, origin=ORIGIN, additional_headers={"X-Forwarded-Proto": "https"}) as client:
-                    client.send(json.dumps({**HELLO, "token": TOKEN}))
+                with connect(url, origin=ORIGIN, additional_headers=PROXY) as client:
+                    client.send(json.dumps(HELLO))
                     self.assertEqual(json.loads(client.recv(timeout=2))["type"], "ready")
                     with self.assertRaisesRegex(ConnectionClosed, "session time limit"):
                         client.recv(timeout=2)

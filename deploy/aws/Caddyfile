@@ -1,7 +1,9 @@
 https://{$STEM_DOMAIN} {
 	@stem path / /stem
 	handle @stem {
-		reverse_proxy 127.0.0.1:8788
+		reverse_proxy 127.0.0.1:8788 {
+			header_up X-MoodShift-Client-IP {remote_host}
+		}
 	}
 	handle {
 		respond 404
