@@ -36,7 +36,7 @@ await rm(outdir, { recursive: true, force: true });
 const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
 const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
 const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
-const icons = Object.values(manifest.icons);
+const assets = [...Object.values(manifest.icons), 'assets/ibm-plex-sans.woff2'];
 const apiUrl = new URL(config.apiBaseUrl);
 const apiPattern = apiUrl.protocol + '//' + apiUrl.hostname + '/*';
 manifest.host_permissions = [apiPattern, ...manifest.host_permissions.filter(pattern => pattern !== 'http://127.0.0.1/*')];
@@ -61,7 +61,7 @@ await build({
 await Promise.all([
   copyFile(fileURLToPath(import.meta.resolve('signalsmith-stretch')), resolve(outdir, 'pitch-processor.mjs')),
   copyFile(new URL('../THIRD_PARTY_LICENSES.txt', import.meta.url), resolve(outdir, 'THIRD_PARTY_LICENSES.txt')),
-  ...icons.map(path => copyFile(new URL(path, dir), resolve(outdir, path))),
+  ...assets.map(path => copyFile(new URL(path, dir), resolve(outdir, path))),
   writeFile(resolve(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n'),
   ...pages.map(name =>
     copyFile(new URL(`src/${name}`, dir), resolve(outdir, name))),

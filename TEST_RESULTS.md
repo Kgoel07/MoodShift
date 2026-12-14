@@ -1,3 +1,13 @@
+# Live Mix UX refinement (December 14, 2026)
+
+Tested in an isolated Linux environment with Node 24.24.0 (outside the recommended Node 20/22 range) and Chromium 158 headless shell.
+
+- Dependency install, local/developer cloud/public-fixture builds, TypeScript, and **132 Vitest tests in 15 files passed**, including five worker tests verifying manual preview, acknowledged edit sequencing, and preserved dry comparison for other callers.
+- Public fixture packaging passed, now 21 audited files including the locally licensed IBM Plex Sans WOFF2. No additional destinations or permissions; native select arrow replaces the blocked data URI.
+- Local proxy health returned HTTP 200 with AI disabled via `node --import tsx server/src/local.ts` (the tsx CLI IPC pipe was unavailable in the sandbox).
+- Chromium rendered the actual built side panel with mocked Chrome APIs. Pitch and Reverb were visible on Listen, each had one control instance, manual messages requested live preview, values survived navigation, and EQ was one tap away. Five widths (320, 350, 375, 440, 500 px) fit with fixed navigation. Captured and visually inspected 375/440 px screenshots.
+- The real Chrome extension smoke suite could not execute because this environment's headless shell does not expose `Extensions.loadUnpacked`. Browser test assertions for actual pitch/reverb edits and dry/live switching have been added to the existing harness. Real tab capture, audio output, subjective listening, Gemini live provider calls and production deployment remain unverified for this refinement. Run the suite using a full Chrome install before release.
+
 # Public infrastructure verification
 
 December 10, 2026, Windows, Node 22 and Chrome 159.

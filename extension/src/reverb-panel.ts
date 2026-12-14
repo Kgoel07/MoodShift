@@ -16,7 +16,7 @@ export function mountReverb(root: HTMLElement, change: (patch: ReverbPatch) => v
   let sessionId: string | undefined;
   amount.max = String(effectSpecs.reverbMix.max);
   duration.min = String(reverbDuration.min); duration.max = String(reverbDuration.max); duration.step = String(reverbDuration.step);
-  for (const [key, definition] of Object.entries(reverbPresets)) preset.add(new Option(definition.label, key));
+  for (const [key, definition] of Object.entries(reverbPresets)) preset.add(new Option(definition.label.replace(/^[^\p{L}]+/u, ''), key));
   enabled.addEventListener('change', () => { editing(); change({ enabled: enabled.checked }); });
   preset.addEventListener('change', () => { editing(); change({ preset: preset.value as keyof typeof reverbPresets }); });
   amount.addEventListener('input', () => {

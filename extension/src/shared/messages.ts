@@ -7,9 +7,9 @@ import type { ControlAction } from './controls';
 import type { DisplaySettings } from './display-settings';
 
 type EffectChange = { type: 'APPLY_EFFECTS'; sessionId: string; patch: EffectPatch; baseRevision?: number;
-  reverb?: ReverbSettings; tuning?: TuningSettings; restartReverbSpeed?: boolean };
-type TuningChange = { type: 'SET_TUNING'; sessionId?: string; edit: TuningEdit };
-type ReverbChange = { type: 'SET_REVERB'; sessionId: string; patch: ReverbPatch };
+  reverb?: ReverbSettings; tuning?: TuningSettings; restartReverbSpeed?: boolean; previewLive?: boolean };
+type TuningChange = { type: 'SET_TUNING'; sessionId?: string; edit: TuningEdit; previewLive?: boolean };
+type ReverbChange = { type: 'SET_REVERB'; sessionId: string; patch: ReverbPatch; previewLive?: boolean };
 type MonitorChange = { type: 'SET_MONITOR'; sessionId: string; monitor: MonitorMode; baseRevision?: number };
 
 export type WorkerCommand =

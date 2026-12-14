@@ -8,7 +8,7 @@ import type { StatusChanged } from './shared/messages';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const report = (message: string) => { find('#domain-status').textContent = message; };
-const client = new TuningClient(report);
+const client = new TuningClient(report, undefined, true);
 const plot = find('#domain-plot');
 const points = find('#domain-points');
 const chart = new EqChart(find<HTMLCanvasElement>('#domain-canvas'), false, positionPoints);

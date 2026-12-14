@@ -40,6 +40,8 @@ const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (pla
 const navigation = mountPanelTabs(chords.setPreview);
 preview.addEventListener('click', () => navigation.openLyrics(previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
+const stopLiveButton = document.querySelector<HTMLButtonElement>('#stop-live')!;
+stopLiveButton.addEventListener('click', () => stopButton.click());
 const meter = document.querySelector<HTMLMeterElement>('#meter')!;
 const segments = Array.from({ length: 30 }, () => document.createElement('span'));
 document.querySelector('#segments')!.append(...segments);
@@ -123,7 +125,7 @@ const personalization = mountPersonalization(document.querySelector<HTMLElement>
 const reverb = mountReverb(document.querySelector<HTMLElement>('#audio-effects')!, patch => {
   if (status.phase === 'capturing') void command({ type: 'SET_REVERB', sessionId: status.session.id, patch });
 }, cancelInterpretation);
-const tuning = new TuningClient(message => { feedback.textContent = message; }, cancelInterpretation);
+const tuning = new TuningClient(message => { feedback.textContent = message; }, cancelInterpretation, true);
 mountPitch(document.querySelector<HTMLElement>('#pitch-control')!, tuning);
 mountCompactEq(document.querySelector<HTMLElement>('#equalizer')!, tuning, message => { feedback.textContent = message; });
 tuning.subscribe(() => updateApply());
@@ -186,10 +188,10 @@ const sliders = effectKeys.filter(key => key !== 'reverbMix').map(key => {
 });
 
 const moodDescriptions = {
-  Dreamy: 'Soft highs, wide space',
-  Warm: 'Round lows, tape tone',
+  Dreamy: 'Soft and spacious',
+  Warm: 'Fuller, softer sound',
   Underwater: 'Muffled, distant',
-  'Bass Boost': 'Low-end punch',
+  'Bass Boost': 'Stronger bass',
   'Clear Voice': 'Lift speech clarity',
 } satisfies Record<keyof typeof presets, string>;
 const morePresets = document.querySelector('#other-presets')!;
@@ -212,8 +214,6 @@ for (const name of Object.keys(moodDescriptions) as (keyof typeof moodDescriptio
   morePresets.append(createMood());
 }
 const resetEffects = document.querySelectorAll<HTMLButtonElement>('[data-reset-effect]');
-const saveEffects = document.querySelectorAll<HTMLButtonElement>('[data-save-effect]');
-for (const button of saveEffects) button.addEventListener('click', navigation.openPresetEditor);
 for (const button of resetEffects) {
   const group = button.dataset.resetEffect!;
   if (group === 'pitch') continue;
@@ -257,7 +257,7 @@ function showApplied(capture: CaptureStatus): void {
   const signature = JSON.stringify(chips);
   if (chipSignature === signature) return;
   chipSignature = signature;
-  chipHint.textContent = chips.length ? 'Tap a chip to fine-tune it. Every change lands here, so nothing hides in folders.'
+  chipHint.textContent = chips.length ? 'Tap an active effect to fine-tune it.'
     : 'Choose a mood or adjust an effect to get started.';
   chipList.replaceChildren(...chips.map(({ label, value, group, target, bypassed }) => {
     const button = document.createElement('button');
@@ -335,14 +335,18 @@ function render(next: CaptureStatus): void {
   lyrics.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
   updateApply();
   stopButton.disabled = next.phase !== 'capturing' || stopping;
+  stopLiveButton.disabled = stopButton.disabled;
   const enabled = !stopButton.disabled && !presetApplying;
   resetEffectsButton.disabled = !enabled;
   reverb.render(next, enabled);
   for (const fields of Object.values(fieldsets)) fields.disabled = !enabled;
-  for (const button of saveEffects) button.disabled = !enabled;
   for (const button of resetEffects) if (button.id !== 'pitch-reset') button.disabled = !enabled;
   showApplied(next);
   paintMoods();
+  document.querySelector('#monitor-help')!.textContent = next.phase !== 'capturing'
+    ? 'Start music and click MoodShift on that tab.'
+    : next.monitor === 'original' ? 'Original audio · change an effect to hear the live mix.'
+      : 'Live mix · hear your changes as you make them.';
   for (const button of monitorButtons) {
     button.disabled = !enabled;
     button.setAttribute('aria-pressed', String(button.dataset.mode === (next.phase === 'capturing' ? next.monitor : 'modified')));
@@ -403,7 +407,8 @@ async function command(message: Extract<WorkerCommand, { type: 'APPLY_EFFECTS' |
   refreshId++;
   if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_REVERB') feedback.textContent = 'Applying…';
   try {
-    const reply = await toWorker(message);
+    const reply = await toWorker(message.type === 'APPLY_EFFECTS' || message.type === 'SET_REVERB'
+      ? { ...message, previewLive: true } : message);
     if (id !== commandId) return;
     if (!reply.ok) throw new Error(reply.message);
     refreshId++;

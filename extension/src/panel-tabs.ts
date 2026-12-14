@@ -35,12 +35,22 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
   const scrollPositions = new Map<string, number>();
   let page = 'page-listen';
   let effect = 'shape-tone';
-  const primary = tabs(document.querySelector('#primary-nav')!, id => {
-    if (id !== page) {
-      scrollPositions.set(page, scroll.scrollTop);
-      page = id;
-      scroll.scrollTop = scrollPositions.get(id) ?? 0;
+  const heroControls = [
+    { node: document.getElementById('settings-pitch')!, home: document.getElementById('home-pitch')!, effects: document.getElementById('effect-content-pitch')! },
+    { node: document.getElementById('settings-reverb')!, home: document.getElementById('home-reverb')!, effects: document.getElementById('effect-content-space')! },
+  ];
+  function placeHeroControls(showEffects: boolean): void {
+    for (const { node, home, effects } of heroControls) {
+      const target = showEffects ? effects : home;
+      if (node.parentElement !== target) target.prepend(node);
     }
+  }
+  const primary = tabs(document.querySelector('#primary-nav')!, id => {
+    const changed = id !== page;
+    if (changed) scrollPositions.set(page, scroll.scrollTop);
+    page = id;
+    placeHeroControls(id === 'page-shape');
+    if (changed) scroll.scrollTop = scrollPositions.get(id) ?? 0;
     localStorage.setItem(pageKey, id);
     onView(id === 'page-listen');
   });
@@ -70,8 +80,7 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
       lyrics.select(destination);
     }
   });
-  return {
-    openEffect(name: string, target?: string) {
+  function openEffect(name: string, target?: string) {
       primary.select('page-shape');
       shape.select('shape-' + name);
       const control = target ? document.getElementById(target) : undefined;
@@ -81,16 +90,15 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
         control.scrollIntoView({ block: 'nearest' });
         control.focus({ preventScroll: true });
       } else document.getElementById('effect-tab-' + name)?.focus();
-    },
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-effect]')) {
+    button.addEventListener('click', () => openEffect(button.dataset.openEffect!));
+  }
+  return {
+    openEffect,
     openLyrics(showChords: boolean) {
       primary.select('page-lyrics');
       lyrics.select(showChords ? 'view-chords' : 'view-words', true);
-    },
-    openPresetEditor() {
-      primary.select('page-presets');
-      const name = document.getElementById('saved-preset-name')!;
-      name.scrollIntoView({ block: 'nearest' });
-      name.focus();
     },
   };
 }

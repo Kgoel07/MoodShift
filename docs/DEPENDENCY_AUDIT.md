@@ -197,3 +197,7 @@ LRCLIB and Gemini are network services with separate terms and rights considerat
 | `why-is-node-running` | 3.2.1 | MIT | Development |
 | `wrappy` | 1.0.2 | ISC | Backend |
 | `zod` | 4.6.7 | MIT | Backend |
+
+## Locally bundled interface font
+
+IBM Plex Sans Latin variable WOFF2 from `@fontsource-variable/ibm-plex-sans@5.3.1`, distributed under SIL OFL 1.1. The original font file is packaged locally with its complete notice in THIRD_PARTY_LICENSES.txt; no network requests or additional host permissions. System fonts supply other scripts.

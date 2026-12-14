@@ -105,11 +105,18 @@ async function stop(sessionId: string): Promise<CaptureStatus> {
 
 type AudioEdit = Extract<AudioCommand, { type: 'APPLY_EFFECTS' | 'SET_TUNING' | 'SET_MONITOR' | 'SET_REVERB' }>;
 async function updateAudio(message: AudioEdit): Promise<Reply> {
-  const reply = await toAudio(message);
+  let reply = await toAudio(message);
   if (reply.ok) {
     try {
       if (reply.status.tuning && (message.type === 'SET_TUNING' || (message.type === 'APPLY_EFFECTS' && message.tuning))) {
         await chrome.storage.local.set({ [tuningKey]: reply.status.tuning });
+      }
+      // A manual edit auditions its acknowledged settings. Explicit A/B and saved
+      // preset/AI monitor choices still use their existing behavior.
+      if (message.type !== 'SET_MONITOR' && message.previewLive && reply.status.phase === 'capturing'
+        && reply.status.session.id === message.sessionId && reply.status.monitor === 'original') {
+        reply = await toAudio({ type: 'SET_MONITOR', sessionId: reply.status.session.id,
+          monitor: 'modified', baseRevision: reply.status.revision });
       }
     } finally { statusChanged(); }
   }

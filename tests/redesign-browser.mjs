@@ -37,6 +37,13 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   };
 
   await click('#nav-listen');
+  assert.ok(await query("Boolean(document.querySelector('#home-pitch #pitch-value')?.getClientRects().length && document.querySelector('#home-reverb #effect-reverbMix')?.getClientRects().length)"));
+  assert.equal(await query("document.querySelectorAll('#pitch-value').length + document.querySelectorAll('#effect-reverbMix').length"), 2);
+  assert.equal(await query("document.querySelectorAll('[data-save-effect]').length"), 0);
+  assert.ok(await query("document.fonts.ready.then(() => document.fonts.check('14px IBM Plex Sans'))"));
+  await click('#quick-eq');
+  assert.equal(await query("document.querySelector('#effect-tab-tone').getAttribute('aria-selected')"), 'true');
+  await click('#nav-listen');
   const promptStyle = await query(`(() => {
     const prompt = document.querySelector('#prompt');
     const read = () => getComputedStyle(prompt, '::placeholder').color;
@@ -93,6 +100,23 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   await until(status, s => s.monitor === 'modified', 'Modified monitor');
   assert.equal((await status()).session.id, state.session.id);
 
+  // A real Live Mix control edit returns from dry comparison without saving.
+  await click('[data-mode=original]');
+  await until(status, s => s.monitor === 'original', 'Dry comparison remains available');
+  await change('#pitch-value', -2);
+  await until(status, s => s.monitor === 'modified' && s.tuning.pitch.semitones === -2, 'Live pitch auditions immediately');
+  await click('[data-mode=original]');
+  await until(status, s => s.monitor === 'original', 'Dry comparison after pitch');
+  await change('#effect-reverbMix', 0.2);
+  await until(status, s => s.monitor === 'modified' && s.effects.reverbMix === 0.2, 'Live reverb auditions immediately');
+  await click('#nav-shape');
+  await click('#effect-tab-pitch');
+  assert.equal(await query("document.querySelector('#shape-pitch #pitch-value').value"), '-2');
+  await click('#nav-listen');
+  assert.equal(await query("document.querySelector('#home-pitch #pitch-value').value"), '-2');
+  await click('#pitch-reset');
+  await until(status, s => s.tuning.pitch.semitones === 0, 'Reset visible on home');
+  
   for (const width of [320, 360, 400, 500, 375]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 834, deviceScaleFactor: 1, mobile: false }, panel);
     for (const page of ['listen', 'shape', 'lyrics', 'presets']) {

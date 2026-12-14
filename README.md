@@ -15,8 +15,8 @@ Use the shared developer cloud build for branch switching. Build the submission 
 
 ## Side panel navigation
 
-- **Listen** shows the live input meter, four moods, the Gemini command card, Now Applied and a playback preview. Select an effect chip to adjust it. Choose **Original** for the raw capture or **Modified** for the configured mix.
-- **Shape** contains Tone, Space, Pitch and Grit. Reset one category at a time, open a setting from Now Applied, or save the complete mix in Presets.
+- **Listen** starts with live Pitch and Reverb controls, a direct Equalizer shortcut, one-tap moods, Gemini commands, active effects and a playback preview. Choose **Original** to compare the dry capture or **Live mix** to hear the processed sound. Changing a manual effect returns to Live mix automatically. Stop is available in the header.
+- **Effects** organizes EQ and tone, reverb and echo, pitch, and texture controls. The same pitch and reverb controls move between Listen and Effects, retaining their live values. Saving the mix is optional and is only offered in Presets.
 - **Lyrics** includes synchronized lyrics and a **Chords** view for locally estimated chords and instrument diagrams.
 - **Presets** contains built-in moods and saved configurations. Select a preset to apply it or manage its name, settings and description.
 - The header menu opens **Settings**, with **Stop processing** and Sound Preferences.

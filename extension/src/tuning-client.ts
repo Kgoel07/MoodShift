@@ -21,7 +21,7 @@ export class TuningClient {
   private loaded = false;
   private request = 0;
 
-  constructor(private readonly report: (message: string) => void, private readonly editing = () => {}) {}
+  constructor(private readonly report: (message: string) => void, private readonly editing = () => {}, private readonly previewLive = false) {}
 
   get busy(): boolean { return Boolean(this.queue.length || this.inFlight); }
 
@@ -92,7 +92,7 @@ export class TuningClient {
       this.inFlight = pending;
       let acknowledged: CaptureStatus | undefined;
       try {
-        const reply = await toWorker({ type: 'SET_TUNING', sessionId: pending.sessionId, edit: pending.action });
+        const reply = await toWorker({ type: 'SET_TUNING', sessionId: pending.sessionId, edit: pending.action, previewLive: this.previewLive });
         if (!reply.ok) throw new Error(reply.message);
         acknowledged = reply.status;
       } catch (error) {
