@@ -20,7 +20,14 @@ const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undef
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
 const recording = process.env.MOODSHIFT_RECORDING_TEST === '1' ? recordingFixture() : undefined;
+const pitchOnly = process.argv.includes('--pitch-only');
+const pitchModule = pitchOnly ? await readFile(resolve(extensionPath, 'pitch-processor.mjs')) : null;
 const fixture = createServer((req, res) => {
+  if (pitchOnly && req.url === '/pitch-processor.mjs') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript' });
+    res.end(pitchModule);
+    return;
+  }
   if (recording && recording(req, res)) return;
   if (commands && commands(req, res)) return;
   if (tuning && req.url === '/tuning') {
@@ -94,7 +101,7 @@ function send(method, params = {}, sessionId) {
     const timer = setTimeout(() => {
       requests.delete(id);
       reject(new Error('CDP timeout: ' + method));
-    }, 8000);
+    }, pitchOnly ? 30000 : 8000);
     requests.set(id, msg => {
       clearTimeout(timer);
       requests.delete(id);
@@ -145,6 +152,21 @@ async function until(read, accept, label, attempts = 24) {
 
 try {
   console.log((await send('Browser.getVersion')).product);
+  if (pitchOnly) {
+    await checkPitchCore({ send, attach, evaluate, until, origin: url });
+  } else await checkExtension();
+} finally {
+  await send('Browser.close').catch(() => undefined);
+  chrome.kill();
+  await chromeExited;
+  fixture.closeAllConnections();
+  await new Promise(resolve => fixture.close(resolve));
+  if (dirname(profile) === testDir) {
+    await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
+  }
+}
+
+async function checkExtension() {
   if (process.env.MOODSHIFT_EXTENSION_PATH) extensionPath = resolve(process.env.MOODSHIFT_EXTENSION_PATH);
   const { id } = await send('Extensions.loadUnpacked', { path: extensionPath });
   const origin = 'chrome-extension://' + id;
@@ -737,14 +759,4 @@ try {
     await verifyRestoredTuning();
   }
   }
-} finally {
-  await send('Browser.close').catch(() => undefined);
-  chrome.kill();
-  await chromeExited;
-  fixture.closeAllConnections();
-  await new Promise(resolve => fixture.close(resolve));
-  if (dirname(profile) === testDir) {
-    await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
-  }
 }
-

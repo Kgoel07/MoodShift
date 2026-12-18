@@ -1,3 +1,22 @@
+## Pitch quality · 0.1.3
+
+Tested with the packaged Signalsmith Stretch 1.3.2 worklet in Chromium 156. The synthetic stereo fixture contains identical channels with a vibrato harmonic series, a chord and short drum attacks. Each profile ran at 44.1 and 48 kHz across ±0.5 and every nonzero integer shift through ±6. Values below are the largest absolute RMS change from the dry fixture during a latency-aligned one-second interval and the highest sample peak in that interval, before the output compressor.
+
+| Window / interval | Formant compensation | Latency | Worst RMS change | Peak |
+| --- | --- | ---: | ---: | ---: |
+| 80 / 20 ms | On | 100 ms | 7.19 dB | 0.878 |
+| 80 / 20 ms | Off | 100 ms | 1.45 dB | 0.913 |
+| 100 / 15 ms | Off | 115 ms | 0.55 dB | 0.893 |
+| 120 / 15 ms | Off | 135 ms | 0.50 dB | 0.952 |
+| 120 / 10 ms | Off | 130 ms | 0.66 dB | 0.869 |
+
+Selected 100 / 15 ms for lower latency than the 120 ms profiles and a smaller level change than either 80 ms profile. The fixture stayed within 1 dB without adding makeup gain. The existing output compressor reacts faster during active pitch processing. Neither measurement guarantees peak containment on arbitrary material.
+
+- **PASS** — Standalone Chromium DSP suite. 12 separate stereo tone renders at ±0.5, ±3 and ±6 stayed within 8 cents of target, duration and onset checks passed, and zero pitch with flat EQ was sample-exact. All 28 mixed-signal renders passed RMS, peak and minimum 20 ms power checks.
+- **PASS** — Real-time generated oscillator through the audio engine. Observed intermediate steps from −6 to +6, rapid reversal with bass boost and reverb, settling at +3.2, and cancellation during a glide with dry bypass and worklet detachment.
+- **PASS** — TypeScript, 138 unit tests, development and developer cloud builds, isolated public fixture build and test ZIP, loopback proxy health.
+- **NOT RUN** — Subjective music listening, full Chrome extension capture, sustained CPU stress, YouTube and Spotify on this build. The managed browser disallows unpacked extensions. The standalone suite runs the DSP on localhost.
+
 ## Live mixer integration · 0.1.2
 
 - Automated checks passed for TypeScript, 138 tests, the local server health endpoint and development, developer cloud and public fixture builds. The test package uses an example API origin and is for QA only.

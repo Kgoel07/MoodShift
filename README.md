@@ -29,7 +29,7 @@ The mixer uses locally packaged Space Grotesk for headings and DM Sans for contr
 
 ## Audio controls
 
-- **Pitch Control** uses the packaged Signalsmith Stretch worklet and changes pitch by up to ±6 semitones in 0.1-semitone steps. Zero takes the dry path.
+- **Pitch Control** uses the packaged Signalsmith Stretch worklet and changes pitch by up to ±6 semitones in 0.1-semitone steps. Zero takes the dry path. While dragging across zero, the slider stays on the processed path until release. The stereo pitch processor uses a 100 ms analysis window and a 15 ms interval, adding about 115 ms of latency. It shifts the full mix without vocal formant correction, so larger shifts can change the character of voices.
 - **Equalizer** has six bands, built-in and custom EQ presets, and a detailed **Domain Expansion** graph for custom frequency, gain, and bandwidth points.
 - **Reverb** includes Dreamy Reverb, Concert Hall, and Slowed + Reverb, with amount and duration controls. Slowed + Reverb can change supported YouTube watch playback to 85% of the previous speed and restores it when disabled or when you stop capture. [Reverb guide](docs/REVERB_AUDIO_EFFECTS.md)
 - **Audio Controls** includes bass, treble, high-pass and low-pass filters, echo, distortion, and gain. **Original** bypasses all effects and restores the player’s original speed. **Modified** restores the configured mix.
@@ -83,3 +83,9 @@ Run these from the repository root. Each command clears only its own output.
 | `npm run build:extension:public` | `extension/dist-public` | `chrome-store-release` |
 
 Use the same absolute `dist-cloud` path across branch switches and reload the unpacked extension in Chrome. Set `DEV_API_BASE_URL` for either developer build and `PUBLIC_API_BASE_URL` for the public build. The local build uses the loopback proxy. Legacy `npm run build:extension` runs the local build and `-- --mode production` selects the developer cloud build. [Vercel setup and packaging](docs/DEPLOY_VERCEL.md)
+
+### Pitch quality checks
+
+After building the extension, run `node tests/chrome-smoke.mjs --pitch-only`. Set `MOODSHIFT_CHROME_PATH` to the Chrome executable if outside the default Windows installation. This uses a loopback page and generated audio, requires no account or API key, and does not load the unpacked extension. It checks stereo pitch accuracy, level stability, bypass, retargeting during a glide and return to dry audio. For the full capture suite, use `MOODSHIFT_TUNING_TEST=1` in the environment and omit `--pitch-only`.
+
+For listening checks, use the same passage at matched volume in Original and Live mix. Try ±1, ±3 and ±6 on vocals, cymbals, overlapping chords and deep bass. Listen for flutter on sustained notes, smeared attacks and dropouts. Sweep through zero, release at zero and confirm the original pitch returns. Repeat with bass and reverb enabled, and skip tracks to verify reset.

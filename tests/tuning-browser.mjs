@@ -1,3 +1,4 @@
+import { measurePitch, sweepPitch } from './pitch-quality.mjs';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -5,7 +6,10 @@ import { build } from 'esbuild';
 
 export async function checkPitchCore({ send, attach, evaluate, until, origin }) {
   const script = (await build({ stdin: { resolveDir: process.cwd(), contents: `
-    export { loadStretch, PitchStage } from './extension/src/pitch-stage';
+    export { AudioEngine } from './extension/src/audio-engine';
+    export { neutralEffects } from './extension/src/shared/effects';
+    export { defaultTuning } from './extension/src/shared/tuning';
+    export { loadStretch, PitchStage, musicProfile } from './extension/src/pitch-stage';
     export { EqualizerStage } from './extension/src/equalizer-stage';
     export { equalizerResponse, effectiveFrequency } from './extension/src/shared/eq-response';
     export { defaultEqualizer } from './extension/src/shared/equalizer';
@@ -17,7 +21,7 @@ export async function checkPitchCore({ send, attach, evaluate, until, origin }) 
     await evaluate(page, `${script}\nwindow.TuningDSP = TuningDSP;`);
     const { pitch, equalizer, bypassPeakError } = await evaluate(page, `(async () => {
       const { loadStretch, PitchStage, EqualizerStage, equalizerResponse, effectiveFrequency, defaultEqualizer } = TuningDSP;
-      const processorUrl = chrome.runtime.getURL('pitch-processor.mjs');
+      const processorUrl = new URL('pitch-processor.mjs', location.href).href;
       function dominantFrequency(samples, rate, expected) {
         // Goertzel uses the strongest tone even when the signal has sidebands.
         let bestFrequency = 0, bestEnergy = 0;
@@ -51,7 +55,7 @@ export async function checkPitchCore({ send, attach, evaluate, until, origin }) 
         const source = context.createBufferSource(); source.buffer = buffer;
         source.connect(node).connect(context.destination);
         source.start();
-        await node.schedule({ active: true, semitones, formantCompensation: true });
+        await node.schedule({ active: true, semitones, formantCompensation: TuningDSP.musicProfile.formantCompensation });
         const output = await context.startRendering();
         node.port.close();
         const measured = [440, 660].map((frequency, channel) => {
@@ -137,11 +141,11 @@ export async function checkPitchCore({ send, attach, evaluate, until, origin }) 
       const equalizer = [];
       for (const rate of [44100, 48000]) {
         equalizer.push({ rate, maxErrorDb: compareEq(rate), renderedErrorDb: await renderEq(rate) });
-        for (const semitones of [-3, 3]) pitch.push(await render(rate, semitones));
+        for (const semitones of [-6, -3, -0.5, 0.5, 3, 6]) pitch.push(await render(rate, semitones));
       }
       return { pitch, equalizer, bypassPeakError };
     })()`);
-    console.log('Chrome stereo pitch frequencies, duration, and latency:', JSON.stringify(pitch));
+    console.log('Stereo pitch renders:', pitch.length);
     for (const { semitones, latency, measured, error } of pitch) {
       assert.equal(error, false);
       measured.forEach(({ frequency, onset, duration, finite }, channel) => {
@@ -152,6 +156,21 @@ export async function checkPitchCore({ send, attach, evaluate, until, origin }) 
         assert.ok(Math.abs(onset - 0.2 - latency) < 0.035, `Observed vs reported pitch latency: ${onset - 0.2} vs ${latency}`);
       });
     }
+    const rows = await evaluate(page, `(${measurePitch})(new URL('pitch-processor.mjs', location.href).href, TuningDSP.musicProfile)`);
+    console.table(rows);
+    for (const row of rows) {
+      assert.ok(row.minDb >= -1 && row.maxDb <= 1, 'Mixed signal RMS changed by more than 1 dB');
+      assert.ok(row.peak < 1 && row.floor > 0.001, 'Non-finite sample, overload or dropout');
+      assert.ok(Math.abs(row.latency - 0.115) < 0.0001);
+    }
+    const sweep = await evaluate(page, `(${sweepPitch})()`);
+    console.log('Live pitch sweep', sweep);
+    assert.ok(sweep.path.some(value => value > -6 && value < 6));
+    assert.equal(sweep.path.at(-1), 6);
+    assert.equal(sweep.settled, 3.2);
+    assert.ok(sweep.peak < 1 && sweep.floor > 0.001);
+    assert.equal(sweep.phase, 'bypass');
+    assert.equal(sweep.attached, false);
     assert.equal(bypassPeakError, 0, 'Zero-pitch, zero-gain EQ should be sample-exact');
     console.log('Chrome equalizer maximum response error:', JSON.stringify(equalizer));
     equalizer.forEach(({ maxErrorDb, renderedErrorDb }) => {
@@ -288,7 +307,7 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
     await change(view, '#pitch-value', semitones);
     const current = await until(state, s => s.tuning.pitch.semitones === semitones
       && s.audioTiming.pitch.phase === 'active', 'Pitch ACK');
-    assert.equal(current.audioTiming.pitch.latencySeconds, 0.1);
+    assert.ok(Math.abs(current.audioTiming.pitch.latencySeconds - 0.115) < 0.0001);
     return until(measure, signal => toneMatches(signal, semitones), 'Live shifted stereo frequencies');
   };
   const up = await setPitch(3);
@@ -488,7 +507,7 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   await click(view, '#eq-enabled');
   await click(view, '#pitch-enabled');
   assert.equal((await command('SET_MONITOR', { monitor: 'modified' })).ok, true);
-  await after(s => s.tuning.pitch.enabled && s.tuning.eq.enabled && Math.abs(s.audioTiming.processingSeconds - 0.106) < 1e-9, 'Processing restored');
+  await after(s => s.tuning.pitch.enabled && s.tuning.eq.enabled && Math.abs(s.audioTiming.processingSeconds - 0.121) < 0.0001, 'Processing restored');
   await evaluate(page, "document.querySelector('audio').pause()");
   await until(state, s => s.features.isSilent, 'Audio paused');
   await until(measure, signal => signal.every(ch => ch.rms < 0.0001), 'Output silent after pause');

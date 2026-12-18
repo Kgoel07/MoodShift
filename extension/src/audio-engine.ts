@@ -21,7 +21,13 @@ export class AudioEngine {
   private readonly pitchOut = this.gain(1);
   readonly equalizerOutput = this.gain(1);
   private readonly pitch = new PitchStage(this.context, this.processed, this.pitchOut,
-    chrome.runtime.getURL('pitch-processor.mjs'), this.onTimingChange);
+    chrome.runtime.getURL('pitch-processor.mjs'), () => {
+      // Catch shifted transients earlier without boosting the entire mix or
+      // changing the dry route. Keep the existing compressor and its latency.
+      const active = this.pitch.status.phase === 'active';
+      this.limiter.attack.setTargetAtTime(active ? 0.001 : 0.003, this.context.currentTime, 0.005);
+      this.onTimingChange();
+    });
   private readonly equalizer = new EqualizerStage(this.context, this.pitchOut, this.equalizerOutput);
   private readonly reverb = new LocalReverb(this.context, this.equalizerOutput, this.limiter);
   private tuning?: TuningSettings;

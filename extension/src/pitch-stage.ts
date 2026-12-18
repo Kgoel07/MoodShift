@@ -18,6 +18,10 @@ function withDeadline<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
+// A full stereo mix has no single vocal tract. Tracking one formant envelope
+// across all instruments can suppress harmonics and cause large level changes.
+export const musicProfile = { blockMs: 100, intervalMs: 15, formantCompensation: false } as const;
+
 export async function loadStretch(context: BaseAudioContext, url: string): Promise<{ node: StretchNode; latency: number }> {
   const { default: factory } = await import(url) as { default: StretchFactory };
   // The shipped module also registers the worklet. Use a packaged URL so MV3 needs no blob scripts.
@@ -32,7 +36,7 @@ export async function loadStretch(context: BaseAudioContext, url: string): Promi
     throw error;
   }
   try {
-    await withDeadline(node.configure({ blockMs: 80, intervalMs: 20, splitComputation: true }));
+    await withDeadline(node.configure({ blockMs: musicProfile.blockMs, intervalMs: musicProfile.intervalMs, splitComputation: true }));
     const latency = await withDeadline(node.latency());
     if (!Number.isFinite(latency) || latency <= 0 || latency > 0.25) throw new Error('Invalid pitch latency.');
     return { node, latency };
@@ -56,6 +60,8 @@ export class PitchStage {
   private attached = false;
   private working = false;
   private disposed = false;
+  private glideTimer?: ReturnType<typeof setTimeout>;
+  private resumeGlide?: () => void;
   private detachTimer?: ReturnType<typeof setTimeout>;
   private warmTimer?: ReturnType<typeof setTimeout>;
   private resumeWarm?: () => void;
@@ -73,6 +79,7 @@ export class PitchStage {
     const target = settings.enabled ? settings.semitones : 0;
     if (target === this.target && this.state.phase !== 'unavailable') return;
     this.target = target;
+    this.cancelGlide();
     if (target === 0) {
       this.finishWarmup();
       this.bypass();
@@ -87,6 +94,32 @@ export class PitchStage {
     if (phase === this.state.phase) return;
     this.state = { phase, latencySeconds: phase === 'active' ? this.delay : 0 };
     this.onChange();
+  }
+
+  private cancelGlide(): void {
+    clearTimeout(this.glideTimer);
+    this.resumeGlide?.();
+    this.resumeGlide = undefined;
+  }
+
+  // The worklet accepts discrete shifts. Only glide while audible, and never
+  // enqueue a train of stale targets when a gesture changes direction.
+  private async glide(node: StretchNode, target: number): Promise<void> {
+    const from = this.applied;
+    const steps = this.state.phase === 'active' && Math.abs(target - from) > 0.2 ? 5 : 1;
+    for (let i = 1; i <= steps; i++) {
+      if (i > 1) {
+        await new Promise<void>(resolve => {
+          this.resumeGlide = resolve;
+          this.glideTimer = setTimeout(() => this.cancelGlide(), musicProfile.intervalMs);
+        });
+      }
+      if (this.disposed || this.processor !== node || this.target !== target || !this.attached) return;
+      const semitones = i === steps ? target : from + (target - from) * i / steps;
+      await withDeadline(node.schedule({ active: true, semitones, formantCompensation: musicProfile.formantCompensation }));
+      if (this.processor !== node || !this.attached) return;
+      this.applied = semitones;
+    }
   }
 
   private async applyLatest(): Promise<void> {
@@ -110,14 +143,15 @@ export class PitchStage {
         }
         const target = this.target;
         if (target !== this.applied || this.warmUntil === 0) {
-          await withDeadline(node.schedule({ active: true, semitones: target, formantCompensation: true }));
-          this.applied = target;
+          await this.glide(node, target);
+          if (this.disposed || this.processor !== node || !this.target) break;
+          if (this.target !== target || !this.attached || this.applied !== target) continue;
           if (this.warmUntil === 0) this.warmUntil = this.context.currentTime + this.delay + 0.02;
         }
         await this.warmup();
         if (!this.target || this.disposed || this.processor !== node) break;
         if (this.target !== target || !this.attached) continue;
-        this.fade(true);
+        if (this.state.phase !== 'active') this.fade(true);
         this.changeState('active');
         break;
       }
@@ -173,6 +207,7 @@ export class PitchStage {
   private fail(error: unknown): void {
     console.warn('MoodShift pitch processor failed', error);
     this.finishWarmup();
+    this.cancelGlide();
     clearTimeout(this.detachTimer);
     this.fade(false);
     this.detach();
@@ -184,6 +219,7 @@ export class PitchStage {
   close(): void {
     this.disposed = true;
     this.finishWarmup();
+    this.cancelGlide();
     clearTimeout(this.detachTimer);
     this.detach();
     this.processor?.port.close();

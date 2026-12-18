@@ -16,7 +16,17 @@ export function mountPitch(root: HTMLElement, client: TuningClient): void {
   slider.max = String(pitchRange.max);
   slider.step = String(pitchRange.step);
   enabled.addEventListener('change', () => client.edit({ kind: 'pitch', patch: { enabled: enabled.checked } }));
-  slider.addEventListener('input', () => client.edit({ kind: 'pitch', patch: { enabled: true, semitones: slider.valueAsNumber } }, true));
+  slider.addEventListener('input', () => {
+    // Crossing zero while dragging should not switch between paths 115 ms
+    // apart. The change event still commits exact zero on release.
+    if (slider.valueAsNumber === 0) {
+      paintRange(slider);
+      value.value = '0 st';
+      slider.setAttribute('aria-valuetext', '0 semitones');
+      return;
+    }
+    client.edit({ kind: 'pitch', patch: { enabled: true, semitones: slider.valueAsNumber } }, true);
+  });
   slider.addEventListener('change', () => client.edit({ kind: 'pitch', patch: { enabled: true, semitones: slider.valueAsNumber } }));
   reset.addEventListener('click', () => client.edit({ kind: 'pitch', patch: { semitones: 0 } }));
 
