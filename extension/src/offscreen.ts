@@ -246,6 +246,15 @@ function resetStem(capture: LiveCapture, message?: string): void {
   statusChanged();
 }
 
+async function resetMedia(capture: LiveCapture): Promise<void> {
+  capture.session.mediaRevision = (capture.session.mediaRevision ?? 0) + 1;
+  capture.tuning = defaultTuning();
+  capture.engine!.setTuning(capture.tuning);
+  if (capture.stem.phase !== 'idle') resetStem(capture);
+  await applyReverb(capture, defaultReverb, { ...neutralEffects });
+  statusChanged();
+}
+
 async function selectStem(message: Extract<AudioMessage, { type: 'SET_STEM' }>): Promise<Reply> {
   const capture = live;
   const engine = capture?.engine;
@@ -335,13 +344,21 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
       if (!capture?.engine || capture.session.id !== message.sessionId) {
         return { ok: false, message: 'The selected tab changed. Try again on the current source.' };
       }
-      if (message.type === 'MEDIA_CHANGED') {
-        capture.tuning = defaultTuning();
-        capture.engine.setTuning(capture.tuning);
-        if (capture.stem.phase !== 'idle') resetStem(capture);
-        await applyReverb(capture, defaultReverb, { ...neutralEffects });
-        statusChanged();
-      } else if (message.type === 'SET_TUNING') {
+      // Tab updates are an independent fallback when the page watcher is unavailable.
+      // Coalesce reports of the same YouTube transition from both event sources.
+      if (message.type === 'MEDIA_CHANGED' || message.type === 'UPDATE_TAB') {
+        const previous = capture.session.videoKey;
+        const videoChanged = message.videoKey !== undefined && message.videoKey !== previous;
+        if (message.videoKey !== undefined) capture.session.videoKey = message.videoKey;
+        const spotifyChanged = message.type === 'UPDATE_TAB' && capture.session.platform === 'spotify'
+          && message.title && message.title !== capture.session.title
+          && !/^Spotify(?: – Web Player.*)?$/i.test(message.title);
+        if ((message.type === 'MEDIA_CHANGED' && !message.videoKey) || videoChanged || spotifyChanged) {
+          await resetMedia(capture);
+        }
+      }
+      if (message.type === 'MEDIA_CHANGED') return { ok: true, status: read() };
+      if (message.type === 'SET_TUNING') {
         const tuning = changeTuning(capture.tuning, message.edit);
         capture.tuning = tuning;
         capture.revision++;

@@ -12,9 +12,12 @@ export function watchMedia(sessionId: string): void {
   let advertising = false;
   let initialized = false;
 
-  function reset(): void {
-    void chrome.runtime.sendMessage({ target: 'worker', type: 'MEDIA_CHANGED', sessionId })
-      .then(reply => { if (!reply?.ok) stop(); }, stop);
+  function reset(videoKey?: string): void {
+    void chrome.runtime.sendMessage({ target: 'worker', type: 'MEDIA_CHANGED', sessionId, videoKey })
+      .then(reply => { if (reply?.ok === false) stop(); }, () => {
+        // A transient worker disconnect must not disable all subsequent track changes.
+        if (!chrome.runtime?.id) stop();
+      });
   }
 
   function identity(): string {
@@ -46,11 +49,13 @@ export function watchMedia(sessionId: string): void {
       || spotify && (document.querySelector('[data-testid="ad-container"], [data-testid="ad-slot-now-playing"]')
         || /^(advertisement|spotify ad)$/i.test(document.title.trim())));
     const next = identity();
-    const changed = initialized && (ad !== advertising || (next && previous && previous !== next));
+    const adChanged = initialized && ad !== advertising;
+    const changed = next && previous && previous !== next;
     initialized = true;
     advertising = ad;
     if (next) previous = next;
-    if (ended || changed) reset();
+    if (ended || adChanged) reset();
+    else if (changed) reset(youtube ? next : undefined);
   }
 
   const observer = new MutationObserver(() => sample());

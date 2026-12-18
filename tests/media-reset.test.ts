@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { videoKey } from '../extension/src/shared/track';
 import { neutralEffects } from '../extension/src/shared/effects';
 import { defaultTuning } from '../extension/src/shared/tuning';
 import type { Reply } from '../extension/src/shared/messages';
@@ -27,7 +28,7 @@ it('clears live DSP and speed without replacing capture, and rejects stale messa
   const tuning = defaultTuning();
   tuning.pitch = { enabled: true, semitones: 3 };
   tuning.eq.enabled = false;
-  expect((await request('START', { session: { id: 'live', tabId: 12 }, tuning })).ok).toBe(true);
+  expect((await request('START', { session: { id: 'live', tabId: 12, platform: 'youtube', videoKey: 'first' }, tuning })).ok).toBe(true);
   await request('APPLY_EFFECTS', { patch: { bassDb: 5, distortion: 0.2 } });
   const mix = await request('SET_REVERB', { patch: { preset: 'slowed' } });
   if (!mix.ok || mix.status.phase !== 'capturing') throw Error('Mix failed');
@@ -41,6 +42,29 @@ it('clears live DSP and speed without replacing capture, and rejects stale messa
   expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'SYNC_REVERB_RATE', enabled: false }));
   expect(track.stop).not.toHaveBeenCalled();
   expect((await request('APPLY_EFFECTS', { baseRevision: mix.status.revision, patch: { bassDb: 6 } })).ok).toBe(false);
+  // Browser-only navigation must work without the content script. A delayed
+  // duplicate from the watcher must preserve edits made on the second song.
+  const bass = () => request('APPLY_EFFECTS', { patch: { bassDb: 5 } });
+  const update = (url: string) => request('UPDATE_TAB', { videoKey: videoKey(url) });
+  await bass();
+  expect(await update('https://www.youtube.com/watch?v=first&t=20')).toMatchObject({
+    status: { effects: { bassDb: 5 } },
+  });
+  expect(await update('https://www.youtube.com/watch?v=second&list=queue')).toMatchObject({
+    status: { effects: neutralEffects, session: { mediaRevision: 2 } },
+  });
+  await bass();
+  expect(await request('MEDIA_CHANGED', { videoKey: 'second' })).toMatchObject({
+    status: { effects: { bassDb: 5 }, session: { mediaRevision: 2 } },
+  });
+  expect(await request('MEDIA_CHANGED', { videoKey: 'third' })).toMatchObject({
+    status: { effects: neutralEffects, session: { mediaRevision: 3 } },
+  });
+  await request('UPDATE_TAB', { platform: 'spotify', title: 'First • Artist' });
+  await bass();
+  expect(await request('UPDATE_TAB', { title: 'Second • Artist' })).toMatchObject({
+    status: { effects: neutralEffects, session: { mediaRevision: 4 } },
+  });
   await request('STOP');
   expect(track.stop).toHaveBeenCalledOnce();
 });

@@ -16,10 +16,12 @@
     let previous;
     let advertising = false;
     let initialized = false;
-    function reset2() {
-      void chrome.runtime.sendMessage({ target: "worker", type: "MEDIA_CHANGED", sessionId }).then((reply) => {
-        if (!reply?.ok) stop2();
-      }, stop2);
+    function reset2(videoKey2) {
+      void chrome.runtime.sendMessage({ target: "worker", type: "MEDIA_CHANGED", sessionId, videoKey: videoKey2 }).then((reply) => {
+        if (reply?.ok === false) stop2();
+      }, () => {
+        if (!chrome.runtime?.id) stop2();
+      });
     }
     function identity() {
       if (youtube) {
@@ -47,11 +49,13 @@
       }
       const ad = Boolean(player?.matches(".ad-showing, .ad-interrupting") || spotify && (document.querySelector('[data-testid="ad-container"], [data-testid="ad-slot-now-playing"]') || /^(advertisement|spotify ad)$/i.test(document.title.trim())));
       const next = identity();
-      const changed = initialized && (ad !== advertising || next && previous && previous !== next);
+      const adChanged = initialized && ad !== advertising;
+      const changed = next && previous && previous !== next;
       initialized = true;
       advertising = ad;
       if (next) previous = next;
-      if (ended || changed) reset2();
+      if (ended || adChanged) reset2();
+      else if (changed) reset2(youtube ? next : void 0);
     }
     const observer = new MutationObserver(() => sample());
     function onMessage(message) {
@@ -434,6 +438,11 @@
     } catch {
     }
     return "tab";
+  }
+  function videoKey(raw) {
+    if (!raw || platformFor(raw) !== "youtube") return;
+    const url = new URL(raw);
+    return url.searchParams.get("v") || url.pathname;
   }
 
   // extension/src/shared/equalizer.ts
@@ -1300,7 +1309,8 @@
       tabId: tab.id,
       title: tab.title || "Selected tab",
       muted: tab.mutedInfo?.muted ?? false,
-      platform: platformFor(tab.url)
+      platform: platformFor(tab.url),
+      videoKey: videoKey(tab.url)
     };
     void queue(() => select(source));
   });
@@ -1320,6 +1330,7 @@
       if (loading === "complete") await attachWatch(current.session);
       const reply = await toAudio({
         type: "UPDATE_TAB",
+        videoKey: videoKey(url ?? tab.url),
         sessionId: current.session.id,
         title,
         muted: mutedInfo?.muted,
@@ -1349,7 +1360,7 @@
       void queue(async () => {
         const capture = (await chrome.storage.session.get("capture")).capture;
         if (!capture || capture.id !== message.sessionId || capture.tabId !== sender.tab?.id) return { ok: false };
-        const reply = await toAudio({ type: "MEDIA_CHANGED", sessionId: capture.id });
+        const reply = await toAudio({ type: "MEDIA_CHANGED", sessionId: capture.id, videoKey: message.videoKey });
         return { ok: reply.ok };
       }).then(sendResponse, () => sendResponse({ ok: false }));
       return true;

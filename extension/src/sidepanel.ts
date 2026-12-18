@@ -177,14 +177,16 @@ for (const button of stemButtons) {
 function render(next: CaptureStatus): void {
   const previousId = status.phase === 'capturing' ? status.session.id : undefined;
   const nextId = next.phase === 'capturing' ? next.session.id : undefined;
-  if (previousId !== nextId) {
+  const mediaChanged = previousId === nextId && status.phase === 'capturing' && next.phase === 'capturing'
+    && (next.session.mediaRevision ?? 0) > (status.session.mediaRevision ?? 0);
+  if (previousId !== nextId || mediaChanged) {
     clearEdits();
     commandId++;
     commandPending = false;
     presetApplying = false;
     cancelInterpretation();
     stopping = false;
-    feedback.textContent = '';
+    feedback.textContent = mediaChanged ? 'Playback changed. Effects reset.' : '';
   }
   status = next;
   tuning.accept(next);

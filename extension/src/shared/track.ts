@@ -21,3 +21,10 @@ export function trackTitle(title: string, platform: SourcePlatform): string {
   const suffix = ` - ${platforms[platform]}`;
   return title.endsWith(suffix) ? title.slice(0, -suffix.length).trim() || title : title;
 }
+
+// Keep the video ID in the live capture so worker restarts do not lose the baseline.
+export function videoKey(raw?: string): string | undefined {
+  if (!raw || platformFor(raw) !== 'youtube') return;
+  const url = new URL(raw);
+  return url.searchParams.get('v') || url.pathname;
+}

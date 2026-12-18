@@ -5,7 +5,7 @@ import { usesCloudStems } from './shared/deployment';
 import { cloudDemoCode } from './api-client';
 import { installLyricsLookup } from './lyrics-provider';
 import { installChordLookup } from './chords-provider';
-import { platformFor } from './shared/track';
+import { platformFor, videoKey } from './shared/track';
 import { changeTuning, readTuning, tuningKey } from './shared/tuning';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
 import { applyControls, changeDisplay, isDisplayControl, parseControlActions } from './shared/controls';
@@ -234,7 +234,7 @@ chrome.action.onClicked.addListener(tab => {
   void chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
   if (tab.id === undefined) return;
   const source = { tabId: tab.id, title: tab.title || 'Selected tab', muted: tab.mutedInfo?.muted ?? false,
-    platform: platformFor(tab.url) };
+    platform: platformFor(tab.url), videoKey: videoKey(tab.url) };
   void queue(() => select(source));
 });
 
@@ -254,7 +254,7 @@ chrome.tabs.onUpdated.addListener((tabId, { title, mutedInfo, url, status: loadi
     if (current.phase !== 'capturing' || current.session.tabId !== tabId) return;
     if (loading === 'complete') await attachWatch(current.session);
     const reply = await toAudio({
-      type: 'UPDATE_TAB', sessionId: current.session.id, title, muted: mutedInfo?.muted,
+      type: 'UPDATE_TAB', videoKey: videoKey(url ?? tab.url), sessionId: current.session.id, title, muted: mutedInfo?.muted,
       platform: url || tab.url ? platformFor(url ?? tab.url) : undefined,
     });
     if (reply.ok) {
@@ -278,7 +278,7 @@ chrome.tabCapture.onStatusChanged.addListener(({ status: captureState, tabId }) 
 });
 
 chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest | {
-  target: 'worker'; type: 'MEDIA_CHANGED'; sessionId: string;
+  target: 'worker'; type: 'MEDIA_CHANGED'; sessionId: string; videoKey?: string;
 } | {
   target: 'worker'; type: 'AUDIO_ENDED'; sessionId: string;
 } | {
@@ -290,7 +290,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest |
     void queue(async () => {
       const capture = (await chrome.storage.session.get('capture')).capture as { id: string; tabId: number } | undefined;
       if (!capture || capture.id !== message.sessionId || capture.tabId !== sender.tab?.id) return { ok: false };
-      const reply = await toAudio({ type: 'MEDIA_CHANGED', sessionId: capture.id });
+      const reply = await toAudio({ type: 'MEDIA_CHANGED', sessionId: capture.id, videoKey: message.videoKey });
       return { ok: reply.ok };
     }).then(sendResponse, () => sendResponse({ ok: false }));
     return true;

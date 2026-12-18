@@ -1,7 +1,7 @@
 ## Per-track reset branch
 
-- **PASS (automated)** — Extension build, TypeScript, 141 tests in 17 files, local server health check with AI unconfigured.
-- **PASS (automated)** — Simulated player signals cover YouTube ID changes and ad transitions, Spotify track links and ad titles, pause, seek, end, metadata and watcher cleanup. Offscreen message tests use a mocked audio graph to check neutral settings, playback rate release, stale requests and capture continuity.
+- **PASS (automated)** — Extension build, TypeScript, 142 tests in 18 files, local server health check with AI unconfigured.
+- **PASS (automated)** — Worker and offscreen tests cover captured-tab navigation without a watcher, duplicate video reports and Spotify title changes. Simulated player signals cover YouTube ID changes and ad transitions, Spotify track links and ad titles, pause, seek, end, metadata and watcher cleanup. Offscreen message tests use a mocked audio graph to check neutral settings, playback rate release, stale requests and capture continuity.
 - **BLOCKED** — The local Chromium smoke run stopped at extension loading because the browser administrator disabled unpacked extensions. The added smoke assertions in `tests/chrome-smoke.mjs` have not run here.
 - **NOT RUN** — Live YouTube and Spotify playback, ads, audible transitions and real Gemini. Follow the per-track checks in README on a browser that permits unpacked extensions. Earlier persistence results below describe older builds.
 

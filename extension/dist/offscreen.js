@@ -1483,6 +1483,14 @@
     capture.stem = message ? { phase: "unavailable", mode: "full", message } : { phase: "idle", mode: "full" };
     statusChanged();
   }
+  async function resetMedia(capture) {
+    capture.session.mediaRevision = (capture.session.mediaRevision ?? 0) + 1;
+    capture.tuning = defaultTuning();
+    capture.engine.setTuning(capture.tuning);
+    if (capture.stem.phase !== "idle") resetStem(capture);
+    await applyReverb(capture, defaultReverb, { ...neutralEffects });
+    statusChanged();
+  }
   async function selectStem(message) {
     const capture = live;
     const engine = capture?.engine;
@@ -1570,13 +1578,17 @@
         if (!capture?.engine || capture.session.id !== message.sessionId) {
           return { ok: false, message: "The selected tab changed. Try again on the current source." };
         }
-        if (message.type === "MEDIA_CHANGED") {
-          capture.tuning = defaultTuning();
-          capture.engine.setTuning(capture.tuning);
-          if (capture.stem.phase !== "idle") resetStem(capture);
-          await applyReverb(capture, defaultReverb, { ...neutralEffects });
-          statusChanged();
-        } else if (message.type === "SET_TUNING") {
+        if (message.type === "MEDIA_CHANGED" || message.type === "UPDATE_TAB") {
+          const previous = capture.session.videoKey;
+          const videoChanged = message.videoKey !== void 0 && message.videoKey !== previous;
+          if (message.videoKey !== void 0) capture.session.videoKey = message.videoKey;
+          const spotifyChanged = message.type === "UPDATE_TAB" && capture.session.platform === "spotify" && message.title && message.title !== capture.session.title && !/^Spotify(?: – Web Player.*)?$/i.test(message.title);
+          if (message.type === "MEDIA_CHANGED" && !message.videoKey || videoChanged || spotifyChanged) {
+            await resetMedia(capture);
+          }
+        }
+        if (message.type === "MEDIA_CHANGED") return { ok: true, status: read() };
+        if (message.type === "SET_TUNING") {
           const tuning = changeTuning(capture.tuning, message.edit);
           capture.tuning = tuning;
           capture.revision++;
