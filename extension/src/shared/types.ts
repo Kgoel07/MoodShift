@@ -8,9 +8,11 @@ export interface SourceTab {
   title: string;
   muted: boolean;
   platform?: SourcePlatform;
+  videoKey?: string;
 }
 
 export interface CaptureSession extends SourceTab {
+  mediaRevision?: number;
   id: string;
 }
 

@@ -20,7 +20,7 @@ if (!test && /(?:^|\.)(?:example\.(?:com|org|net)|invalid|test)$/.test(host)) {
 const files = ['manifest.json', 'THIRD_PARTY_LICENSES.txt', 'background.js', 'domain.html', 'domain.js',
   'offscreen.html', 'offscreen.js', 'pitch-processor.mjs', 'sidepanel.css', 'sidepanel.html', 'sidepanel.js',
   'tuning.css', 'voice.css', 'voice.html', 'voice.js', 'youtube-playback.js',
-  'assets/ibm-plex-sans.woff2', ...[16, 32, 48, 128].map(size => `assets/icon-${size}.png`)];
+  'assets/dm-sans.woff2', 'assets/space-grotesk.woff2', ...[16, 32, 48, 128].map(size => `assets/icon-${size}.png`)];
 assert.ok(!(await lstat(root)).isSymbolicLink() && !(await lstat(resolve(root, 'assets'))).isSymbolicLink());
 const found = (await readdir(root, { withFileTypes: true })).flatMap(entry =>
   entry.isFile() ? [entry.name] : entry.isDirectory() && entry.name === 'assets' ? [] : [entry.name + '/']);

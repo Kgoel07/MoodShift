@@ -1,20 +1,28 @@
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Space Grotesk";
   font-style: normal;
-  font-weight: 100 700;
+  font-weight: 300 700;
   font-display: swap;
-  src: url("assets/ibm-plex-sans.woff2") format("woff2");
+  src: url("assets/space-grotesk.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url("assets/dm-sans.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :root {
   color-scheme: dark;
-  font: 14px/1.5 "IBM Plex Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", "Avenir Next", system-ui, sans-serif;
+  font: 14px/1.5 "DM Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", "Avenir Next", system-ui, sans-serif;
   --panel: #171719;
   --surface: #222224;
   --line: #3a3937;
-  --text: #f4f1eb;
-  --muted: #bcb8b0;
-  --accent: #e8bc80;
+  --text: #f3e6d4;
+  --muted: #c1b4a8;
+  --accent: #f2b879;
 }
 
 * { box-sizing: border-box; }
@@ -205,7 +213,7 @@ input[type="range"] { --fill: 0%; appearance: none; grid-column: 1 / -1; width: 
 input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 999px;
   background: linear-gradient(to right, var(--accent) 0 var(--fill), #514d47 var(--fill) 100%); }
 input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); transition: box-shadow 140ms ease; }
-input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb, input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px #e8bc8030; }
+input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb, input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px #f2b87930; }
 input[type="range"]:disabled, fieldset:disabled input[type="range"] { cursor: default; }
 #audio-effects .reverb-enable { display: flex; gap: 7px; }
 #audio-effects input[type="checkbox"] { width: auto; margin: 0; }
@@ -226,9 +234,9 @@ footer { margin-top: 14px; }
   --panel: #171719;
   --surface: #222224;
   --line: #3a3937;
-  --text: #f4f1eb;
-  --muted: #bcb8b0;
-  --accent: #e8bc80;
+  --text: #f3e6d4;
+  --muted: #c1b4a8;
+  --accent: #f2b879;
   --selected: #30291f;
   --ink: #211a13;
   --radius: 9px;
@@ -401,3 +409,17 @@ footer { margin-top: 14px; }
 
 #stop-live { min-height: 34px; padding: 4px 9px; border-radius: 6px; font-size: 12px; color: var(--muted); }
 #stop-live:hover:not(:disabled) { color: var(--text); }
+
+/* Display type echoes the angular shapes of the mixer controls. */
+h1, h2, .quick-effect strong, #primary-nav button, #status {
+  font-family: "Space Grotesk", "DM Sans", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.live-heading h1, .effects-title {
+  font-size: 23px;
+  letter-spacing: -.04em;
+  color: #ffd6a2;
+}
+.hero-card-heading h2 { font-size: 16px; color: #ffe2bf; }
+.app-shell #track-platform { color: var(--accent); letter-spacing: .08em; }
+output, .range-ends, #applied-status { font-variant-numeric: tabular-nums; }

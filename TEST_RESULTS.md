@@ -1,3 +1,10 @@
+## Live mixer integration · 0.1.2
+
+- Automated checks passed for TypeScript, 138 tests, the local server health endpoint and development, developer cloud and public fixture builds. The test package uses an example API origin and is for QA only.
+- Chromium layout checks on localhost with simulated extension APIs loaded both fonts and exercised Listen, Effects, Lyrics and Presets at 320, 375 and 440 px. No horizontal page overflow or clipped buttons or headings were detected.
+- The browser policy blocked loading an unpacked extension. Real capture, provider playback, ads, live Gemini and subjective listening remain unverified on this combined build. Earlier results below refer to previous builds.
+- Manual check — apply Underwater and pitch on Listen, confirm the controls on Effects, then skip to the next song. Verify neutral audio, cleared effect chips and reset controls. Check ad breaks, pause, seek, panel reopen and saved preset recall.
+
 # Live Mix UX refinement (December 14, 2026)
 
 Tested in an isolated Linux environment with Node 24.24.0 (outside the recommended Node 20/22 range) and Chromium 158 headless shell.

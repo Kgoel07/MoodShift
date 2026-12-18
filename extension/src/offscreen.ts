@@ -4,7 +4,7 @@ import { EqSpectrum } from './eq-spectrum';
 import { LiveChordAnalyzer } from './live-chord-analysis';
 import { liveChordPort, type LiveChordSample } from './shared/chords';
 import { playoutDelay } from './playout-timing';
-import { changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
+import { defaultTuning, changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
 import { applyPatch, neutralEffects, type AudioEffectState } from './shared/effects';
 import { changeReverb, defaultReverb, validateReverb, type ReverbSettings, type ReverbSpeed, type ReverbState } from './shared/reverb';
 import { visualMeterPort, meterChannel, statusChanged, type AudioMessage, type MeterUpdate, type Reply } from './shared/messages';
@@ -258,17 +258,39 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
   }
 }
 
+async function resetMedia(capture: LiveCapture): Promise<void> {
+  capture.session.mediaRevision = (capture.session.mediaRevision ?? 0) + 1;
+  capture.tuning = defaultTuning();
+  capture.engine!.setTuning(capture.tuning);
+  await applyReverb(capture, defaultReverb, { ...neutralEffects });
+  statusChanged();
+}
+
 chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendResponse) => {
   if (message.target !== 'audio') return;
   void queue(async (): Promise<Reply> => {
     if (message.type === 'START') await start(message.session, message.streamId, readTuning(message.tuning));
     if (message.type === 'STOP') await stop(message.sessionId);
-    if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_MONITOR' || message.type === 'UPDATE_TAB'
+    if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_MONITOR' || message.type === 'UPDATE_TAB' || message.type === 'MEDIA_CHANGED'
       || message.type === 'SET_REVERB' || message.type === 'SET_TUNING') {
       const capture = live;
       if (!capture?.engine || capture.session.id !== message.sessionId) {
         return { ok: false, message: 'The selected tab changed. Try again on the current source.' };
       }
+      // Tab updates are an independent fallback when the page watcher is unavailable.
+      // Coalesce reports of the same YouTube transition from both event sources.
+      if (message.type === 'MEDIA_CHANGED' || message.type === 'UPDATE_TAB') {
+        const previous = capture.session.videoKey;
+        const videoChanged = message.videoKey !== undefined && message.videoKey !== previous;
+        if (message.videoKey !== undefined) capture.session.videoKey = message.videoKey;
+        const spotifyChanged = message.type === 'UPDATE_TAB' && capture.session.platform === 'spotify'
+          && message.title && message.title !== capture.session.title
+          && !/^Spotify(?: – Web Player.*)?$/i.test(message.title);
+        if ((message.type === 'MEDIA_CHANGED' && !message.videoKey) || videoChanged || spotifyChanged) {
+          await resetMedia(capture);
+        }
+      }
+      if (message.type === 'MEDIA_CHANGED') return { ok: true, status: read() };
       if (message.type === 'SET_TUNING') {
         const tuning = changeTuning(capture.tuning, message.edit);
         capture.tuning = tuning;

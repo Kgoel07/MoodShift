@@ -40,7 +40,7 @@ export async function checkRedesign({ send, evaluate, attach, find, until, origi
   assert.ok(await query("Boolean(document.querySelector('#home-pitch #pitch-value')?.getClientRects().length && document.querySelector('#home-reverb #effect-reverbMix')?.getClientRects().length)"));
   assert.equal(await query("document.querySelectorAll('#pitch-value').length + document.querySelectorAll('#effect-reverbMix').length"), 2);
   assert.equal(await query("document.querySelectorAll('[data-save-effect]').length"), 0);
-  assert.ok(await query("document.fonts.ready.then(() => document.fonts.check('14px IBM Plex Sans'))"));
+  assert.ok(await query("document.fonts.ready.then(() => ['DM Sans', 'Space Grotesk'].every(name => [...document.fonts].some(face => face.family.includes(name) && face.status === 'loaded')))"));
   await click('#quick-eq');
   assert.equal(await query("document.querySelector('#effect-tab-tone').getAttribute('aria-selected')"), 'true');
   await click('#nav-listen');

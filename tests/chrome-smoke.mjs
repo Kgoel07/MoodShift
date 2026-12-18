@@ -165,6 +165,33 @@ try {
   );
   assert.equal(capture.status.phase, 'capturing');
   assert.equal(capture.status.session.title, 'Test tone');
+  {
+    const sid = JSON.stringify(capture.status.session.id);
+    const applyMix = async () => {
+      const reply = await evaluate(sw, `chrome.runtime.sendMessage({target:'audio',type:'APPLY_EFFECTS',sessionId:${sid},patch:{bassDb:5,reverbMix:0.4}})`);
+      assert.equal(reply.status.effects.bassDb, 5);
+      return reply.status.revision;
+    };
+    await evaluate(source, "navigator.mediaSession.metadata = new MediaMetadata({title:'Song one'}); window.player = document.body.appendChild(new Audio()); true");
+    await wait(650);
+    const revision = await applyMix();
+    await evaluate(source, "for (const type of ['playing','pause','seeking','seeked','playing']) player.dispatchEvent(new Event(type)); true");
+    await wait(650);
+    assert.equal((await evaluate(sw, read)).status.revision, revision);
+    await evaluate(source, "navigator.mediaSession.metadata = new MediaMetadata({title:'Song two'}); true");
+    const neutral = await until(async () => (await evaluate(sw, read)).status,
+      state => state.effects.bassDb === 0, 'Media Session transition');
+    assert.equal(neutral.effects.reverbMix, 0);
+    assert.equal(neutral.session.id, capture.status.session.id);
+    assert.ok(neutral.features.rms > 0.03);
+    const late = await evaluate(sw, `chrome.runtime.sendMessage({target:'audio',type:'APPLY_EFFECTS',sessionId:${sid},baseRevision:${revision},patch:{bassDb:8}})`);
+    assert.equal(late.ok, false);
+    await applyMix();
+    await evaluate(source, "player.dispatchEvent(new Event('ended'))");
+    await until(async () => (await evaluate(sw, read)).status.effects.bassDb, bass => bass === 0, 'Track ended');
+    await evaluate(source, "player.remove(); navigator.mediaSession.metadata = null; true");
+    console.log('Per-track effects, pause, seek, stale edit and ended checks passed.');
+  }
   if (process.env.MOODSHIFT_REDESIGN_TEST) {
     await checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, source, full: false });
   } else {
@@ -561,11 +588,11 @@ try {
     const youtubeStatus = await until(
       async () => (await evaluate(sw, read)).status,
       status => status.phase === 'capturing' && status.features.rms > 0.001
-        && (!tuningSnapshot || status.audioTiming.pitch.phase === 'active'),
+        && (!tuningSnapshot || status.audioTiming.pitch.phase === 'bypass'),
       'YouTube audio did not reach the analyser',
     );
     if (tuningSnapshot) {
-      assert.deepEqual(youtubeStatus.tuning, tuningSnapshot.moodshiftTuning);
+      assert.equal(youtubeStatus.tuning.pitch.enabled, false);
       assert.equal(await evaluate(video, "document.querySelector('video').playbackRate"), 1);
     }
     const playhead = () => evaluate(video, "document.querySelector('video').currentTime");
@@ -613,8 +640,8 @@ try {
     assert.ok(backgroundCapture.features.rms > 0.001);
     assert.equal(backgroundCapture.effects.reverbMix, 0.33);
     if (tuningSnapshot) {
-      assert.equal(backgroundCapture.audioTiming.pitch.latencySeconds, 0.1);
-      assert.deepEqual(backgroundCapture.tuning, tuningSnapshot.moodshiftTuning);
+      assert.equal(backgroundCapture.audioTiming.pitch.latencySeconds, 0);
+      assert.deepEqual(backgroundCapture.tuning, youtubeStatus.tuning);
     }
     await until(playhead, position => position > before + 0.75, 'Background YouTube playback did not advance');
     if (process.env.MOODSHIFT_WORKER_TEST) {
@@ -655,10 +682,10 @@ try {
     const target = await send('Target.createTarget', { url: origin + '/domain.html' });
     const domain = await attach(target.targetId);
     await until(() => evaluate(domain, "document.querySelector('#domain-preset')?.value"),
-      preset => preset === tuningSnapshot.moodshiftTuning.eq.preset, 'Selected custom EQ after browser restart');
+      preset => preset === 'balanced', 'Neutral EQ after browser restart');
     assert.deepEqual(await evaluate(domain, 'chrome.storage.local.get(Object.keys(' + JSON.stringify(tuningSnapshot) + '))'), tuningSnapshot);
     await send('Target.closeTarget', { targetId: target.targetId });
-    console.log('Pitch, EQ preset, precise custom points and Home visibility persisted across Chrome restart.');
+    console.log('Saved EQ presets persisted across Chrome restart.');
   }
   if (process.env.MOODSHIFT_PRESETS_TEST) {
     const lastPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'side panel before restart')).targetId);

@@ -26,7 +26,8 @@ export type AudioCommand =
   | { type: 'READ' }
   | { type: 'START'; session: CaptureSession; streamId: string; tuning?: TuningSettings }
   | { type: 'STOP'; sessionId: string }
-  | { type: 'UPDATE_TAB'; sessionId: string; title?: string; muted?: boolean; platform?: SourcePlatform }
+  | { type: 'MEDIA_CHANGED'; sessionId: string; videoKey?: string }
+  | { type: 'UPDATE_TAB'; sessionId: string; videoKey?: string; title?: string; muted?: boolean; platform?: SourcePlatform }
   | EffectChange
   | TuningChange
   | ReverbChange

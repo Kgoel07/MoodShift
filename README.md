@@ -13,6 +13,12 @@ Use Chrome 116+ on Windows or macOS and Node.js 22.
 
 Use the shared developer cloud build for branch switching. Build the submission ZIP exclusively from `dist-public`. [Vercel build and packaging guide](docs/DEPLOY_VERCEL.md)
 
+## One mix per track
+
+MoodShift clears live effects, pitch, EQ and playback slowdown when playback ends or a different track, video or ad is detected. The panel shows **Playback changed. Effects reset.** Pausing, seeking and switching browser focus preserve the mix. Saved presets stay available. Track and ad detection depends on the player exposing the transition.
+
+The mixer uses locally packaged Space Grotesk for headings and DM Sans for controls. Both fonts work offline.
+
 ## Side panel navigation
 
 - **Listen** starts with live Pitch and Reverb controls, a direct Equalizer shortcut, one-tap moods, Gemini commands, active effects and a playback preview. Choose **Original** to compare the dry capture or **Live mix** to hear the processed sound. Changing a manual effect returns to Live mix automatically. Stop is available in the header.

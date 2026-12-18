@@ -36,7 +36,7 @@ await rm(outdir, { recursive: true, force: true });
 const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
 const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
 const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
-const assets = [...Object.values(manifest.icons), 'assets/ibm-plex-sans.woff2'];
+const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'assets/space-grotesk.woff2'];
 const apiUrl = new URL(config.apiBaseUrl);
 const apiPattern = apiUrl.protocol + '//' + apiUrl.hostname + '/*';
 manifest.host_permissions = [apiPattern, ...manifest.host_permissions.filter(pattern => pattern !== 'http://127.0.0.1/*')];
