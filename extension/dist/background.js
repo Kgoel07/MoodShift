@@ -3,6 +3,83 @@
   // <define:__MOODSHIFT_DEPLOYMENT__>
   var define_MOODSHIFT_DEPLOYMENT_default = { mode: "development", apiBaseUrl: "http://127.0.0.1:8787", stemWsUrl: "ws://127.0.0.1:8788", stemDelaySeconds: 2.8 };
 
+  // extension/src/media-boundary.ts
+  function watchMedia(sessionId) {
+    const scope = window;
+    if (scope.moodshiftWatch?.id === sessionId) return;
+    scope.moodshiftWatch?.stop();
+    const controller = new AbortController();
+    const youtube = /(^|\.)youtube\.com$/.test(location.hostname);
+    const spotify = location.hostname === "open.spotify.com";
+    let active;
+    let player = null;
+    let previous;
+    let advertising = false;
+    let initialized = false;
+    function reset2() {
+      void chrome.runtime.sendMessage({ target: "worker", type: "MEDIA_CHANGED", sessionId }).then((reply) => {
+        if (!reply?.ok) stop2();
+      }, stop2);
+    }
+    function identity() {
+      if (youtube) {
+        const url = new URL(location.href);
+        return url.searchParams.get("v") || url.pathname;
+      }
+      if (spotify) {
+        const link = document.querySelector('[data-testid="now-playing-widget"] a[href*="/track/"], [data-testid="context-item-link"]');
+        return link?.getAttribute("href")?.split("?")[0] || document.title.trim();
+      }
+      const data = navigator.mediaSession?.metadata;
+      if (data?.title) return JSON.stringify([data.title, data.artist]);
+      return active?.currentSrc || "";
+    }
+    function sample(event) {
+      const media = event?.target instanceof HTMLMediaElement ? event.target : void 0;
+      if (media && youtube && !media.matches("#movie_player video.html5-main-video")) return;
+      if (media && event?.type === "ended" && active && media !== active) return;
+      const ended = media && event?.type === "ended";
+      if (media && (event?.type === "playing" || !active)) active = media;
+      if (youtube && !player?.isConnected) {
+        player = document.querySelector("#movie_player");
+        observer.disconnect();
+        if (player) observer.observe(player, { attributes: true, attributeFilter: ["class"] });
+      }
+      const ad = Boolean(player?.matches(".ad-showing, .ad-interrupting") || spotify && (document.querySelector('[data-testid="ad-container"], [data-testid="ad-slot-now-playing"]') || /^(advertisement|spotify ad)$/i.test(document.title.trim())));
+      const next = identity();
+      const changed = initialized && (ad !== advertising || next && previous && previous !== next);
+      initialized = true;
+      advertising = ad;
+      if (next) previous = next;
+      if (ended || changed) reset2();
+    }
+    const observer = new MutationObserver(() => sample());
+    function onMessage(message) {
+      if (message.type === "STOP_MEDIA_WATCH" && message.sessionId === sessionId) stop2();
+    }
+    function stop2() {
+      controller.abort();
+      observer.disconnect();
+      clearInterval(timer);
+      chrome.runtime.onMessage.removeListener(onMessage);
+      if (scope.moodshiftWatch?.id === sessionId) delete scope.moodshiftWatch;
+    }
+    scope.moodshiftWatch = { id: sessionId, stop: stop2 };
+    chrome.runtime.onMessage.addListener(onMessage);
+    const options = { capture: true, signal: controller.signal };
+    for (const name of ["playing", "ended", "loadedmetadata", "yt-navigate-finish", "popstate"]) {
+      document.addEventListener(name, sample, options);
+    }
+    window.addEventListener("pagehide", () => {
+      reset2();
+      stop2();
+    }, options);
+    active = Array.from(document.querySelectorAll("audio,video")).find((m) => !m.paused && !m.ended);
+    const timer = setInterval(sample, 500);
+    sample();
+    if (spotify && document.head) observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+  }
+
   // extension/src/shared/messages.ts
   function toAudio(command) {
     return chrome.runtime.sendMessage({ ...command, target: "audio" });
@@ -1081,13 +1158,18 @@
   }
   async function storedTuning() {
     try {
-      return readTuning((await chrome.storage.local.get(tuningKey))[tuningKey]);
+      return readTuning((await chrome.storage.session.get(tuningKey))[tuningKey]);
     } catch (error) {
       console.warn("MoodShift could not load pitch and EQ settings", error);
       return readTuning(void 0);
     }
   }
   async function remember(current) {
+    if (current.phase !== "capturing") {
+      const capture = (await chrome.storage.session.get("capture")).capture;
+      if (capture) void chrome.tabs.sendMessage(capture.tabId, { type: "STOP_MEDIA_WATCH", sessionId: capture.id }).catch(() => {
+      });
+    }
     if (current.phase === "capturing") await chrome.storage.session.set({ capture: current.session });
     else await chrome.storage.session.remove("capture");
   }
@@ -1101,15 +1183,7 @@
   }
   async function updateAudio(message) {
     const reply = await toAudio(message);
-    if (reply.ok) {
-      try {
-        if (reply.status.tuning && (message.type === "SET_TUNING" || message.type === "APPLY_EFFECTS" && message.tuning)) {
-          await chrome.storage.local.set({ [tuningKey]: reply.status.tuning });
-        }
-      } finally {
-        statusChanged();
-      }
-    }
+    if (reply.ok) statusChanged();
     return reply;
   }
   var same = (before, after) => JSON.stringify(before) === JSON.stringify(after);
@@ -1186,11 +1260,18 @@
     statusChanged();
     return { ok: true, status: current, applied, notices };
   }
+  async function attachWatch(session) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: session.tabId }, func: watchMedia, args: [session.id] });
+    } catch {
+      console.warn("MoodShift could not observe media changes on this page.");
+    }
+  }
   async function select(source) {
     try {
       failure = void 0;
       const current = await audioStatus();
-      if (current.phase === "capturing" && current.session.tabId === source.tabId && !current.outputPaused) return;
+      if (current.phase === "capturing" && current.session.tabId === source.tabId && !current.outputPaused) return attachWatch(current.session);
       starting = source;
       statusChanged();
       if (current.phase === "capturing") await stop(current.session.id);
@@ -1201,6 +1282,8 @@
       const reply = await toAudio({ type: "START", session, streamId, tuning });
       if (!reply.ok) throw new Error(reply.message);
       await remember(reply.status);
+      await chrome.storage.session.remove(tuningKey);
+      await attachWatch(session);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.warn("MoodShift capture setup failed", detail);
@@ -1229,11 +1312,12 @@
       statusChanged();
     }).catch(console.error);
   });
-  chrome.tabs.onUpdated.addListener((tabId, { title, mutedInfo, url }, tab) => {
-    if (title === void 0 && mutedInfo === void 0 && url === void 0) return;
+  chrome.tabs.onUpdated.addListener((tabId, { title, mutedInfo, url, status: loading }, tab) => {
+    if (title === void 0 && mutedInfo === void 0 && url === void 0 && loading !== "complete") return;
     void queue(async () => {
       const current = await audioStatus();
       if (current.phase !== "capturing" || current.session.tabId !== tabId) return;
+      if (loading === "complete") await attachWatch(current.session);
       const reply = await toAudio({
         type: "UPDATE_TAB",
         sessionId: current.session.id,
@@ -1260,6 +1344,16 @@
   });
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.target !== "worker") return;
+    if (message.type === "MEDIA_CHANGED") {
+      if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab) return;
+      void queue(async () => {
+        const capture = (await chrome.storage.session.get("capture")).capture;
+        if (!capture || capture.id !== message.sessionId || capture.tabId !== sender.tab?.id) return { ok: false };
+        const reply = await toAudio({ type: "MEDIA_CHANGED", sessionId: capture.id });
+        return { ok: reply.ok };
+      }).then(sendResponse, () => sendResponse({ ok: false }));
+      return true;
+    }
     if (message.type === "SYNC_REVERB_RATE") {
       if (sender.url !== offscreenUrl || sender.id !== chrome.runtime.id) return;
       void (async () => {
@@ -1328,7 +1422,7 @@
         const current = await status();
         if (current.phase === "capturing") return { ok: false, message: "The selected tab changed. Please try again." };
         const tuning = changeTuning(current.tuning, message.edit);
-        await chrome.storage.local.set({ [tuningKey]: tuning });
+        await chrome.storage.session.set({ [tuningKey]: tuning });
         statusChanged();
         return { ok: true, status: { ...current, tuning } };
       }

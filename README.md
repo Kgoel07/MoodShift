@@ -2,6 +2,16 @@
 
 MoodShift applies live pitch shifting, EQ, filters, reverb, echo, and distortion to one selected Chrome tab. It targets Chrome 116+ on Windows and macOS. The side panel can close while the offscreen audio session keeps running. Presets, sliders, and Original/Modified work without the proxy or an API key.
 
+## One mix per track
+
+MoodShift returns to neutral when it detects the end of playback, a different track or video, an ad break, or a change of captured tab. It releases any MoodShift slowdown and restores the full mix. After a mid-roll ad the song stays neutral. Use a saved preset to bring back a favorite mix.
+
+Pausing, seeking, closing the panel or browsing another tab keeps the current mix. Click the toolbar icon on another tab to switch the audio source. Pitch or EQ set before capture applies to the next capture once.
+
+The extension watches the selected page locally. Detection depends on player events, media metadata and site-specific playback indicators. Ads without a visible transition, embedded players, protected playback and changes to site markup can cause missed or delayed resets. If you navigate to another site, click MoodShift again to grant access to that page.
+
+To test, apply Dreamy and change pitch on a YouTube playlist or Spotify Web Player track. Pause, seek and resume, then close the panel. Skip to the next track and reopen the panel. Confirm neutral effects, zero pitch, Balanced EQ and continuous playback. Repeat with autoplay and an ad break, then check that saved presets are still available.
+
 ## Install and run
 
 1. Install Node.js 22 (Node.js 20 also works locally) and run `npm install` from the project root.
@@ -19,7 +29,7 @@ Open the panel from Chrome’s side panel menu to inspect the existing session. 
 2. Open **Home → Equalizer**. Adjust the six sliders or pick **Balanced**, **Bass Boost**, **Vocal Clarity**, **Warm**, or **Bright**. Each band supports −12 to +12 dB. **Enable EQ** bypasses or restores the current curve. **Reset EQ** returns to the six flat bands and clears any added points.
 3. Click **⛶ Domain Expansion** to open a larger editor in a Chrome tab. Drag a point to change frequency and gain, or use the frequency, gain, and bandwidth (Q) fields for exact values. Use the arrow keys with a point focused to move it. Click the graph or **Add point** to add up to twelve custom points. Select one and use **Remove point** to delete it. The graph shows the cascade’s frequency response over the live spectrum. Large overlapping boosts may trigger automatic headroom in the curve.
 4. Open **Save an EQ preset**, enter a name, and click **Save preset**. Recall it from either EQ view. The preset includes the six base bands and any added points with their frequency, gain, and Q. **My Presets** can save a full mix that includes Pitch and EQ settings.
-5. Use **Settings → Customize Home** to set which controls appear on Home. Close Domain Expansion or the panel while playback is running, then reopen it to check that the shared settings persist. Pitch, EQ, and Home visibility also persist across Chrome restarts.
+5. Use **Settings → Customize Home** to set which controls appear on Home. Close Domain Expansion or the panel while playback is running, then reopen it to check that the shared settings persist. Saved EQ presets and Home visibility persist across Chrome restarts. Live pitch and EQ changes apply to the current track.
 
 Pitch uses the packaged Signalsmith Stretch AudioWorklet with stereo processing. Its measured algorithmic delay is 100 ms at 44.1 and 48 kHz for a nonzero setting. Lyrics and chords account for this delay automatically. Pitch at zero takes the dry path. The capture can run through optional live stem separation, Pitch, Equalizer, and Reverb in the same local audio graph. [Signalsmith Stretch Web documentation](https://github.com/Signalsmith-Audio/signalsmith-stretch/blob/main/web/release/README.md)
 

@@ -1,3 +1,10 @@
+## Per-track reset branch
+
+- **PASS (automated)** — Extension build, TypeScript, 141 tests in 17 files, local server health check with AI unconfigured.
+- **PASS (automated)** — Simulated player signals cover YouTube ID changes and ad transitions, Spotify track links and ad titles, pause, seek, end, metadata and watcher cleanup. Offscreen message tests use a mocked audio graph to check neutral settings, playback rate release, stale requests and capture continuity.
+- **BLOCKED** — The local Chromium smoke run stopped at extension loading because the browser administrator disabled unpacked extensions. The added smoke assertions in `tests/chrome-smoke.mjs` have not run here.
+- **NOT RUN** — Live YouTube and Spotify playback, ads, audible transitions and real Gemini. Follow the per-track checks in README on a browser that permits unpacked extensions. Earlier persistence results below describe older builds.
+
 # MoodShift test results
 
 November 14, 2026 · Windows · Node.js 22.20.0 · Chrome 157.0.8103.52

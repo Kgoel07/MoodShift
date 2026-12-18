@@ -1,3 +1,4 @@
+import { watchMedia } from './media-boundary';
 import { statusChanged, toAudio, type AudioCommand, type Reply, type StemCodeReply, type StemCodeRequest, type WorkerMessage } from './shared/messages';
 import type { CaptureStatus, SourceTab } from './shared/types';
 import { usesCloudStems } from './shared/deployment';
@@ -88,11 +89,15 @@ async function status(): Promise<CaptureStatus> {
 }
 
 async function storedTuning() {
-  try { return readTuning((await chrome.storage.local.get(tuningKey))[tuningKey]); }
+  try { return readTuning((await chrome.storage.session.get(tuningKey))[tuningKey]); }
   catch (error) { console.warn('MoodShift could not load pitch and EQ settings', error); return readTuning(undefined); }
 }
 
 async function remember(current: CaptureStatus): Promise<void> {
+  if (current.phase !== 'capturing') {
+    const capture = (await chrome.storage.session.get('capture')).capture as { id: string; tabId: number } | undefined;
+    if (capture) void chrome.tabs.sendMessage(capture.tabId, { type: 'STOP_MEDIA_WATCH', sessionId: capture.id }).catch(() => {});
+  }
   if (current.phase === 'capturing') await chrome.storage.session.set({ capture: current.session });
   else await chrome.storage.session.remove('capture');
 }
@@ -109,13 +114,7 @@ async function stop(sessionId: string): Promise<CaptureStatus> {
 type AudioEdit = Extract<AudioCommand, { type: 'APPLY_EFFECTS' | 'SET_TUNING' | 'SET_MONITOR' | 'SET_REVERB' }>;
 async function updateAudio(message: AudioEdit): Promise<Reply> {
   const reply = await toAudio(message);
-  if (reply.ok) {
-    try {
-      if (reply.status.tuning && (message.type === 'SET_TUNING' || (message.type === 'APPLY_EFFECTS' && message.tuning))) {
-        await chrome.storage.local.set({ [tuningKey]: reply.status.tuning });
-      }
-    } finally { statusChanged(); }
-  }
+  if (reply.ok) statusChanged();
   return reply;
 }
 
@@ -196,11 +195,19 @@ async function dispatchControls(message: ControlCommand): Promise<Reply> {
   return { ok: true, status: current, applied, notices };
 }
 
+async function attachWatch(session: { id: string; tabId: number }): Promise<void> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: session.tabId }, func: watchMedia, args: [session.id] });
+  } catch {
+    console.warn('MoodShift could not observe media changes on this page.');
+  }
+}
+
 async function select(source: SourceTab): Promise<void> {
   try {
     failure = undefined;
     const current = await audioStatus();
-    if (current.phase === 'capturing' && current.session.tabId === source.tabId && !current.outputPaused) return;
+    if (current.phase === 'capturing' && current.session.tabId === source.tabId && !current.outputPaused) return attachWatch(current.session);
     starting = source;
     statusChanged();
     if (current.phase === 'capturing') await stop(current.session.id);
@@ -211,6 +218,8 @@ async function select(source: SourceTab): Promise<void> {
     const reply = await toAudio({ type: 'START', session, streamId, tuning });
     if (!reply.ok) throw new Error(reply.message);
     await remember(reply.status);
+    await chrome.storage.session.remove(tuningKey);
+    await attachWatch(session);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.warn('MoodShift capture setup failed', detail);
@@ -238,11 +247,12 @@ chrome.tabs.onRemoved.addListener(tabId => {
   }).catch(console.error);
 });
 
-chrome.tabs.onUpdated.addListener((tabId, { title, mutedInfo, url }, tab) => {
-  if (title === undefined && mutedInfo === undefined && url === undefined) return;
+chrome.tabs.onUpdated.addListener((tabId, { title, mutedInfo, url, status: loading }, tab) => {
+  if (title === undefined && mutedInfo === undefined && url === undefined && loading !== 'complete') return;
   void queue(async () => {
     const current = await audioStatus();
     if (current.phase !== 'capturing' || current.session.tabId !== tabId) return;
+    if (loading === 'complete') await attachWatch(current.session);
     const reply = await toAudio({
       type: 'UPDATE_TAB', sessionId: current.session.id, title, muted: mutedInfo?.muted,
       platform: url || tab.url ? platformFor(url ?? tab.url) : undefined,
@@ -268,11 +278,23 @@ chrome.tabCapture.onStatusChanged.addListener(({ status: captureState, tabId }) 
 });
 
 chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest | {
+  target: 'worker'; type: 'MEDIA_CHANGED'; sessionId: string;
+} | {
   target: 'worker'; type: 'AUDIO_ENDED'; sessionId: string;
 } | {
   target: 'worker'; type: 'SYNC_REVERB_RATE'; sessionId: string; owner: string; enabled: boolean;
 }, sender, sendResponse) => {
   if (message.target !== 'worker') return;
+  if (message.type === 'MEDIA_CHANGED') {
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab) return;
+    void queue(async () => {
+      const capture = (await chrome.storage.session.get('capture')).capture as { id: string; tabId: number } | undefined;
+      if (!capture || capture.id !== message.sessionId || capture.tabId !== sender.tab?.id) return { ok: false };
+      const reply = await toAudio({ type: 'MEDIA_CHANGED', sessionId: capture.id });
+      return { ok: reply.ok };
+    }).then(sendResponse, () => sendResponse({ ok: false }));
+    return true;
+  }
   if (message.type === 'SYNC_REVERB_RATE') {
     if (sender.url !== offscreenUrl || sender.id !== chrome.runtime.id) return;
     void (async () => {
@@ -337,7 +359,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | StemCodeRequest |
         const current = await status();
         if (current.phase === 'capturing') return { ok: false, message: 'The selected tab changed. Please try again.' };
         const tuning = changeTuning(current.tuning!, message.edit);
-        await chrome.storage.local.set({ [tuningKey]: tuning });
+        await chrome.storage.session.set({ [tuningKey]: tuning });
         statusChanged();
         return { ok: true, status: { ...current, tuning } };
       }

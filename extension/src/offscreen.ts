@@ -6,7 +6,7 @@ import { LiveChordAnalyzer } from './live-chord-analysis';
 import { liveChordPort, type LiveChordSample } from './shared/chords';
 import { playoutDelay } from './playout-timing';
 import { deployment } from './shared/deployment';
-import { changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
+import { defaultTuning, changeTuning, readTuning, validateTuning, type AudioTiming, type TuningSettings } from './shared/tuning';
 import { applyPatch, neutralEffects, type AudioEffectState } from './shared/effects';
 import { changeReverb, defaultReverb, validateReverb, type ReverbSettings, type ReverbSpeed, type ReverbState } from './shared/reverb';
 import { meterChannel, statusChanged, type AudioMessage, type MeterUpdate, type Reply } from './shared/messages';
@@ -329,13 +329,19 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
   void queue(async (): Promise<Reply> => {
     if (message.type === 'START') await start(message.session, message.streamId, readTuning(message.tuning));
     if (message.type === 'STOP') await stop(message.sessionId);
-    if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_MONITOR' || message.type === 'UPDATE_TAB'
+    if (message.type === 'APPLY_EFFECTS' || message.type === 'SET_MONITOR' || message.type === 'UPDATE_TAB' || message.type === 'MEDIA_CHANGED'
       || message.type === 'SET_REVERB' || message.type === 'SET_TUNING') {
       const capture = live;
       if (!capture?.engine || capture.session.id !== message.sessionId) {
         return { ok: false, message: 'The selected tab changed. Try again on the current source.' };
       }
-      if (message.type === 'SET_TUNING') {
+      if (message.type === 'MEDIA_CHANGED') {
+        capture.tuning = defaultTuning();
+        capture.engine.setTuning(capture.tuning);
+        if (capture.stem.phase !== 'idle') resetStem(capture);
+        await applyReverb(capture, defaultReverb, { ...neutralEffects });
+        statusChanged();
+      } else if (message.type === 'SET_TUNING') {
         const tuning = changeTuning(capture.tuning, message.edit);
         capture.tuning = tuning;
         capture.revision++;

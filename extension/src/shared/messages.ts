@@ -28,6 +28,7 @@ export type AudioCommand =
   | { type: 'READ' }
   | { type: 'START'; session: CaptureSession; streamId: string; tuning?: TuningSettings }
   | { type: 'STOP'; sessionId: string }
+  | { type: 'MEDIA_CHANGED'; sessionId: string }
   | { type: 'UPDATE_TAB'; sessionId: string; title?: string; muted?: boolean; platform?: SourcePlatform }
   | EffectChange
   | TuningChange

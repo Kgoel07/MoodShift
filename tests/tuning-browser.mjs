@@ -481,14 +481,15 @@ export async function checkTuning({ send, attach, evaluate, until, find, url, or
   assert.equal((await state()).session.id, initial.session.id);
   await send('Extensions.triggerAction', { id, targetId: nextTab });
   const next = await until(state, s => s.phase === 'capturing' && s.session.id !== initial.session.id
-    && s.audioTiming.pitch.phase === 'active', 'New captured tab restores tuning');
+    && s.audioTiming.pitch.phase === 'bypass', 'New captured tab starts neutral');
   assert.equal(next.session.title, 'Test tone');
-  assert.deepEqual(next.tuning.eq.bands, saved.bands);
+  assert.equal(next.tuning.eq.preset, 'balanced');
+  assert.equal(next.tuning.pitch.semitones, 0);
   assert.equal(await evaluate(audio, 'audioProbe.contexts[0].state'), 'closed');
   await click(view, '#stop');
   await after(s => s.phase === 'ready', 'Tuning capture stopped');
   await send('Target.closeTarget', { targetId: tab });
   await send('Target.closeTarget', { targetId: nextPage.targetId });
   console.log('Effect combinations, unchanged media rate, pause/resume, Home/Settings, panel reopening and tab switching passed.');
-  return evaluate(view, "chrome.storage.local.get(['moodshiftTuning', 'moodshiftEqPresets', 'moodshiftHomeLayout'])");
+  return evaluate(view, "chrome.storage.local.get(['moodshiftEqPresets', 'moodshiftHomeLayout'])");
 }
