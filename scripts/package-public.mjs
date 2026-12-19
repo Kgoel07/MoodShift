@@ -5,21 +5,22 @@ import { parse } from 'dotenv';
 import { zipSync } from 'fflate';
 import { deploymentFromEnv } from '../extension/src/shared/deployment.ts';
 
+const store = process.argv[2] === '--store';
 const test = process.argv[2] === '--test-package';
-if (process.argv.length > (test ? 3 : 2)) throw new Error('Use --test-package for an isolated QA package.');
-const root = resolve('extension/dist-public');
+if (process.argv.length > (test || store ? 3 : 2)) throw new Error('Use --test-package for an isolated QA package.');
+const root = resolve(store ? 'extension/dist-store' : 'extension/dist-public');
 const env = { ...parse(await readFile('extension/.env.local', 'utf8').catch(error => {
   if (error.code !== 'ENOENT') throw error;
   return '';
 })), ...process.env };
-const publicUrl = deploymentFromEnv('public', env).apiBaseUrl;
-const host = new URL(publicUrl).hostname;
+const publicUrl = store ? null : deploymentFromEnv('public', env).apiBaseUrl;
+const host = publicUrl ? new URL(publicUrl).hostname : '';
 if (!test && /(?:^|\.)(?:example\.(?:com|org|net)|invalid|test)$/.test(host)) {
   throw new Error('Configure the real public API before creating the submission ZIP.');
 }
 const files = ['manifest.json', 'THIRD_PARTY_LICENSES.txt', 'background.js', 'domain.html', 'domain.js',
   'offscreen.html', 'offscreen.js', 'pitch-processor.mjs', 'sidepanel.css', 'sidepanel.html', 'sidepanel.js',
-  'tuning.css', 'voice.css', 'voice.html', 'voice.js', 'youtube-playback.js',
+  'tuning.css', ...(store ? [] : ['voice.css', 'voice.html', 'voice.js']), 'youtube-playback.js',
   'assets/dm-sans.woff2', 'assets/space-grotesk.woff2', ...[16, 32, 48, 128].map(size => `assets/icon-${size}.png`)];
 assert.ok(!(await lstat(root)).isSymbolicLink() && !(await lstat(resolve(root, 'assets'))).isSymbolicLink());
 const found = (await readdir(root, { withFileTypes: true })).flatMap(entry =>
@@ -34,17 +35,31 @@ const manifest = JSON.parse(entries['manifest.json'].toString());
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.minimum_chrome_version, '116');
 assert.equal(manifest.action.default_popup, undefined);
-assert.deepEqual(manifest.host_permissions, [publicUrl + '/*', 'https://lrclib.net/*']);
-assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'self' " + publicUrl));
+assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'tabCapture', 'offscreen', 'sidePanel', 'storage']);
+assert.equal(manifest.content_scripts, undefined);
+if (store) {
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.commands, undefined);
+  assert.equal(manifest.content_security_policy.extension_pages,
+    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self';");
+  const panel = entries['sidepanel.html'].toString();
+  assert.ok(panel.includes('>Chords</button>') && !/id="(?:interpret|lyrics|personalization|voice-command)"/.test(panel));
+} else {
+  assert.deepEqual(manifest.host_permissions, [publicUrl + '/*', 'https://lrclib.net/*']);
+  assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'self' " + publicUrl));
+}
 const developer = env.DEV_API_BASE_URL ?? env.API_BASE_URL ?? 'https://moodshift-tan.vercel.app';
 const retired = /(?:https?:\/\/)?(?:127\.0\.0\.1|localhost)|widget\.songle|stem-(?:worklet|worker)|GET_STEM_CODE|DEMO_ACCESS_TOKEN|Bearer\s|UPSTASH_REDIS_REST_(?:URL|TOKEN)|BEGIN [A-Z ]*PRIVATE KEY|AIza[A-Za-z0-9_-]{35}/i;
 for (const [name, bytes] of Object.entries(entries)) {
   if (!/\.(js|mjs|html|css|json)$/.test(name) || name === 'pitch-processor.mjs') continue;
+  if (store) {
+    assert.doesNotMatch(bytes.toString(), /https:\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|lrclib|Gemini/i, name);
+  }
   assert.ok(!retired.test(bytes.toString()) && !bytes.includes(new URL(developer).origin), `Unexpected private or development content in ${name}.`);
 }
 const packagedPitch = await readFile(new URL(import.meta.resolve('signalsmith-stretch')));
 assert.ok(entries['pitch-processor.mjs'].equals(packagedPitch));
-const target = test ? '.moodshift-test/public-refinement/moodshift-public-test.zip' : 'extension/moodshift-chrome-store.zip';
+const target = store ? 'extension/moodshift-offline-store.zip' : test ? '.moodshift-test/public-refinement/moodshift-public-test.zip' : 'extension/moodshift-chrome-store.zip';
 if (test) await mkdir('.moodshift-test/public-refinement', { recursive: true });
 const temporary = target + '.tmp';
 await writeFile(temporary, zipSync(entries, { level: 9 }));

@@ -18,3 +18,5 @@ extension/moodshift-chrome-store.zip
 video-output/
 /MoodShift redesign.pdf
 extension/dist-public/
+extension/dist-store/
+extension/moodshift-offline-store.zip

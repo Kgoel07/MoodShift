@@ -59,7 +59,7 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
     effect = id;
     localStorage.setItem(effectKey, id);
   });
-  const lyrics = tabs(document.querySelector('#lyric-tabs')!, id => {
+  const lyrics = globalThis.MOODSHIFT_OFFLINE ? undefined : tabs(document.querySelector('#lyric-tabs')!, id => {
     scroll.scrollTop = 0;
   });
 
@@ -70,14 +70,14 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
   shape.select(localStorage.getItem(effectKey) ?? 'shape-tone');
   primary.select(localStorage.getItem(pageKey) ?? 'page-listen');
   let previous: { lyricsOpen: boolean; chordsOpen: boolean } | undefined;
-  observeDisplay(settings => {
+  if (!globalThis.MOODSHIFT_OFFLINE) observeDisplay(settings => {
     const destination = previous && (
       settings.chordsOpen !== previous.chordsOpen ? (settings.chordsOpen ? 'view-chords' : 'view-words')
         : settings.lyricsOpen !== previous.lyricsOpen ? (settings.lyricsOpen ? 'view-words' : 'view-chords') : undefined);
     previous = settings;
     if (destination) {
       primary.select('page-lyrics');
-      lyrics.select(destination);
+      lyrics?.select(destination);
     }
   });
   function openEffect(name: string, target?: string) {
@@ -98,7 +98,7 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
     openEffect,
     openLyrics(showChords: boolean) {
       primary.select('page-lyrics');
-      lyrics.select(showChords ? 'view-chords' : 'view-words', true);
+      lyrics?.select(showChords ? 'view-chords' : 'view-words', true);
     },
   };
 }

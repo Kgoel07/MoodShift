@@ -1,38 +1,41 @@
-# Chrome Web Store release checklist
+# MoodShift 1.0.0 · Chrome Web Store
 
-The production ZIP is a release candidate. The checks below distinguish what was inspected from the remaining publication and operator work.
+**Release candidate 1** is for testing. Distribution has not started. This checklist is for the free offline edition. The [online build](docs/ONLINE_BUILD_CHECKLIST.md) has separate provider and rights requirements.
 
-## Package and platform
+## 1. Prepare the developer account
 
-- [x] Manifest V3 with Chrome 116 minimum, a service worker, side panel, and no action popup. Toolbar action starts capture for the selected audio tab. The offscreen document owns capture independently of the panel. [Chrome tabCapture](https://developer.chrome.com/docs/extensions/reference/api/tabCapture/)
-- [x] Production host permissions and `connect-src` name only the configured HTTPS public Vercel API and LRCLIB, with same-origin connections permitted by CSP. The YouTube content script reads the player clock and metadata and controls speed only when requested by Slowed + Reverb.
-- [x] `activeTab` grants access to the chosen source. `scripting` installs the playback and Media Session bridge where granted. `tabCapture`, `offscreen`, `sidePanel`, and `storage` cover capture, its lifetime, controls, and settings. Tab-wide browsing, microphone manifest and wildcard host permissions are absent.
-- [x] Executable scripts and the Signalsmith Stretch JavaScript/WebAssembly payload are packaged. CSP limits script sources to self and permits bundled WASM with `wasm-unsafe-eval`. Production uses the packaged worklet URL. Gemini returns structured data that is parsed, validated, and mapped to registered controls. [MV3 policy](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements) · [Chrome CSP](https://developer.chrome.com/docs/extensions/reference/manifest/content-security-policy)
-- [x] The clean ZIP puts the manifest, extension bundle, icons, and `THIRD_PARTY_LICENSES.txt` at the expected paths. Development tools, env files and backend code stay outside the ZIP. [Prepare your extension](https://developer.chrome.com/docs/webstore/prepare)
-- [ ] Confirm the public item version and free visibility in the Developer Dashboard. Upload the final ZIP, listing copy, screenshots, support details, and privacy-policy URL. State the single purpose as live audio controls and related playback displays for a user-selected tab. Complete the policy declarations and permission justifications. Provide reviewer access that can exercise the published Gemini flow. [Store listing](https://developer.chrome.com/docs/webstore/cws-dashboard-listing) · [Privacy practices](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy)
+- [ ] Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) with a Google account the publisher will retain. Enable two-step verification, review the terms and pay the one-time fee shown by Google.
+- [ ] Confirm the public publisher name, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is MoodShift. Use accurate legal information where requested.
+- [ ] Confirm ownership or authorization for the icon and brand. Review the [privacy policy](docs/store/PRIVACY.md), [support channel](https://github.com/Kgoel07/MoodShift/issues), listing copy and permissions. Keep those public links available after launch.
 
-## Privacy disclosures to publish
+## 2. Test the candidate
 
-- **On the device:** MoodShift processes audio from the selected tab, estimates chords and prepares diagrams, and calculates coarse signal descriptors locally. The capture path sends no tab audio to a server. The extension reads selected player metadata and timing and stores settings, custom presets and sound preferences in Chrome local storage. Capture metadata and recent lyrics results and corrections use Chrome session storage.
-- **Gemini:** A user-submitted text command or short microphone recording is sent over HTTPS to the configured Vercel proxy and forwarded to Google Gemini. Requests also include current audio and display settings, coarse descriptors, availability of a YouTube watch player and available preset names. Relevant saved sound preferences are included for typed prompts only when enabled. The voice tab asks for browser microphone permission after the user chooses **Listen**. It sends on **Send command** or at the disclosed eight-second limit. Microphone access can be revoked in Chrome.
-- **Usage limits:** Chrome stores a random installation ID locally. Online requests send it with the command. Vercel supplies the request IP, which the server HMACs before using it in Redis. Installation IDs are also HMACed in Redis. Minute and UTC-day counters expire automatically and contain no prompts, recordings, or lyrics. No account is required.
-- **Other requests:** LRCLIB receives title and artist to find lyrics, and returns lyrics for display. YouTube's thumbnail service receives the video ID in a no-referrer image request. Disclose provider access to request metadata such as the user's IP address where applicable.
-- [ ] Publish and link the maintained privacy policy. Identify the operator and contact, recipients, purposes, storage and deletion controls, and verified provider retention and model-improvement settings. Align extension and dashboard disclosures with the released behavior, including Limited Use and any applicable consent requirements. Verify fresh-install permission and disclosure screens. [Chrome user data policy](https://developer.chrome.com/docs/webstore/program-policies/user-data) · [Chrome privacy FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
+- [x] [Download the candidate ZIP](docs/store/MoodShift-1.0.0-rc1.zip). SHA-256 is `9089c92409997613b61031b724bb63a97329bc193bfa43adf7b1cb57f9d790de`.
+- [x] Node 22 builds, typecheck, unit tests, dependency audit, standalone audio tests, offline package checks and panel layout checks. See [test results](TEST_RESULTS.md).
+- [ ] Extract the ZIP into a new folder. Disable previous copies. In Chrome, open `chrome://extensions`, enable Developer mode and load the folder containing manifest.json. Confirm version 1.0.0, four pages including Chords, and absence of the voice, AI and lyrics controls.
+- [ ] On a clean Windows and macOS profile, test single output, Stop, source switching, track and ad resets, panel reopening, pitch extremes, EQ, reverb speed restoration, chord changes and saved presets after restart. Check for external requests from extension contexts. Test sleep, output-device changes and an extended two-hour session while tracking CPU and memory.
+- [ ] Resolve any blocking defects. For changed packages use a higher manifest version, repeat checks and refresh the ZIP, checksum and screenshots.
 
-## Production backend
+## 3. Submit to a private test group first
 
-- [x] Public build requires a dedicated HTTPS API origin. The Store backend validates only Store commands and supports text and voice. Application rate limits are shared across instances through Upstash Redis, with separate developer counters.
-- [ ] Create the public Vercel project, configure paid Gemini and Redis, and add the exact Store extension origin. Verify Store contract 3, authenticated provider access from the server, rate limits and text/voice on the intended production installation. [Vercel setup](docs/DEPLOY_VERCEL.md)
+- [ ] Create one new item, upload the tested ZIP, and use [the listing kit](docs/store/LISTING.md) for the listing, screenshots, privacy declarations and reviewer steps. Do not upload a source archive, developer build or connected test package.
+- [ ] Select private distribution and add trusted testers. Review the actual permission prompts and the publisher contact in the preview. Submit for review with automatic publishing disabled if a final manual release is preferred.
+- [ ] Test Store installation and updates after approval. Check beta feedback before switching to public distribution. Review the dashboard again for further review requirements.
 
-## Rights and provider terms
+## Rebuild from source
 
-- [x] The packaged notices cover Signalsmith Stretch, Signalsmith Linear and WebAssembly runtime notices. The dependency audit records scope and versions. MoodShift's source licensing remains unchanged. [Dependency audit](docs/DEPENDENCY_AUDIT.md)
-- [ ] **LRCLIB remains intentionally enabled.** Its software licensing is separate from rights in supplied lyrics. Lyrics display and distribution rights, terms and territory coverage remain unresolved. Confirm what is authorized before public distribution. [LRCLIB API documentation](https://lrclib.net/docs)
-- [ ] **Gemini provider terms.** Check the configured service tier, audience, regions, and provider data handling before publishing. The terms include age restrictions, a paid-services requirement for availability in the EEA, Switzerland and the UK, and different content handling for paid and unpaid services. A free store listing does not establish the service tier. [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms)
-- [ ] Confirm rights in the app's own branding/listing artwork and the use of platform artwork, logos and externally served thumbnails. Use authorized test and listing media.
+On Node.js 22, from the repository root, run the following commands individually and stop if any fails.
 
-## Manual release verification
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run build:extension:store
+npm run package:extension:store
+node tests/chrome-smoke.mjs --store --pitch-only
+npm run test:store
+```
 
-- [ ] Load the final package on Windows and macOS. Listen for single audio output and normal direct audio after Stop. Switch sources, close/reopen the panel, and verify long-running capture on speakers or headphones.
-- [ ] Verify ±3 semitone pitch, EQ, all reverb presets, echo, distortion and A/B by ear. Check synchronized labels after seek and rate changes, and verify chords track the audible music with pitch on/off.
-- [ ] Test the actual microphone, provider failures, text and voice of supported and unsupported requests, source compatibility, and upgrade from the previous installed version. Compare the results with [TEST_RESULTS.md](TEST_RESULTS.md).
+The package is `extension/moodshift-offline-store.zip`. Its unpacked folder is `extension/dist-store`. The final test needs a browser that permits loading an unpacked extension using Chrome's extension debugging protocol. No production API, Redis, microphone, Gemini key or online service subscription is needed.
+
+[Registration](https://developer.chrome.com/docs/webstore/register) · [Privacy practices](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy) · [Distribution](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution)

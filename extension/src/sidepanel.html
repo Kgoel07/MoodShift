@@ -53,6 +53,7 @@
           <h2 id="preset-label">One-tap moods</h2>
           <div id="presets" class="mood-grid"></div>
         </section>
+        <!-- online -->
         <form id="interpret">
           <label for="prompt">Ask MoodShift</label>
           <div class="command-row">
@@ -62,6 +63,7 @@
           </div>
           <span id="prompt-help" class="sr-only">Enter to apply. Shift+Enter for a new line. Sends the command and audio settings to Gemini.</span>
         </form>
+        <!-- /online -->
         <section class="applied-section" aria-labelledby="applied-label">
           <div class="section-heading"><h2 id="applied-label">Now applied</h2><span id="applied-status"></span></div>
           <div id="applied-chips"></div>
@@ -177,6 +179,7 @@
       </section>
 
       <section id="page-lyrics" class="panel-page" role="tabpanel" aria-labelledby="nav-lyrics" hidden>
+        <!-- online -->
         <div id="lyric-tabs" class="pill-tabs" role="tablist" aria-label="Playback information">
       <button type="button" id="view-tab-words" role="tab" aria-selected="true" aria-controls="view-words" tabindex="0">Lyrics</button>
       <button type="button" id="view-tab-chords" role="tab" aria-selected="false" aria-controls="view-chords" tabindex="-1">Chords</button>
@@ -211,6 +214,7 @@
         </section>
       </div>
         </section>
+        <!-- /online -->
         <section id="view-chords" role="tabpanel" aria-labelledby="view-tab-chords" hidden>
       <section id="chords" aria-label="Locally estimated chords">
         <p id="chords-status" role="status">Local chord estimates appear after you select a playing tab.</p>
@@ -277,6 +281,7 @@
         <h3 id="capture-controls-title">Audio session</h3>
         <button id="stop" type="button" disabled>Stop processing</button>
       </section>
+      <!-- online -->
       <details id="personalization">
         <summary>Sound Preferences</summary>
         <label><input id="memory-enabled" type="checkbox" disabled> Use remembered sound preferences</label>
@@ -292,6 +297,7 @@
         <ul id="memory-local-list" aria-label="Local sound preferences" hidden></ul>
         <p id="memory-status" role="status"></p>
       </details>
+      <!-- /online -->
     </dialog>
   </main>
   <script src="sidepanel.js"></script>

@@ -2,6 +2,10 @@
 
 **Platform:** Chrome 116+ on Windows and macOS. **Distribution:** Manifest V3, free Chrome Web Store listing, pending release review.
 
+## Version 1.0 scope
+
+The first Store edition is offline. The [release checklist](CHROME_STORE_CHECKLIST.md) defines its scope. Online commands, voice and lyrics below apply only to development builds. Only saved presets persist for later reuse of a mix. Live effects return to neutral on detected media changes.
+
 ## User flow
 
 Open a playing tab, click the MoodShift toolbar action, and continue hearing it as the side panel opens. Apply an effect, a local preset or a typed or spoken Gemini command. Listen in Original or Modified, adjust the mix and save it locally. Closing the side panel and changing tabs leave the selected session running. Clicking MoodShift on a new source switches capture. Stop ends capture and restores the source tab’s direct output.

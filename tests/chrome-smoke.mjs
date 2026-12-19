@@ -20,6 +20,8 @@ const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undef
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
 const recording = process.env.MOODSHIFT_RECORDING_TEST === '1' ? recordingFixture() : undefined;
+const store = process.argv.includes('--store');
+if (store) extensionPath = resolve('extension/dist-store');
 const pitchOnly = process.argv.includes('--pitch-only');
 const pitchModule = pitchOnly ? await readFile(resolve(extensionPath, 'pitch-processor.mjs')) : null;
 const fixture = createServer((req, res) => {
@@ -217,7 +219,19 @@ async function checkExtension() {
   if (process.env.MOODSHIFT_REDESIGN_TEST) {
     await checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, source, full: false });
   } else {
-  if (capture.status.features) {
+  if (store) {
+    const view = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Store panel')).targetId);
+    const query = expression => evaluate(view, expression);
+    await until(() => query("document.querySelector('#stop-live')?.disabled"), disabled => disabled === false, 'Live controls');
+    assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#lyrics').length"), 0);
+    assert.equal(await query("document.querySelector('#nav-lyrics').textContent"), 'Chords');
+    for (const name of ['shape', 'lyrics', 'presets', 'listen']) {
+      assert.equal(await query(`document.querySelector('#nav-${name}').click(); document.querySelector('#page-${name}').hidden`), false);
+    }
+    await query("document.querySelector('#presets [data-audio-preset=Underwater]').click()");
+    await until(async () => (await evaluate(sw, read)).status.effects.lowpassHz, value => value === 1000, 'Store mood');
+    assert.equal(await query("chrome.storage.local.get('moodshiftInstallationId').then(row => Object.keys(row).length)"), 0);
+  } else if (capture.status.features) {
     assert.ok(capture.status.features.rms > 0.03, 'local tone reached the real analyser');
     const panel = await find(t => t.url === origin + '/sidepanel.html', 'side panel');
     const view = await attach(panel.targetId);

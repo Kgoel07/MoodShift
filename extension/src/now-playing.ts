@@ -34,7 +34,7 @@ export function mountNowPlaying() {
       icon.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20">${marks.tab}</svg>`;
     }
     const song = session && !playback?.ad ? playback?.song : undefined;
-    const nextImage = song?.title && playback && 'videoId' in playback ? youtubeArtwork(playback.videoId) : undefined;
+    const nextImage = !globalThis.MOODSHIFT_OFFLINE && song?.title && playback && 'videoId' in playback ? youtubeArtwork(playback.videoId) : undefined;
     if (nextImage !== imageUrl) {
       imageUrl = nextImage;
       artwork.hidden = true;

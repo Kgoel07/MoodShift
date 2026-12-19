@@ -10,14 +10,14 @@ import { applyControls, changeDisplay, isDisplayControl, parseControlActions } f
 import { storeDisplay } from './shared/display-settings';
 import { effectKeys } from './shared/effects';
 
-installLyricsLookup();
+if (!globalThis.MOODSHIFT_OFFLINE) installLyricsLookup();
 
 const offscreenUrl = chrome.runtime.getURL('offscreen.html');
 let creating: Promise<void> | undefined;
 let operations: Promise<void> = Promise.resolve();
 let starting: SourceTab | undefined;
 let failure: string | undefined;
-const voiceUrl = chrome.runtime.getURL('voice.html');
+const voiceUrl = globalThis.MOODSHIFT_OFFLINE ? '' : chrome.runtime.getURL('voice.html');
 let openingVoice: Promise<void> | undefined;
 
 function openVoice(): Promise<void> {
@@ -35,7 +35,7 @@ function openVoice(): Promise<void> {
   return openingVoice;
 }
 
-chrome.commands.onCommand.addListener(command => {
+if (!globalThis.MOODSHIFT_OFFLINE) chrome.commands.onCommand.addListener(command => {
   if (command === 'voice-command') void openVoice().catch(() => console.warn('MoodShift could not open voice commands.'));
 });
 
@@ -94,9 +94,11 @@ async function remember(current: CaptureStatus): Promise<void> {
   if (current.phase !== 'capturing') {
     const capture = (await chrome.storage.session.get('capture')).capture as { id: string; tabId: number } | undefined;
     if (capture) void chrome.tabs.sendMessage(capture.tabId, { type: 'STOP_MEDIA_WATCH', sessionId: capture.id }).catch(() => {});
+    await chrome.storage.session.remove('capture');
+    return;
   }
-  if (current.phase === 'capturing') await chrome.storage.session.set({ capture: current.session });
-  else await chrome.storage.session.remove('capture');
+  const { id, tabId } = current.session;
+  await chrome.storage.session.set({ capture: { id, tabId } });
 }
 
 async function stop(sessionId: string): Promise<CaptureStatus> {
@@ -188,7 +190,13 @@ async function dispatchControls(message: ControlCommand): Promise<Reply> {
   return { ok: true, status: current, applied, notices };
 }
 
-async function attachWatch(session: { id: string; tabId: number }): Promise<void> {
+async function attachWatch(session: SourceTab & { id: string }): Promise<void> {
+  // The speed lease must work when the panel is closed. Limit injection to
+  // the top frame of a selected source, including same-origin reloads.
+  if (session.platform === 'youtube') {
+    await chrome.scripting.executeScript({ target: { tabId: session.tabId }, files: ['youtube-playback.js'] })
+      .catch(() => console.warn('MoodShift player speed controls unavailable.'));
+  }
   try {
     await chrome.scripting.executeScript({ target: { tabId: session.tabId }, func: watchMedia, args: [session.id] });
   } catch {
@@ -309,11 +317,11 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
     if (sender.url === offscreenUrl) void queue(async () => remember(await audioStatus())).catch(console.error);
     return;
   }
-  if (message.type === 'APPLY_CONTROLS') {
+  if (!globalThis.MOODSHIFT_OFFLINE && message.type === 'APPLY_CONTROLS') {
     void dispatchControls(message).then(sendResponse, error => sendResponse({ ok: false, message: String(error.message ?? error) } satisfies Reply));
     return true;
   }
-  if (message.type === 'OPEN_VOICE') {
+  if (!globalThis.MOODSHIFT_OFFLINE && message.type === 'OPEN_VOICE') {
     if (sender.url !== chrome.runtime.getURL('sidepanel.html')) return;
     void openVoice().then(status).then(current => sendResponse({ ok: true, status: current } satisfies Reply),
       () => sendResponse({ ok: false, message: 'Couldn’t open voice commands.' } satisfies Reply));
@@ -358,9 +366,9 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
 // The former access-code key is removed on upgrade. No code is read or transmitted.
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.storage.local.remove('moodshiftDemoAccessCode').catch(console.warn);
-  void initializeInstallation().catch(console.warn);
+  if (!globalThis.MOODSHIFT_OFFLINE) void initializeInstallation().catch(console.warn);
 });
-chrome.runtime.onMessage.addListener((message: { target?: string; type?: string }, sender, sendResponse) => {
+if (!globalThis.MOODSHIFT_OFFLINE) chrome.runtime.onMessage.addListener((message: { target?: string; type?: string }, sender, sendResponse) => {
   if (message.target !== 'installation' || message.type !== 'GET_INSTALLATION_ID' || sender.id !== chrome.runtime.id) return;
   void initializeInstallation().then(sendResponse, () => sendResponse(null));
   return true;

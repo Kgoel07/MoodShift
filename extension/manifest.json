@@ -8,9 +8,6 @@
   "permissions": ["activeTab", "scripting", "tabCapture", "offscreen", "sidePanel", "storage"],
   "host_permissions": ["http://127.0.0.1/*", "https://lrclib.net/*"],
   "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none';" },
-  "content_scripts": [
-    { "matches": ["https://www.youtube.com/*"], "js": ["youtube-playback.js"], "run_at": "document_start" }
-  ],
   "background": { "service_worker": "background.js" },
   "commands": {
     "voice-command": {

@@ -302,7 +302,7 @@ chrome.runtime.onMessage.addListener((message: AudioMessage, _sender, sendRespon
         await applyReverb(capture, next.settings, applyPatch(capture.effects, { reverbMix: next.mix }), message.patch.preset !== undefined || message.patch.enabled === true);
       } else if (message.type === 'APPLY_EFFECTS') {
         if (message.baseRevision !== undefined && message.baseRevision !== capture.revision) {
-          return { ok: false, message: 'Effects changed while Gemini was interpreting. Submit again to use the current settings.' };
+          return { ok: false, message: 'Effects changed. Try again with the current settings.' };
         }
         const next = applyPatch(capture.effects, message.patch);
         const { preset, duration, lastAmount } = capture.reverb;

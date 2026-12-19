@@ -1,3 +1,10 @@
+## Offline Store candidate 1.0.0
+
+- **PASS** — Node 22.24.0, TypeScript, 138 tests across 18 files, npm audit with zero reported vulnerabilities. Local, developer cloud, connected fixture and offline builds completed. The local proxy health endpoint responded with AI unconfigured.
+- **PASS** — The 19-entry ZIP matched the offline output byte for byte. The manifest has no host permissions, static page scripts or voice command. Packaging checks enforce the permission list, self-only connection policy, absence of known online paths, expected assets and a byte-identical bundled pitch processor.
+- **PASS** — Standalone Chromium 156 DSP checks on generated audio, including 12 stereo renders, 28 mixed renders, live pitch sweep, EQ and bypass. Localhost UI checks used simulated extension APIs for Listen, Effects, Chords and Presets at 320, 375 and 411 px. No horizontal page overflow, page exceptions or external requests appeared in that fixture.
+- **BLOCKED** — Managed Chromium rejected loading unpacked extensions by administrator policy. The dedicated Store capture smoke path requires a compatible browser. Windows, macOS, real playback, offline network inspection on an installed copy, two-hour resource monitoring and Store installation remain open.
+
 ## Pitch quality · 0.1.3
 
 Tested with the packaged Signalsmith Stretch 1.3.2 worklet in Chromium 156. The synthetic stereo fixture contains identical channels with a vibrato harmonic series, a chord and short drum attacks. Each profile ran at 44.1 and 48 kHz across ±0.5 and every nonzero integer shift through ±6. Values below are the largest absolute RMS change from the dry fixture during a latency-aligned one-second interval and the highest sample peak in that interval, before the output compressor.

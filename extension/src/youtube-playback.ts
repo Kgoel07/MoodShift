@@ -20,7 +20,7 @@ if (!world.moodshiftWatchingPlayback) {
   });
   document.addEventListener('yt-navigate-start', () => reverbSpeed.release());
   window.addEventListener('pagehide', () => reverbSpeed.release());
-  chrome.runtime.onConnect.addListener(watch);
+  if (!globalThis.MOODSHIFT_OFFLINE) chrome.runtime.onConnect.addListener(watch);
 }
 
 function watch(port: chrome.runtime.Port): void {

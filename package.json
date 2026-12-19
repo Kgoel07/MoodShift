@@ -10,10 +10,13 @@
     "build:extension": "node --import tsx scripts/build-extension.mjs",
     "build:extension:local": "npm run build:extension -- --mode development",
     "build:extension:cloud": "npm run build:extension -- --mode production",
+    "build:extension:store": "npm run build:extension -- --mode store",
+    "package:extension:store": "node --import tsx scripts/package-public.mjs --store",
     "build:extension:public": "npm run build:extension -- --mode public",
     "package:extension:public": "node --import tsx scripts/package-public.mjs",
     "dev:server": "tsx server/src/local.ts",
     "typecheck": "tsc --noEmit",
+    "test:store": "node tests/chrome-smoke.mjs --store",
     "test": "vitest run --dir tests"
   },
   "dependencies": {

@@ -31,14 +31,14 @@ const chords = mountChords(document.querySelector<HTMLElement>('#chords')!, (cho
   previewChordValue.textContent = chord ?? '';
   previewChordLabel.textContent = upcoming ? 'At next line' : 'Current estimate';
 });
-const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
+const lyrics = globalThis.MOODSHIFT_OFFLINE ? undefined : mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
   nowPlaying.setPlayback(playback);
   chords.setPlayback(sourcePlayback, nextLine?.time);
   previewLyric.textContent = nextLine?.text ?? (playback ? 'No upcoming timed lyric.' : 'Lyrics appear as the track plays.');
   previewLabel.textContent = nextLine ? 'Up next in lyrics' : 'Lyrics & chords';
 });
 const navigation = mountPanelTabs(chords.setPreview);
-preview.addEventListener('click', () => navigation.openLyrics(previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
+preview.addEventListener('click', () => navigation.openLyrics(globalThis.MOODSHIFT_OFFLINE || previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
 const stopLiveButton = document.querySelector<HTMLButtonElement>('#stop-live')!;
 stopLiveButton.addEventListener('click', () => stopButton.click());
@@ -116,7 +116,7 @@ let commandPending = false;
 let presetApplying = false;
 let interpretation: { id: string; controller: AbortController } | undefined;
 const savedPresets = mountSavedPresets(document.querySelector<HTMLElement>('#saved-presets')!, readCapture, restorePreset);
-const personalization = mountPersonalization(document.querySelector<HTMLElement>('#personalization')!, () => {
+const personalization = globalThis.MOODSHIFT_OFFLINE ? undefined : mountPersonalization(document.querySelector<HTMLElement>('#personalization')!, () => {
   if (interpretation) {
     cancelInterpretation();
     feedback.textContent = 'Personalization changed. Submit the prompt again.';
@@ -132,7 +132,7 @@ tuning.subscribe(() => updateApply());
 
 
 function updateApply(): void {
-  applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
+  if (!globalThis.MOODSHIFT_OFFLINE) applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
     || interpretation !== undefined || Object.keys(queuedEdits).length > 0 || !promptInput.value.trim();
   savedPresets.setCaptureReady(status.phase === 'capturing' && !stopping && !commandPending && !tuning.busy
     && !interpretation && !Object.keys(queuedEdits).length);
@@ -332,9 +332,10 @@ function render(next: CaptureStatus): void {
   connectMeter();
   tuning.accept(next);
   nowPlaying.setStatus(next);
+  if (mediaChanged) chords.setCapture(undefined);
   chords.setCapture(nextId);
-  lyrics.setSource(next.phase === 'capturing' ? next.session : undefined);
-  lyrics.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
+  lyrics?.setSource(next.phase === 'capturing' ? next.session : undefined);
+  lyrics?.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
   updateApply();
   stopButton.disabled = next.phase !== 'capturing' || stopping;
   stopLiveButton.disabled = stopButton.disabled;
@@ -457,48 +458,50 @@ stopButton.addEventListener('click', () => {
   void command({ type: 'STOP', sessionId: status.session.id });
 });
 
-promptInput.addEventListener('input', updateApply);
-document.querySelector('#voice-command')!.addEventListener('click', () => {
-  void toWorker({ type: 'OPEN_VOICE' }).then(reply => {
-    if (!reply.ok) feedback.textContent = reply.message;
-  }).catch(() => { feedback.textContent = 'Couldn’t open voice commands.'; });
-});
-promptInput.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    form.requestSubmit();
-  }
-});
+if (!globalThis.MOODSHIFT_OFFLINE) {
+  promptInput.addEventListener('input', updateApply);
+  document.querySelector('#voice-command')!.addEventListener('click', () => {
+    void toWorker({ type: 'OPEN_VOICE' }).then(reply => {
+      if (!reply.ok) feedback.textContent = reply.message;
+    }).catch(() => { feedback.textContent = 'Couldn’t open voice commands.'; });
+  });
+  promptInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const prompt = promptInput.value.trim();
-  if (applyButton.disabled || !prompt || prompt.length > 500 || status.phase !== 'capturing') return;
-  const preference = explicitPreference(prompt);
-  if (preference) {
-    const message = await personalization.remember(preference);
-    if (promptInput.value.trim() === prompt && !interpretation) feedback.textContent = message;
-    return;
-  }
-  const sessionId = status.session.id;
-  const request = { id: crypto.randomUUID(), controller: new AbortController() };
-  interpretation = request;
-  updateApply();
-  feedback.textContent = 'Interpreting…';
-  try {
-    const result = await runNaturalCommand(prompt, { sessionId, signal: request.controller.signal,
-      applying: () => { feedback.textContent = 'Applying…'; } });
-    if (interpretation?.id !== request.id) return;
-    feedback.textContent = result.message;
-    if (result.status) render(result.status);
-  } catch (error) {
-    if (interpretation?.id !== request.id) return;
-    feedback.textContent = error instanceof CommandFeedbackError ? error.message : 'Couldn’t apply that request. Try describing the sound again.';
-  } finally {
-    if (interpretation?.id === request.id) interpretation = undefined;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const prompt = promptInput.value.trim();
+    if (applyButton.disabled || !prompt || prompt.length > 500 || status.phase !== 'capturing') return;
+    const preference = explicitPreference(prompt);
+    if (preference) {
+      const message = await personalization!.remember(preference);
+      if (promptInput.value.trim() === prompt && !interpretation) feedback.textContent = message;
+      return;
+    }
+    const sessionId = status.session.id;
+    const request = { id: crypto.randomUUID(), controller: new AbortController() };
+    interpretation = request;
     updateApply();
-  }
-});
+    feedback.textContent = 'Interpreting…';
+    try {
+      const result = await runNaturalCommand(prompt, { sessionId, signal: request.controller.signal,
+        applying: () => { feedback.textContent = 'Applying…'; } });
+      if (interpretation?.id !== request.id) return;
+      feedback.textContent = result.message;
+      if (result.status) render(result.status);
+    } catch (error) {
+      if (interpretation?.id !== request.id) return;
+      feedback.textContent = error instanceof CommandFeedbackError ? error.message : 'Couldn’t apply that request. Try describing the sound again.';
+    } finally {
+      if (interpretation?.id === request.id) interpretation = undefined;
+      updateApply();
+    }
+  });
+}
 
 chrome.runtime.onMessage.addListener((message: StatusChanged) => {
   if (message.target === 'panel' && message.type === 'STATUS_CHANGED') void refresh();
@@ -507,7 +510,7 @@ const meterUpdates = new BroadcastChannel(meterChannel);
 meterUpdates.addEventListener('message', (event: MessageEvent<MeterUpdate>) => {
   if (status.phase === 'capturing' && status.session.id === event.data.sessionId) {
     status.features = event.data.features;
-    lyrics.setTiming(event.data.audioTiming);
+    lyrics?.setTiming(event.data.audioTiming);
     renderMeter(event.data.features);
   }
 });
