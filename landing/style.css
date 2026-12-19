@@ -1,0 +1,141 @@
+@font-face {
+  font-family: DM;
+  src: url(dm-sans.woff2) format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+* { box-sizing: border-box }
+body {
+  --accent: #7100d4;
+  --unit: min(1vw, 15px);
+  margin: auto;
+  width: min(92%, 1380px);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse 47% 76% at 87% 48%, #d2adff, transparent), #f4edff;
+  font: 550 clamp(16px, 1.65vw, 25px)/1.3 DM, sans-serif;
+}
+header, footer, .brand, nav, a, .cta, .player, label {
+  display: flex;
+  align-items: center;
+}
+header, footer { justify-content: space-between; padding: 1.45em 0 }
+.brand { font-size: 1.6em; font-weight: 1000; letter-spacing: -.065em; gap: .35em }
+.brand img { width: 1.75em; border-radius: 26% }
+header { padding: .9em 0 }
+nav { gap: 2.25em }
+button, select { color: inherit; font: inherit; padding: 0; border: none; background: none; cursor: pointer }
+nav button, footer a { font-weight: 650; letter-spacing: -.03em }
+nav button:hover, footer a:hover { color: var(--accent) }
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 46% 52%;
+  align-items: center;
+  padding: 3% 0 6%;
+}
+h1 {
+  font-size: calc(8.4 * var(--unit));
+  white-space: nowrap;
+  line-height: .94;
+  letter-spacing: -.085em;
+  font-weight: 1000;
+  margin: 0 0 0 -.035em;
+}
+span { color: var(--accent) }
+main p {
+  font-size: 1.34em;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+  color: #454053;
+  max-width: 18em;
+  margin: 1.05em 0 1.55em;
+}
+.cta, form button {
+  color: white;
+  background: black;
+  border-radius: 5em;
+  padding: .55em 1.1em;
+  font-weight: 700;
+}
+.cta { font-size: 1.32em; gap: .55em; letter-spacing: -.025em }
+.cta:hover, form button:hover { background: #35144d }
+.cta svg:first-child { width: 1.4em }
+.arrow { width: 1em; fill: none; stroke: currentColor; stroke-width: 2 }
+small { display: block; color: #575163; margin: .95em 0 0 .15em }
+section { position: relative; text-align: center }
+.vinyl {
+  display: block;
+  width: 86%;
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  filter: drop-shadow(0 1em .72em #24094755);
+}
+.player {
+  position: relative;
+  background: #fffdff;
+  border-radius: 5em;
+  box-shadow: 0 1.2em 1.6em #200c452e;
+  margin-top: -7%;
+  padding: 2.3% 4%;
+  gap: 4%;
+}
+#play {
+  background: var(--accent);
+  color: white;
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+#play:hover { background: #5200a2 }
+@media (prefers-reduced-motion: no-preference) {
+  .vinyl { animation: spin 10s linear infinite paused }
+  section:has(.playing) .vinyl { animation-play-state: running }
+  @keyframes spin { to { transform: rotate(1turn) } }
+}
+#play svg { width: 50% }
+#play:not(.playing) path:last-child, .playing path:first-child { display: none }
+#wave { display: flex; flex: 1; align-items: center; justify-content: space-between; height: calc(4 * var(--unit)) }
+i { width: 1%; border-radius: 1em; background: #8416ff }
+label { position: relative; font-size: .95em }
+select { appearance: none; padding: .55em 1.35em .55em 0; text-align: center; letter-spacing: -.035em }
+label svg { position: absolute; right: 0; pointer-events: none }
+output { font-size: 16px }
+footer { border-top: 1px solid #15083338; font-size: .82em; color: #474354 }
+footer a { text-decoration: none; color: black; gap: .25em }
+dialog { width: min(92%, 500px); border: 0; padding: 2em; border-radius: 24px; font: 450 17px/1.55 DM, sans-serif }
+dialog::backdrop { background: #17082980 }
+h2 { margin: 0; letter-spacing: -.045em }
+dialog a { display: inline; color: var(--accent) }
+ol { padding-left: 1.25em }
+li { margin-bottom: .6em }
+form { margin-top: 1.5em }
+@media (min-width: 741px) and (min-aspect-ratio: 8/5) {
+  main { padding: 1% 0 3% }
+  footer { padding: .9em 0 }
+  section { width: 94%; justify-self: center }
+}
+@media (max-width: 900px) {
+  main p, .cta { font-size: 1.12em }
+  nav { gap: 1.2em }
+}
+@media (max-width: 740px) {
+  body { width: 90%; background: radial-gradient(ellipse 78% 45% at 75% 68%, #d2adff, transparent), #f4edff }
+  header { font-size: clamp(12px, 3.5vw, 16px) }
+  .brand { font-size: 1.38em }
+  nav { gap: .85em }
+  main { display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 36px; padding: 32px 0 48px }
+  h1 { font-size: min(16.6vw, 88px) }
+  main p { margin: 1.15em auto 1.4em; max-width: 20em }
+  .cta { margin: auto; padding: .75em 1.25em }
+  section { width: min(100%, 450px) }
+  #wave { height: 8vw; max-height: 40px }
+  label { font-size: 14px }
+  #play { width: 42px }
+  footer { font-size: 13px }
+  dialog { padding: 1.4em }
+}

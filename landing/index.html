@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>musicmonkey — Live audio effects for Chrome</title>
+  <meta name="description" content="Shift pitch, adjust EQ and save mixes for the Chrome tab you choose. Try the musicmonkey sound demo in your browser.">
+  <link rel="icon" href="icon-128.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icon-128.png" alt="">musicmonkey</div>
+    <nav>
+      <button data-open="guide">How it works</button>
+      <button data-open="privacy">Privacy</button>
+    </nav>
+  </header>
+  <main>
+    <div>
+      <h1>Your music.<br><span>Your mix.</span></h1>
+      <p>Change pitch, dial in the EQ, and add effects to the Chrome tab you choose. All on your device.</p>
+      <button class="cta" data-open="install">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M2.5 4.7A12 12 0 0 1 22.4 6H12a6 6 0 0 0-5.9 5Z"/>
+          <path d="M23.3 8A12 12 0 0 1 12 24l5.2-9a6 6 0 0 0-.73-7Z"/>
+          <path d="M9.8 23.8A12 12 0 0 1 1.3 6.6l5.5 8.5a6 6 0 0 0 6.6 2.7Z"/>
+        </svg>
+        Get musicmonkey
+        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
+      </button>
+      <small>Free · Chrome 116+ · Desktop</small>
+    </div>
+    <section aria-label="Audio effects demo">
+      <img class="vinyl" src="vinyl.webp" alt="">
+      <div class="player">
+        <button id="play" aria-label="Play demo">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 3v18l15-9Z"/><path d="M5 3h5v18H5zm9 0h5v18h-5z"/>
+          </svg>
+        </button>
+        <div id="wave" aria-hidden="true"></div>
+        <label>
+          <select aria-label="Demo effect">
+            <option>Original</option>
+            <option>Bass boost</option>
+            <option>Echo</option>
+            <option>Underwater</option>
+          </select>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 8 8-8"/></svg>
+        </label>
+      </div>
+      <output></output>
+    </section>
+  </main>
+  <footer>
+    © 2026 musicmonkey
+    <a href="https://github.com/Kgoel07/MoodShift/issues">Support
+      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
+    </a>
+  </footer>
+  <dialog id="install" aria-labelledby="install-title">
+    <h2 id="install-title">Try the Chrome preview</h2>
+    <p>The free 1.0 preview still uses our old name, MoodShift. It’s available to testers with repository access while we prepare the Chrome Web Store release.</p>
+    <ol>
+      <li>Download and unzip the <a href="https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/MoodShift-1.0.0-rc1.zip" target="_blank" rel="noopener">preview ZIP</a> on Windows or macOS.</li>
+      <li>Open <code>chrome://extensions</code> and enable Developer mode.</li>
+      <li>Choose <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>.</li>
+    </ol>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">How it works</h2>
+    <p>Press play on the record player here and switch from Original to Echo to hear a sample. The demo uses its own loop.</p>
+    <p>With the extension installed, play music in a Chrome tab and click the toolbar icon. Use the side panel to shift the key, shape the bass, add reverb or follow estimated chords.</p>
+    <p>Compare Original and Live mix, then save a preset. Closing the panel keeps the mix running. Click <b>Stop</b> to return to normal playback. Some protected media won’t work.</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Privacy</h2>
+    <p>This page generates the demo audio in your browser. It doesn’t access your tabs or microphone.</p>
+    <p>The offline 1.0 extension processes the selected tab’s audio and playback details on your device. It doesn’t record or upload your audio. Saved presets stay in your Chrome profile.</p>
+    <a href="https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/PRIVACY.md">Full extension privacy policy</a>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+</body>
+</html>

@@ -149,3 +149,10 @@ In a fresh terminal, use `MOODSHIFT_CLOUD_BUILD_TEST=1` to load `extension/dist-
 6. Save and restore presets and check personalized settings after reinstall or upgrade of a test profile. Repeat on macOS and perform a sustained speaker or headphone listening run.
 
 See [CHROME_STORE_CHECKLIST.md](CHROME_STORE_CHECKLIST.md) before submission.
+
+## musicmonkey landing page | 2026-12-19
+
+- Local Chrome via Playwright at 127.0.0.1:4189 passed at 1536×1024, 1280×720, 768×900, 390×844 and 320×660. The three dialogs opened and closed. The generated demo played, displayed a changing waveform, accepted each effect and paused. No page errors or console warnings appeared.
+- Visual review against the 1536×1024 concept confirmed the two-column layout, lavender palette, overlapping player, CTA and footer. Corrected an extra headline wrap. Kept the existing icon and specified the selected tab in the copy.
+- npm install, development, production and offline builds, typecheck, 138 unit tests and local proxy health (200) passed. Chrome 159 Store and command fixtures passed outside the sandbox after a browser connection timeout inside it. Coverage included local capture, DSP, seek, settings, panel closure, stale edits, simulated microphone and mocked Gemini.
+- No live provider calls, subjective listening, external link access checks or hosted deployment tests.
