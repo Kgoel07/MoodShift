@@ -110,8 +110,8 @@ async function stop(sessionId: string, error?: string): Promise<void> {
   chords?.ports.forEach(port => port.disconnect());
   spectrum.setSource(undefined);
   const restoring = releaseSpeed(capture);
-  if (error) console.warn('MoodShift capture ended', error);
-  problem = error ? 'Audio stopped. Play the song and click MoodShift to reconnect.' : undefined;
+  if (error) console.warn('musicmonkey capture ended', error);
+  problem = error ? 'Audio stopped. Play the song and click musicmonkey to reconnect.' : undefined;
   clearInterval(timer);
   engine?.disconnect();
   stream.getTracks().forEach(track => track.stop());
@@ -196,7 +196,7 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
       new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
           expired = true;
-          reject(new Error('Capture timed out. Click MoodShift on the source tab to retry.'));
+          reject(new Error('Capture timed out. Click musicmonkey on the source tab to retry.'));
         }, 4000);
       }),
     ]);
@@ -220,15 +220,15 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
       ]);
     }
     if ((context.state as AudioContextState) !== 'running') {
-      throw new Error('Chrome paused audio output. Play the source and click MoodShift on that tab to retry.');
+      throw new Error('Chrome paused audio output. Play the source and click musicmonkey on that tab to retry.');
     }
-    if (track.readyState !== 'live') throw new Error('Capture ended during startup. Click MoodShift to retry.');
+    if (track.readyState !== 'live') throw new Error('Capture ended during startup. Click musicmonkey to retry.');
     capture.engine!.setTuning(tuning);
     spectrum.setSource(capture.engine!.equalizerOutput);
     track.addEventListener('ended', () => end(session.id), { once: true });
     context.addEventListener('statechange', () => {
       if (live !== capture) return;
-      if (context.state === 'closed') end(session.id, 'Audio output closed. Click MoodShift to retry.');
+      if (context.state === 'closed') end(session.id, 'Audio output closed. Click musicmonkey to retry.');
       else statusChanged();
     });
     const meter = new AudioFeaturesMeter(live.engine.analyser, context.sampleRate);

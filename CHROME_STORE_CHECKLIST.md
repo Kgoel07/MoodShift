@@ -1,18 +1,18 @@
-# MoodShift 1.0.0 · Chrome Web Store
+# musicmonkey 1.0.1 · Chrome Web Store
 
-**Release candidate 1** is for testing. Distribution has not started. This checklist is for the free offline edition. The [online build](docs/ONLINE_BUILD_CHECKLIST.md) has separate provider and rights requirements.
+**Release candidate 2** is for testing. Distribution has not started. This checklist is for the free offline edition. The [online build](docs/ONLINE_BUILD_CHECKLIST.md) has separate provider and rights requirements.
 
 ## 1. Prepare the developer account
 
 - [ ] Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) with a Google account the publisher will retain. Enable two-step verification, review the terms and pay the one-time fee shown by Google.
-- [ ] Confirm the public publisher name, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is MoodShift. Use accurate legal information where requested.
+- [ ] Confirm the public publisher name, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is musicmonkey. Use accurate legal information where requested.
 - [ ] Confirm ownership or authorization for the icon and brand. Review the [privacy policy](docs/store/PRIVACY.md), [support channel](https://github.com/Kgoel07/MoodShift/issues), listing copy and permissions. Keep those public links available after launch.
 
 ## 2. Test the candidate
 
-- [x] [Download the candidate ZIP](docs/store/MoodShift-1.0.0-rc1.zip). SHA-256 is `9089c92409997613b61031b724bb63a97329bc193bfa43adf7b1cb57f9d790de`.
+- [x] [Download the candidate ZIP](docs/store/musicmonkey-1.0.1-rc2.zip). SHA-256 is `3c706d6bc39a99d5f356bb665c812278280f294daa570dfdaccc2886ac38a9a0`.
 - [x] Node 22 builds, typecheck, unit tests, dependency audit, standalone audio tests, offline package checks and panel layout checks. See [test results](TEST_RESULTS.md).
-- [ ] Extract the ZIP into a new folder. Disable previous copies. In Chrome, open `chrome://extensions`, enable Developer mode and load the folder containing manifest.json. Confirm version 1.0.0, four pages including Chords, and absence of the voice, AI and lyrics controls.
+- [ ] Extract the ZIP into a new folder. Disable previous copies. In Chrome, open `chrome://extensions`, enable Developer mode and load the folder containing manifest.json. Confirm version 1.0.1, four pages including Chords, and absence of the voice, AI and lyrics controls.
 - [ ] On a clean Windows and macOS profile, test single output, Stop, source switching, track and ad resets, panel reopening, pitch extremes, EQ, reverb speed restoration, chord changes and saved presets after restart. Check for external requests from extension contexts. Test sleep, output-device changes and an extended two-hour session while tracking CPU and memory.
 - [ ] Resolve any blocking defects. For changed packages use a higher manifest version, repeat checks and refresh the ZIP, checksum and screenshots.
 

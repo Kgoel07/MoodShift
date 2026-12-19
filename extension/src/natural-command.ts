@@ -32,7 +32,7 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
   options.signal.throwIfAborted();
   const reply = await toWorker({ type: 'GET_STATUS' });
   if (!reply.ok || reply.status.phase !== 'capturing' || (options.sessionId && reply.status.session.id !== options.sessionId)) {
-    throw new CommandFeedbackError('Select a playing tab with the MoodShift icon first.');
+    throw new CommandFeedbackError('Select a playing tab with the musicmonkey icon first.');
   }
   const capture = reply.status;
   const preference = explicitPreference(prompt);
@@ -65,7 +65,7 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
     let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
       : await apiRequest('/api/interpret/v2', { ...command, prompt }, signal);
     if (response.status === 404 && deployment.mode === 'development') {
-      if (audio) throw new CommandFeedbackError('Voice commands need the updated MoodShift API. Redeploy the backend or start the updated local proxy.');
+      if (audio) throw new CommandFeedbackError('Voice commands need the updated musicmonkey API. Redeploy the backend or start the updated local proxy.');
       legacy = true;
       await response.body?.cancel();
       response = await apiRequest('/api/interpret', { ...request, prompt }, signal);

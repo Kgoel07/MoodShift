@@ -98,7 +98,7 @@ export function mountPersonalization(root: HTMLElement, onChange: () => void) {
       state.textContent = message;
       return message;
     } catch (error) {
-      console.warn('MoodShift sound preference action failed', error);
+      console.warn('musicmonkey sound preference action failed', error);
       const message = 'Couldn’t update your sound preferences. Try again.';
       state.textContent = message;
       return message;

@@ -36,7 +36,7 @@ function openVoice(): Promise<void> {
 }
 
 if (!globalThis.MOODSHIFT_OFFLINE) chrome.commands.onCommand.addListener(command => {
-  if (command === 'voice-command') void openVoice().catch(() => console.warn('MoodShift could not open voice commands.'));
+  if (command === 'voice-command') void openVoice().catch(() => console.warn('musicmonkey could not open voice commands.'));
 });
 
 async function hasOffscreen(): Promise<boolean> {
@@ -87,7 +87,7 @@ async function status(): Promise<CaptureStatus> {
 
 async function storedTuning() {
   try { return readTuning((await chrome.storage.session.get(tuningKey))[tuningKey]); }
-  catch (error) { console.warn('MoodShift could not load pitch and EQ settings', error); return readTuning(undefined); }
+  catch (error) { console.warn('musicmonkey could not load pitch and EQ settings', error); return readTuning(undefined); }
 }
 
 async function remember(current: CaptureStatus): Promise<void> {
@@ -195,12 +195,12 @@ async function attachWatch(session: SourceTab & { id: string }): Promise<void> {
   // the top frame of a selected source, including same-origin reloads.
   if (session.platform === 'youtube') {
     await chrome.scripting.executeScript({ target: { tabId: session.tabId }, files: ['youtube-playback.js'] })
-      .catch(() => console.warn('MoodShift player speed controls unavailable.'));
+      .catch(() => console.warn('musicmonkey player speed controls unavailable.'));
   }
   try {
     await chrome.scripting.executeScript({ target: { tabId: session.tabId }, func: watchMedia, args: [session.id] });
   } catch {
-    console.warn('MoodShift could not observe media changes on this page.');
+    console.warn('musicmonkey could not observe media changes on this page.');
   }
 }
 
@@ -223,8 +223,8 @@ async function select(source: SourceTab): Promise<void> {
     await attachWatch(session);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    console.warn('MoodShift capture setup failed', detail);
-    failure = 'Play audio, then click MoodShift on that tab again. If it still fails, refresh the tab.';
+    console.warn('musicmonkey capture setup failed', detail);
+    failure = 'Play audio, then click musicmonkey on that tab again. If it still fails, refresh the tab.';
   } finally {
     starting = undefined;
     statusChanged();
@@ -353,7 +353,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
         && message.type !== 'SET_TUNING') {
         return { ok: false, message: 'Unknown audio command.' };
       }
-      if (!await hasOffscreen()) return { ok: false, message: 'Select an audio tab with the MoodShift icon.' };
+      if (!await hasOffscreen()) return { ok: false, message: 'Select an audio tab with the musicmonkey icon.' };
       return updateAudio(message);
     });
   void operation.then(

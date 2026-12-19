@@ -168,7 +168,7 @@ export class LyricsLookup {
 
 export function installLyricsLookup(): void {
   const lookup = new LyricsLookup(fetch.bind(globalThis),
-    'MoodShift/' + chrome.runtime.getManifest().version + ' (https://github.com/Kgoel07/MoodShift)',
+    'musicmonkey/' + chrome.runtime.getManifest().version + ' (https://github.com/Kgoel07/MoodShift)',
     chrome.storage.session);
   const active = new Map<string, AbortController>();
   chrome.runtime.onMessage.addListener((message: LyricsRequest | LyricsCancel, sender, reply) => {

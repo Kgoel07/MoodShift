@@ -48,7 +48,7 @@ export function mountNowPlaying() {
     setText(title, session ? song?.title || trackTitle(session.title, current)
       : status.phase === 'starting' ? 'Connecting to this tab…' : status.phase === 'error' ? 'Couldn’t connect to this tab' : 'Choose a playing tab');
     setText(artist, session ? song?.artist ?? '' : status.phase === 'error' ? status.message
-      : status.phase === 'starting' ? status.source.title : 'Click the MoodShift icon on the tab.');
+      : status.phase === 'starting' ? status.source.title : 'Click the musicmonkey icon on the tab.');
     title.title = title.textContent ?? '';
     artist.title = artist.textContent ?? '';
     artist.hidden = !artist.textContent;

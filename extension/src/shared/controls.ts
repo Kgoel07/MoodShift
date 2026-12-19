@@ -174,13 +174,13 @@ export const controlDescriptions = Object.entries(registry).map(([control, { lab
 export const isDisplayControl = (control: string) => Object.hasOwn(displayControls, control);
 
 function record(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid MoodShift control response.');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid musicmonkey control response.');
   return input as Record<string, unknown>;
 }
 
 function cleanText(input: unknown, max: number): string {
   if (typeof input !== 'string' || !input.trim() || input.length > max || /[\u0000-\u001f\u007f]/.test(input)) {
-    throw new Error('Invalid MoodShift control text.');
+    throw new Error('Invalid musicmonkey control text.');
   }
   return input.trim();
 }
@@ -213,7 +213,7 @@ export function parseControlActions(input: unknown): ControlAction[] {
 
 export function parseControlResult(input: unknown): ControlResult {
   const { actions, summary, unsupported, ...extra } = record(input);
-  if (Object.keys(extra).length || !Array.isArray(unsupported) || unsupported.length > 5) throw new Error('Invalid MoodShift response.');
+  if (Object.keys(extra).length || !Array.isArray(unsupported) || unsupported.length > 5) throw new Error('Invalid musicmonkey response.');
   return { actions: parseControlActions(actions), summary: cleanText(summary, 240), unsupported: unsupported.map(text => cleanText(text, 120)) };
 }
 

@@ -1,8 +1,8 @@
-# MoodShift · Store submission draft
+# musicmonkey · Store submission draft
 
 ## Listing
 
-**Name** — MoodShift
+**Name** — musicmonkey
 
 **Summary** — Shape audio in one Chrome tab with live pitch control, equalizer, reverb, custom presets and local chord estimates.
 
@@ -18,11 +18,11 @@ Change the sound of one playing Chrome tab. Lower the key to sing along, bring o
 - Save your own mixes or choose a built-in mood.
 - Follow estimated chords with guitar and piano diagrams.
 
-Start playback, click the MoodShift toolbar icon and adjust the controls in the side panel. Processing continues when you close the panel. Click Stop to return to the normal tab audio.
+Start playback, click the musicmonkey toolbar icon and adjust the controls in the side panel. Processing continues when you close the panel. Click Stop to return to the normal tab audio.
 
-The mix resets when MoodShift detects a new track, video or ad. Detection depends on the player. Chords are estimates and complex recordings can be difficult to identify. Pitch processing adds a short delay. Protected audio, browser pages and some embedded players may not work.
+The mix resets when musicmonkey detects a new track, video or ad. Detection depends on the player. Chords are estimates and complex recordings can be difficult to identify. Pitch processing adds a short delay. Protected audio, browser pages and some embedded players may not work.
 
-Audio processing runs on your device. No MoodShift account, API key or companion application is required.
+Audio processing runs on your device. No musicmonkey account, API key or companion application is required.
 
 ## Links and assets
 
@@ -52,7 +52,7 @@ Audio processing runs on your device. No MoodShift account, API key or companion
 
 Use Chrome 116 or newer. No login, credentials, backend setup or payment is needed.
 
-1. Start audio on an ordinary HTTPS page with playable, unprotected media. Pin MoodShift and click its toolbar icon while that tab is selected.
+1. Start audio on an ordinary HTTPS page with playable, unprotected media. Pin musicmonkey and click its toolbar icon while that tab is selected.
 2. On Listen, choose Underwater. Compare Original and Live mix. Move Pitch to +2, then reset it. On Effects, open the detailed EQ editor.
 3. On Presets, save and recall a mix. Chords displays estimates when the input has sustained musical tones.
 4. Close and reopen the panel while the track continues. Move to another track on a supported player and check the reset. Click Stop and verify direct playback resumes.

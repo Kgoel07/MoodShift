@@ -101,7 +101,7 @@ export function createApp(config: ModelConfig, fetcher: typeof fetch = fetch,
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ProxyError) res.status(error.status).json({ error: error.message, code: error.code });
-      else res.status(500).json({ error: 'The MoodShift proxy could not interpret the request.' });
+      else res.status(500).json({ error: 'The musicmonkey proxy could not interpret the request.' });
     } finally { active--; }
   };
   app.post('/api/interpret', express.json({ limit: '8kb', inflate: false }), handleInterpretation(requestSchema, interpret));

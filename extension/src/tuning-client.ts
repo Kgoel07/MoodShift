@@ -59,8 +59,8 @@ export class TuningClient {
       const reply = await toWorker({ type: 'GET_STATUS' });
       if (id === this.request && reply.ok) this.accept(reply.status);
     } catch (error) {
-      console.warn('MoodShift tuning status unavailable', error);
-      if (id === this.request) this.report('Couldn’t load audio settings. Reopen MoodShift to reconnect.');
+      console.warn('musicmonkey tuning status unavailable', error);
+      if (id === this.request) this.report('Couldn’t load audio settings. Reopen musicmonkey to reconnect.');
     }
   }
 
@@ -96,7 +96,7 @@ export class TuningClient {
         if (!reply.ok) throw new Error(reply.message);
         acknowledged = reply.status;
       } catch (error) {
-        console.warn('MoodShift tuning edit failed', error);
+        console.warn('musicmonkey tuning edit failed', error);
         this.report('Couldn’t update this audio setting. Please try again.');
       } finally {
         this.inFlight = undefined;

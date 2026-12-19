@@ -147,7 +147,7 @@ function cancelInterpretation(): void {
 function renderMeter(features: AudioFeatures): void {
   const capture = status.phase === 'capturing' ? status : undefined;
   meter.value = capture && !capture.session.muted && !capture.outputPaused ? Math.sqrt(features.rms) : 0;
-  inputStatus.textContent = capture?.outputPaused ? 'Audio paused. Click MoodShift on the playing tab to resume.'
+  inputStatus.textContent = capture?.outputPaused ? 'Audio paused. Click musicmonkey on the playing tab to resume.'
     : capture?.session.muted ? 'Source tab muted.'
     : capture && features.isSilent ? 'Paused or silent input.' : '';
 }
@@ -347,7 +347,7 @@ function render(next: CaptureStatus): void {
   showApplied(next);
   paintMoods();
   document.querySelector('#monitor-help')!.textContent = next.phase !== 'capturing'
-    ? 'Start music and click MoodShift on that tab.'
+    ? 'Start music and click musicmonkey on that tab.'
     : next.monitor === 'original' ? 'Original audio · change an effect to hear the live mix.'
       : 'Live mix · hear your changes as you make them.';
   for (const button of monitorButtons) {
@@ -423,7 +423,7 @@ async function command(message: Extract<WorkerCommand, { type: 'APPLY_EFFECTS' |
   } catch (error) {
     if (id !== commandId) return;
     stopping = false;
-    console.warn('MoodShift playback control failed', error);
+    console.warn('musicmonkey playback control failed', error);
     feedback.textContent = 'Couldn’t update playback. Try again on the playing tab.';
     void refresh();
   } finally {
@@ -439,12 +439,12 @@ async function refresh(): Promise<void> {
   try {
     const reply = await toWorker({ type: 'GET_STATUS' });
     if (id === refreshId) {
-      if (!reply.ok) console.warn('MoodShift status error', reply.message);
-      render(reply.ok ? reply.status : { phase: 'error', message: 'Reopen MoodShift to reconnect.' });
+      if (!reply.ok) console.warn('musicmonkey status error', reply.message);
+      render(reply.ok ? reply.status : { phase: 'error', message: 'Reopen musicmonkey to reconnect.' });
     }
   } catch (error) {
-    console.warn('MoodShift status unavailable', error);
-    if (id === refreshId) render({ phase: 'error', message: 'Reopen MoodShift to reconnect.' });
+    console.warn('musicmonkey status unavailable', error);
+    if (id === refreshId) render({ phase: 'error', message: 'Reopen musicmonkey to reconnect.' });
   }
 }
 

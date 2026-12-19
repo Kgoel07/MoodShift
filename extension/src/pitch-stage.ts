@@ -205,7 +205,7 @@ export class PitchStage {
   }
 
   private fail(error: unknown): void {
-    console.warn('MoodShift pitch processor failed', error);
+    console.warn('musicmonkey pitch processor failed', error);
     this.finishWarmup();
     this.cancelGlide();
     clearTimeout(this.detachTimer);

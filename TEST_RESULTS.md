@@ -156,3 +156,9 @@ See [CHROME_STORE_CHECKLIST.md](CHROME_STORE_CHECKLIST.md) before submission.
 - Visual review against the 1536×1024 concept confirmed the two-column layout, lavender palette, overlapping player, CTA and footer. Corrected an extra headline wrap. Kept the existing icon and specified the selected tab in the copy.
 - npm install, development, production and offline builds, typecheck, 138 unit tests and local proxy health (200) passed. Chrome 159 Store and command fixtures passed outside the sandbox after a browser connection timeout inside it. Coverage included local capture, DSP, seek, settings, panel closure, stale edits, simulated microphone and mocked Gemini.
 - No live provider calls, subjective listening, external link access checks or hosted deployment tests.
+
+## musicmonkey rebrand and offline 1.0.1 | 2026-12-19
+
+- New user-provided logo and icon sizes 16, 32, 48 and 128, extension name, landing icon, Store listing artwork and privacy copy verified. The 19-file offline candidate contains the musicmonkey 1.0.1 manifest and new icons. Existing API headers and storage identifiers remain compatible.
+- npm install (offline cache), development, production and offline builds, package audit, TypeScript, all 138 Vitest tests, and local proxy health (HTTP 200) passed.
+- Chrome 159 Store and command fixture suites passed, including capture, effects, tab switching, settings, track reset, local chords, mocked Gemini and simulated microphone. Live provider calls, macOS and subjective listening were not run.

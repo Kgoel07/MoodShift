@@ -41,7 +41,7 @@ const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'asset
 if (store) {
   delete manifest.host_permissions;
   delete manifest.commands;
-  manifest.version = '1.0.0';
+  manifest.version = '1.0.1';
   manifest.description = 'Shape audio in one Chrome tab with live pitch control, equalizer, reverb, custom presets and local chord estimates.';
   manifest.content_security_policy.extension_pages += " connect-src 'self'; img-src 'self'; font-src 'self';";
 } else {
@@ -85,4 +85,4 @@ await Promise.all([
     return writeFile(resolve(outdir, name), html);
   }),
 ]);
-if (!store && config.mode !== 'development') console.log(`MoodShift ${target} API: ${config.apiBaseUrl}`);
+if (!store && config.mode !== 'development') console.log(`musicmonkey ${target} API: ${config.apiBaseUrl}`);

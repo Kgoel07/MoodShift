@@ -1,4 +1,4 @@
-# MoodShift public release requirements
+# musicmonkey public release requirements
 
 **Platform:** Chrome 116+ on Windows and macOS. **Distribution:** Manifest V3, free Chrome Web Store listing, pending release review.
 
@@ -8,7 +8,7 @@ The first Store edition is offline. The [release checklist](CHROME_STORE_CHECKLI
 
 ## User flow
 
-Open a playing tab, click the MoodShift toolbar action, and continue hearing it as the side panel opens. Apply an effect, a local preset or a typed or spoken Gemini command. Listen in Original or Modified, adjust the mix and save it locally. Closing the side panel and changing tabs leave the selected session running. Clicking MoodShift on a new source switches capture. Stop ends capture and restores the source tab’s direct output.
+Open a playing tab, click the musicmonkey toolbar action, and continue hearing it as the side panel opens. Apply an effect, a local preset or a typed or spoken Gemini command. Listen in Original or Modified, adjust the mix and save it locally. Closing the side panel and changing tabs leave the selected session running. Clicking musicmonkey on a new source switches capture. Stop ends capture and restores the source tab’s direct output.
 
 ## Audio and playback
 

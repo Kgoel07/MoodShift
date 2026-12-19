@@ -22,7 +22,7 @@ export async function apiRequest(path: '/api/interpret' | '/api/interpret/v2' | 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.mode !== 'development') {
     const reply = await chrome.runtime.sendMessage({ target: 'installation', type: 'GET_INSTALLATION_ID' });
-    if (typeof reply !== 'string') throw new Error('Could not load MoodShift’s installation ID.');
+    if (typeof reply !== 'string') throw new Error('Could not load musicmonkey’s installation ID.');
     headers['X-MoodShift-Installation'] = reply;
   }
   return fetch(url.href, {
@@ -35,7 +35,7 @@ const apiErrors: Record<string, string> = {
   ai_rate_limited: 'Your AI usage limit has been reached. Your audio controls still work.',
   ai_busy: 'Online commands are busy. Try again shortly.',
   quota_unavailable: 'Online commands are temporarily unavailable. Your audio controls still work.',
-  client_identity: 'Could not verify the request for usage limits. Reload MoodShift and try again.',
+  client_identity: 'Could not verify the request for usage limits. Reload musicmonkey and try again.',
   voice_duration: 'Try a new microphone recording of up to eight seconds.',
   origin_denied: 'This browser’s extension ID is missing from the backend’s allowed origins.',
   gemini_not_configured: 'The backend is missing GEMINI_API_KEY. Set it and restart or redeploy the backend.',
@@ -50,7 +50,7 @@ const apiErrors: Record<string, string> = {
 };
 
 export const releaseBackendMessage = 'Gemini is unavailable for this Store build because its server needs an update. Your audio controls still work.';
-export const olderBackendMessage = 'Pitch and other newer commands need an updated MoodShift backend. Redeploy the API from the current branch.';
+export const olderBackendMessage = 'Pitch and other newer commands need an updated musicmonkey backend. Redeploy the API from the current branch.';
 
 export async function apiErrorDetail(response: Response, config = deployment): Promise<string> {
   const json = response.headers.get('Content-Type')?.includes('application/json');
@@ -90,6 +90,6 @@ export async function apiConnectionDetail(signal: AbortSignal, config = deployme
     }
   } catch { signal.throwIfAborted(); }
   return config.mode === 'development'
-    ? 'Gemini unavailable. Start the local MoodShift proxy with npm run dev:server.'
+    ? 'Gemini unavailable. Start the local musicmonkey proxy with npm run dev:server.'
     : 'Gemini unavailable. Check the configured API URL and open /health on that domain.';
 }

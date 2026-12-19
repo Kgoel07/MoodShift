@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MoodShift</title>
+  <title>musicmonkey</title>
   <link rel="stylesheet" href="sidepanel.css">
   <link rel="stylesheet" href="tuning.css">
 </head>
@@ -17,7 +17,7 @@
         <div class="track-copy">
           <p id="track-platform">Browser audio</p>
           <p id="status" role="status">Choose a playing tab</p>
-          <p id="track-artist">Click the MoodShift icon on the tab.</p>
+          <p id="track-artist">Click the musicmonkey icon on the tab.</p>
         </div>
         <button id="stop-live" type="button" disabled title="Stop processing and return to normal audio">Stop</button>
         <button id="open-settings" class="icon-button" type="button" aria-label="Settings and stop processing" title="Settings and stop processing"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
@@ -55,7 +55,7 @@
         </section>
         <!-- online -->
         <form id="interpret">
-          <label for="prompt">Ask MoodShift</label>
+          <label for="prompt">Ask musicmonkey</label>
           <div class="command-row">
             <textarea id="prompt" rows="1" maxlength="500" placeholder="Try: make it warmer" aria-describedby="prompt-help"></textarea>
             <button id="voice-command" class="icon-button" type="button" aria-label="Open voice commands" title="Voice command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
@@ -187,8 +187,8 @@
         <section id="view-words" role="tabpanel" aria-labelledby="view-tab-words">
       <div id="settings-lyrics">
         <section id="lyrics" aria-label="Lyrics">
-          <p class="setting-help">MoodShift sends the song title and artist to LRCLIB for matching lyrics.</p>
-          <p id="lyrics-status" role="status">Select a playing tab with the MoodShift icon.</p>
+          <p class="setting-help">musicmonkey sends the song title and artist to LRCLIB for matching lyrics.</p>
+          <p id="lyrics-status" role="status">Select a playing tab with the musicmonkey icon.</p>
           <details id="lyric-versions" hidden>
             <summary>Change version</summary>
             <div id="lyric-version-list" aria-label="Recording versions"></div>
@@ -264,7 +264,7 @@
     </div>
 
     <p id="feedback" role="status"></p>
-    <nav id="primary-nav" role="tablist" aria-label="MoodShift pages">
+    <nav id="primary-nav" role="tablist" aria-label="musicmonkey pages">
       <button type="button" id="nav-listen" role="tab" aria-selected="true" aria-controls="page-listen" tabindex="0">Listen</button>
       <button type="button" id="nav-shape" role="tab" aria-selected="false" aria-controls="page-shape" tabindex="-1">Effects</button>
       <button type="button" id="nav-lyrics" role="tab" aria-selected="false" aria-controls="page-lyrics" tabindex="-1">Lyrics</button>

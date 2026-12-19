@@ -1,6 +1,6 @@
-# MoodShift
+# musicmonkey
 
-MoodShift applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or click **Stop** to restore normal playback.
+musicmonkey applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or click **Stop** to restore normal playback.
 
 ## Chrome Web Store 1.0 · offline edition
 
@@ -13,13 +13,13 @@ Use Chrome 116+ on Windows or macOS and Node.js 22.
 1. Run `npm install` at the repository root. Run `npm run build:extension` for development.
 2. To use Gemini locally, copy `server/.env.example` to `server/.env`, set `GEMINI_API_KEY` there, and run `npm run dev:server` in a separate terminal. Set `GEMINI_MODEL` if needed. The proxy listens on `127.0.0.1:8787`. Presets and manual controls work independently of Gemini.
 3. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose `extension/dist`.
-4. Play authorized music on YouTube, click MoodShift on that tab, then try **Dreamy**, a Gemini command, **Original / Modified**, and **Stop**.
+4. Play authorized music on YouTube, click musicmonkey on that tab, then try **Dreamy**, a Gemini command, **Original / Modified**, and **Stop**.
 
 Use the shared developer cloud build for branch switching. The connected `dist-public` target is excluded from the offline release. [Vercel build and packaging guide](docs/DEPLOY_VERCEL.md)
 
 ## One mix per track
 
-MoodShift clears live effects, pitch, EQ and playback slowdown when playback ends or a different track, video or ad is detected. The panel shows **Playback changed. Effects reset.** Pausing, seeking and switching browser focus preserve the mix. Saved presets stay available. Track and ad detection depends on the player exposing the transition.
+musicmonkey clears live effects, pitch, EQ and playback slowdown when playback ends or a different track, video or ad is detected. The panel shows **Playback changed. Effects reset.** Pausing, seeking and switching browser focus preserve the mix. Saved presets stay available. Track and ad detection depends on the player exposing the transition.
 
 The mixer uses locally packaged Space Grotesk for headings and DM Sans for controls. Both fonts work offline.
 
@@ -43,7 +43,7 @@ The mixer uses locally packaged Space Grotesk for headings and DM Sans for contr
 
 Try “Lower pitch by two semitones and add Concert Hall reverb.” Gemini returns validated settings changes. **Applied ✓** follows an acknowledgment from the audio engine. Requests for vocal or instrument isolation show an unsupported message.
 
-Open the microphone button or use **Ctrl+Shift+Y** to open the separate voice tab. Choose **Listen**, grant Chrome microphone permission, then **Send command** or wait for the eight-second limit. Cancel discards an unsent recording. A voice request sends the microphone recording through the MoodShift backend to Gemini. Captured tab audio is processed locally.
+Open the microphone button or use **Ctrl+Shift+Y** to open the separate voice tab. Choose **Listen**, grant Chrome microphone permission, then **Send command** or wait for the eight-second limit. Cancel discards an unsent recording. A voice request sends the microphone recording through the musicmonkey backend to Gemini. Captured tab audio is processed locally.
 
 Sound Preferences saves notes locally. Enable **Use remembered sound preferences** to send up to four relevant notes with typed Gemini commands. Text and voice requests also include current effect and display settings, relevant preset names and coarse audio measurements.
 
@@ -53,21 +53,21 @@ Sound Preferences saves notes locally. Enable **Use remembered sound preferences
 
 Open **Lyrics → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
 
-MoodShift supports one Chrome tab at a time. YouTube watch pages have the most complete playback integration. Metadata from YouTube Music, Spotify Web, SoundCloud, and ordinary media pages depends on the site and the browser. Protected playback may limit capture. Spotify audio compatibility is unverified for this release. Standalone apps and system audio are outside the capture scope.
+musicmonkey supports one Chrome tab at a time. YouTube watch pages have the most complete playback integration. Metadata from YouTube Music, Spotify Web, SoundCloud, and ordinary media pages depends on the site and the browser. Protected playback may limit capture. Spotify audio compatibility is unverified for this release. Standalone apps and system audio are outside the capture scope.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Capture is silent | Start or unmute the intended tab, then click MoodShift on it. Refresh the source after an extension update. Check browser and system audio output. |
+| Capture is silent | Start or unmute the intended tab, then click musicmonkey on it. Refresh the source after an extension update. Check browser and system audio output. |
 | Gemini unavailable | For local use, start the proxy and check the server key, model, and quota. For production, check the release API health, extension origin allowlist and usage limits. |
 | Microphone denied | Grant permission from the voice tab and check Chrome and system microphone settings. |
-| Audio stops after reloading the extension | Click MoodShift again on the source tab. Closing only the side panel keeps the session alive. |
+| Audio stops after reloading the extension | Click musicmonkey again on the source tab. Closing only the side panel keeps the session alive. |
 | Lyrics or chords missing | Try a song with clear harmony. Verify the lyrics title and artist, correct the offset if needed, and expand Chords while audio plays. |
 
 ## Chrome acceptance checks
 
-1. Play authorized YouTube audio and click MoodShift on that tab. Listen for one audible output. Switch tabs, close the panel, reopen it, and verify capture and effects persist.
+1. Play authorized YouTube audio and click musicmonkey on that tab. Listen for one audible output. Switch tabs, close the panel, reopen it, and verify capture and effects persist.
 2. Apply Dreamy without Gemini. Test sliders, Pitch at ±3 and 0, precise EQ points, each reverb preset, echo and distortion separately, then combine them. Try Original, Modified, and Reset.
 3. Try text and microphone commands against the release proxy. Check a relative command preserves other settings, then try “Isolate the vocals.” Verify the unsupported message and unchanged audio. Simulate an API outage and check playback and local controls.
 4. Check synchronized lyrics across pause, seek, rate changes and track changes. Check local chord diagrams on YouTube and an ordinary media tab and compare their timing with audible changes with Pitch on and off.

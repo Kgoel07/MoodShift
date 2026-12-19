@@ -311,7 +311,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       connection = undefined;
       receive(id, null);
       if (failed && reconnectAttempts++ < 3) reconnectTimer = setTimeout(() => void connect(), 400 * reconnectAttempts);
-      else if (failed) status.textContent = 'Couldn’t read this player. Click MoodShift on the playing tab to reconnect.';
+      else if (failed) status.textContent = 'Couldn’t read this player. Click musicmonkey on the playing tab to reconnect.';
     });
   }
 
@@ -422,7 +422,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       refreshControls();
       status.textContent = next
         ? 'Waiting for a player on the selected tab…'
-        : 'Select a playing tab with the MoodShift icon.';
+        : 'Select a playing tab with the musicmonkey icon.';
       void connect();
     },
   };

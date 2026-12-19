@@ -53,9 +53,9 @@ async function refreshSource(): Promise<void> {
     if (source !== next && request) end('The playing tab changed. Try again.');
     source = next;
     const message = !supportedFormat() ? 'Microphone recording is unavailable in this browser.'
-      : !source ? 'Select a playing tab with the MoodShift icon first.' : initial ? 'Click Listen, then speak your command.' : undefined;
+      : !source ? 'Select a playing tab with the musicmonkey icon first.' : initial ? 'Click Listen, then speak your command.' : undefined;
     show(phase, phase === 'idle' ? message : undefined);
-  } catch { if (id === refreshId && !request) show('idle', 'Couldn’t connect to MoodShift. Try reopening voice commands.'); }
+  } catch { if (id === refreshId && !request) show('idle', 'Couldn’t connect to musicmonkey. Try reopening voice commands.'); }
 }
 
 function base64(blob: Blob): Promise<string> {

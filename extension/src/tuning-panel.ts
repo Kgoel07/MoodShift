@@ -88,7 +88,7 @@ export function mountCompactEq(root: HTMLElement, client: TuningClient, report: 
   reset.addEventListener('click', () => client.edit({ kind: 'eq-reset' }));
   const open = () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('domain.html') }).catch(error => {
-      console.warn('MoodShift could not open Domain Expansion', error);
+      console.warn('musicmonkey could not open Domain Expansion', error);
       report('Couldn’t open Domain Expansion. Please try again.');
     });
   };
