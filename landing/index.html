@@ -2,88 +2,70 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>musicmonkey — Live audio effects for Chrome</title>
-  <meta name="description" content="Shift pitch, adjust EQ and save mixes for the Chrome tab you choose. Try the musicmonkey sound demo in your browser.">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>musicmonkey — Add a little spice to your music</title>
+  <meta name="description" content="Give the bass a boost, sing along in a lower key or add a little echo. Try musicmonkey, a free Chrome extension for the music you play in your browser.">
   <link rel="icon" href="icon-128.png">
   <link rel="stylesheet" href="style.css">
   <script defer src="demo.js"></script>
 </head>
 <body>
-  <header>
-    <div class="brand"><img src="icon-128.png" alt="">musicmonkey</div>
-    <nav>
-      <button data-open="guide">How it works</button>
-      <button data-open="privacy">Privacy</button>
-    </nav>
-  </header>
-  <main>
-    <div>
-      <h1>Your music.<br><span>Your mix.</span></h1>
-      <p>Change pitch, dial in the EQ, and add effects to the Chrome tab you choose. All on your device.</p>
-      <button class="cta" data-open="install">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M2.5 4.7A12 12 0 0 1 22.4 6H12a6 6 0 0 0-5.9 5Z"/>
-          <path d="M23.3 8A12 12 0 0 1 12 24l5.2-9a6 6 0 0 0-.73-7Z"/>
-          <path d="M9.8 23.8A12 12 0 0 1 1.3 6.6l5.5 8.5a6 6 0 0 0 6.6 2.7Z"/>
-        </svg>
-        Get musicmonkey
-        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
-      </button>
-      <small>Free · Chrome 116+ · Desktop</small>
+<header>
+  <a class="brand" href="./"><img src="icon-128.png" alt="">musicmonkey</a>
+  <nav><a href="#guide">How it works</a><a href="#faq">FAQ</a></nav>
+  <button data-open="install" class="outline">Get musicmonkey</button>
+</header>
+<main>
+  <section class="hero">
+    <div class="intro">
+      <div class="tag"><i></i> Free Chrome extension</div>
+      <h1>Add a little<br><em>spice</em> to your<br>music.<svg viewBox="0 0 110 90" aria-hidden="true">
+        <path fill="#93b96b" d="M76 30Q76 8 97 4L100 13Q88 12 84 33Z"/>
+        <path fill="#ff6040" d="M6 72Q44 72 59 34C71 5 112 29 88 55Q58 88 6 75Z"/>
+        <path fill="#a82b17" d="M6 74Q66 80 93 38Q94 61 57 73Q36 80 6 74"/>
+        <path fill="#86a757" d="M64 27Q77 12 93 30L86 29L85 36L76 27Z"/>
+        <path fill="none" stroke="#ffd69c" stroke-width="4" stroke-linecap="round" d="M68 36Q64 46 56 52"/>
+      </svg></h1>
+      <p>Bring out the bass, lower the key to sing along, or add a little echo. Change the sound of any song right in your Chrome tab.</p>
+      <button class="cta" data-open="install"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.8" fill="currentColor"/><path stroke="var(--gold)" fill="none" stroke-width="1.6" d="M12 8H23M8.5 14L3 4M15.5 14L10 23"/><circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="var(--gold)" stroke-width="1.6"/></svg>Get the Chrome preview</button>
+      <small>Free on desktop · No account needed</small>
     </div>
-    <section aria-label="Audio effects demo">
-      <img class="vinyl" src="vinyl.webp" alt="">
+    <div class="demo" role="group" aria-label="Try the sound effects">
+      <div class="disc" aria-hidden="true"><div class="label"><img src="icon-128.png" alt=""></div></div>
       <div class="player">
-        <button id="play" aria-label="Play demo">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M6 3v18l15-9Z"/><path d="M5 3h5v18H5zm9 0h5v18h-5z"/>
-          </svg>
-        </button>
-        <div id="wave" aria-hidden="true"></div>
-        <label>
-          <select aria-label="Demo effect">
-            <option>Original</option>
-            <option>Bass boost</option>
-            <option>Echo</option>
-            <option>Underwater</option>
-          </select>
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 8 8-8"/></svg>
-        </label>
+        <div class="row">
+          <button id="play" aria-label="Play demo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
+          <div class="audio"><strong>Hear the difference</strong><div id="wave" aria-hidden="true"></div></div>
+        </div>
+        <div class="effects" role="group" aria-label="Choose an effect">
+          <button aria-pressed="true">Original</button><button aria-pressed="false">Bass boost</button><button aria-pressed="false">Echo</button><button aria-pressed="false">Underwater</button>
+        </div>
+        <output></output>
       </div>
-      <output></output>
-    </section>
-  </main>
-  <footer>
-    © 2026 musicmonkey
-    <a href="https://github.com/Kgoel07/MoodShift/issues">Support
-      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
-    </a>
-  </footer>
-  <dialog id="install" aria-labelledby="install-title">
-    <h2 id="install-title">Try the Chrome preview</h2>
-    <p>The free musicmonkey preview is available to testers with repository access while we prepare the Chrome Web Store release.</p>
-    <ol>
-      <li>Download and unzip the <a href="https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/musicmonkey-1.0.1-rc2.zip" target="_blank" rel="noopener">preview ZIP</a> on Windows or macOS.</li>
-      <li>Open <code>chrome://extensions</code> and enable Developer mode.</li>
-      <li>Choose <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>.</li>
-    </ol>
-    <form method="dialog"><button>Close</button></form>
-  </dialog>
-  <dialog id="guide" aria-labelledby="guide-title">
-    <h2 id="guide-title">How it works</h2>
-    <p>Press play on the record player here and switch from Original to Echo to hear a sample. The demo uses its own loop.</p>
-    <p>With the extension installed, play music in a Chrome tab and click the toolbar icon. Use the side panel to shift the key, shape the bass, add reverb or follow estimated chords.</p>
-    <p>Compare Original and Live mix, then save a preset. Closing the panel keeps the mix running. Click <b>Stop</b> to return to normal playback. Some protected media won’t work.</p>
-    <form method="dialog"><button>Close</button></form>
-  </dialog>
-  <dialog id="privacy" aria-labelledby="privacy-title">
-    <h2 id="privacy-title">Privacy</h2>
-    <p>This page generates the demo audio in your browser. It doesn’t access your tabs or microphone.</p>
-    <p>The offline 1.0 extension processes the selected tab’s audio and playback details on your device. It doesn’t record or upload your audio. Saved presets stay in your Chrome profile.</p>
-    <a href="https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/PRIVACY.md">Full extension privacy policy</a>
-    <form method="dialog"><button>Close</button></form>
-  </dialog>
-</body>
-</html>
+    </div>
+  </section>
+  <section id="guide">
+    <h2>How it works</h2>
+    <div class="steps">
+      <article><b>01</b><h3>Play a favorite</h3><p>Start a song in Chrome on YouTube or Spotify Web Player. Click the monkey in your toolbar.</p></article>
+      <article><b>02</b><h3>Season to taste</h3><p>Pick a mood or adjust the sound yourself. Switch back to Original anytime to hear what changed.</p></article>
+      <article><b>03</b><h3>Keep what you love</h3><p>Save a mix to use again. When musicmonkey detects a new song or ad, it resets the sound for you.</p></article>
+    </div>
+  </section>
+  <section id="faq">
+    <h2>Good to know</h2>
+    <details><summary>How do I try it before installing?</summary><p>Press play on the record above and switch between effects. The demo plays a short loop made in your browser. The extension lets you use your own music.</p></details>
+    <details><summary>Will it change the sound in my other tabs?</summary><p>Only the tab you pick changes. You can keep browsing while the music plays. Click Stop in the panel to return to normal playback.</p></details>
+    <details><summary>Can I play along with a song?</summary><p>Open Chords to see what chord might be playing and how to play it on guitar or piano. The guesses work best with clear, simple songs.</p></details>
+    <details><summary>Does my audio leave my computer?</summary><p>The preview processes sound on your device. It doesn’t record your music, send it to us or use your microphone. Some protected players may block audio effects.</p></details>
+  </section>
+</main>
+<footer><strong>musicmonkey</strong><a href="https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/PRIVACY.md">Privacy</a><a href="https://github.com/Kgoel07/MoodShift/issues">Support</a></footer>
+<dialog id="install" aria-labelledby="title">
+  <h2 id="title">Try the preview</h2>
+  <p>This test version needs Developer mode in Chrome 116 or newer on Windows or Mac.</p>
+  <ol><li>Download the ZIP below and unzip it into a folder you’ll keep.</li><li>Open <strong>chrome://extensions</strong> in Chrome. Turn on Developer mode.</li><li>Click <strong>Load unpacked</strong> and select the folder containing manifest.json.</li></ol>
+  <a class="cta" href="https://raw.githubusercontent.com/Kgoel07/MoodShift/release/v1.0.0/docs/store/musicmonkey-1.0.1-rc2.zip">Download preview ZIP</a>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+</body></html>

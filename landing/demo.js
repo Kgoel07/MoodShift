@@ -3,7 +3,15 @@ document.querySelectorAll('[data-open]').forEach(button => {
 });
 
 const play = document.querySelector('#play');
-const effect = document.querySelector('select');
+const effects = document.querySelector('.effects');
+let effect = 'Original';
+effects.onclick = event => {
+  if (!event.target.matches('button')) return;
+  effect = event.target.textContent;
+  for (const button of effects.children) button.setAttribute('aria-pressed', button === event.target);
+  applyEffect?.();
+};
+let applyEffect;
 const wave = document.querySelector('#wave');
 const heights = [9,16,18,23,48,26,16,9,15,30,21,14,10,19,34,60,90,68,37,22,13,18,25,17,8,13,19,28,48,26,14,20,61,82,100,66,44,40,21,14,11,17,28,50,34,18,11,16,29,19,12,8];
 const bars = heights.map(height => {
@@ -70,13 +78,13 @@ function createDemo(context) {
   meter.fftSize = 1024;
   loop.connect(bass).connect(filter).connect(meter).connect(context.destination);
   filter.connect(delay).connect(wet).connect(meter);
-  effect.onchange = () => {
+  applyEffect = () => {
     const now = context.currentTime;
-    bass.gain.setTargetAtTime(effect.value === 'Bass boost' ? 7 : 0, now, .025);
-    filter.frequency.setTargetAtTime(effect.value === 'Underwater' ? 235 : 21000, now, .025);
-    wet.gain.setTargetAtTime(effect.value === 'Echo' ? .55 : 0, now, .025);
+    bass.gain.setTargetAtTime(effect === 'Bass boost' ? 7 : 0, now, .025);
+    filter.frequency.setTargetAtTime(effect === 'Underwater' ? 235 : 21000, now, .025);
+    wet.gain.setTargetAtTime(effect === 'Echo' ? .55 : 0, now, .025);
   };
-  effect.onchange();
+  applyEffect();
   loop.start();
   const data = new Uint8Array(meter.fftSize);
   function draw() {
