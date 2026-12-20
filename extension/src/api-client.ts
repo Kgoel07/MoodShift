@@ -49,7 +49,7 @@ const apiErrors: Record<string, string> = {
   gemini_upstream: 'Gemini returned a temporary service error. Try again shortly.',
 };
 
-export const releaseBackendMessage = 'Gemini is unavailable for this Store build because its server needs an update. Your audio controls still work.';
+export const releaseBackendMessage = 'Gemini is unavailable for this build because its server needs an update. Your audio controls still work.';
 export const olderBackendMessage = 'Pitch and other newer commands need an updated musicmonkey backend. Redeploy the API from the current branch.';
 
 export async function apiErrorDetail(response: Response, config = deployment): Promise<string> {

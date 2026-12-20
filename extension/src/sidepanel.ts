@@ -1,3 +1,4 @@
+import { audioUndo, examples, mixReadout } from './playground';
 import { effectKeys, effectSpecs, neutralEffects, presets, type EffectPatch, type EffectKey } from './shared/effects';
 import { mountLyrics } from './lyrics-panel';
 import { mountChords } from './chords-panel';
@@ -113,6 +114,10 @@ let stopping = false;
 let queuedEdits: EffectPatch = {};
 let editTimer: ReturnType<typeof setTimeout> | undefined;
 let commandPending = false;
+let undoSound: ReturnType<typeof audioUndo>;
+const sample = document.querySelector<HTMLButtonElement>('#sample')!;
+const undoButton = document.querySelector<HTMLButtonElement>('#undo-ai')!;
+const readout = document.querySelector<HTMLOutputElement>('#mix-readout')!;
 let presetApplying = false;
 let interpretation: { id: string; controller: AbortController } | undefined;
 const savedPresets = mountSavedPresets(document.querySelector<HTMLElement>('#saved-presets')!, readCapture, restorePreset);
@@ -134,6 +139,12 @@ tuning.subscribe(() => updateApply());
 function updateApply(): void {
   if (!globalThis.MOODSHIFT_OFFLINE) applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
     || interpretation !== undefined || Object.keys(queuedEdits).length > 0 || !promptInput.value.trim();
+  if (!globalThis.MOODSHIFT_OFFLINE) {
+    sample.disabled = applyButton.disabled || !examples.some(item => item.prompt === promptInput.value.trim());
+    undoButton.hidden = !undoSound || status.phase !== 'capturing' || status.session.id !== undoSound.sessionId
+      || status.revision !== undoSound.baseRevision;
+    undoButton.disabled = stopping || commandPending || tuning.busy || !!interpretation || !!Object.keys(queuedEdits).length;
+  }
   savedPresets.setCaptureReady(status.phase === 'capturing' && !stopping && !commandPending && !tuning.busy
     && !interpretation && !Object.keys(queuedEdits).length);
 }
@@ -328,6 +339,10 @@ function render(next: CaptureStatus): void {
     stopping = false;
     feedback.textContent = mediaChanged ? 'Playback changed. Effects reset.' : '';
   }
+  if (!globalThis.MOODSHIFT_OFFLINE && (previousId !== nextId || mediaChanged || (status.phase === "capturing" && next.phase === "capturing" && next.revision !== status.revision))) {
+    undoSound = undefined;
+    readout.value = "";
+  }
   status = next;
   connectMeter();
   tuning.accept(next);
@@ -459,6 +474,24 @@ stopButton.addEventListener('click', () => {
 });
 
 if (!globalThis.MOODSHIFT_OFFLINE) {
+  for (const item of examples) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = item.label;
+    button.onclick = () => {
+      promptInput.value = item.prompt;
+      promptInput.rows = 4;
+      promptInput.focus();
+      updateApply();
+    };
+    document.querySelector('#examples')!.append(button);
+  }
+  undoButton.onclick = () => {
+    if (!undoSound || undoButton.hidden || undoButton.disabled) return;
+    readout.value = '';
+    void command(undoSound);
+  };
+
   promptInput.addEventListener('input', updateApply);
   document.querySelector('#voice-command')!.addEventListener('click', () => {
     void toWorker({ type: 'OPEN_VOICE' }).then(reply => {
@@ -476,6 +509,8 @@ if (!globalThis.MOODSHIFT_OFFLINE) {
     event.preventDefault();
     const prompt = promptInput.value.trim();
     if (applyButton.disabled || !prompt || prompt.length > 500 || status.phase !== 'capturing') return;
+    const example = event.submitter === sample ? examples.find(item => item.prompt === prompt) : undefined;
+    if (event.submitter === sample && !example) return;
     const preference = explicitPreference(prompt);
     if (preference) {
       const message = await personalization!.remember(preference);
@@ -486,13 +521,20 @@ if (!globalThis.MOODSHIFT_OFFLINE) {
     const request = { id: crypto.randomUUID(), controller: new AbortController() };
     interpretation = request;
     updateApply();
-    feedback.textContent = 'Interpreting…';
+    const start = performance.now();
+    readout.value = '';
+    feedback.textContent = example ? 'Previewing locally…' : 'Interpreting…';
     try {
-      const result = await runNaturalCommand(prompt, { sessionId, signal: request.controller.signal,
+      const result = await runNaturalCommand(prompt, { example: example?.actions, sessionId, signal: request.controller.signal,
         applying: () => { feedback.textContent = 'Applying…'; } });
       if (interpretation?.id !== request.id) return;
       feedback.textContent = result.message;
-      if (result.status) render(result.status);
+      if (result.status?.phase === 'capturing' && result.before) {
+        render(result.status);
+        undoSound = audioUndo(result.before, result.status);
+        readout.value = (example ? 'Local example' : 'Command') + ' · ' +
+          Math.round(performance.now() - start) + ' ms · ' + mixReadout(result.status);
+      }
     } catch (error) {
       if (interpretation?.id !== request.id) return;
       feedback.textContent = error instanceof CommandFeedbackError ? error.message : 'Couldn’t apply that request. Try describing the sound again.';

@@ -35,6 +35,7 @@ for (const part of workspacePath.split(sep)) {
 }
 await rm(outdir, { recursive: true, force: true });
 const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
+if (!store && config.mode !== "public") manifest.name = "musicmonkey · AI Playground";
 const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
 const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
 const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'assets/space-grotesk.woff2'];

@@ -423,3 +423,8 @@ h1, h2, .quick-effect strong, #primary-nav button, #status {
 .hero-card-heading h2 { font-size: 16px; color: #ffe2bf; }
 .app-shell #track-platform { color: var(--accent); letter-spacing: .08em; }
 output, .range-ends, #applied-status { font-variant-numeric: tabular-nums; }
+
+#examples, #try-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+#examples button, #try-row button { font-size: 12px; padding: 5px 8px; min-height: 30px; }
+#try-row button, #mix-readout { color: var(--accent); }
+#mix-readout { font-size: 12px; }

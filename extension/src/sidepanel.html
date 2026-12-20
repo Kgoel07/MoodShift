@@ -55,12 +55,19 @@
         </section>
         <!-- online -->
         <form id="interpret">
-          <label for="prompt">Ask musicmonkey</label>
+          <label for="prompt">Ask musicmonkey · AI Playground</label>
+          <div id="examples"></div>
           <div class="command-row">
             <textarea id="prompt" rows="1" maxlength="500" placeholder="Try: make it warmer" aria-describedby="prompt-help"></textarea>
             <button id="voice-command" class="icon-button" type="button" aria-label="Open voice commands" title="Voice command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
             <button id="apply" class="icon-button primary" type="submit" aria-label="Apply sound command" title="Apply sound command" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-6-6 6 6-6 6"/></svg></button>
           </div>
+          <div id="try-row">
+            <button type="submit" id="sample" disabled>Preview example locally</button>
+            <button type="button" id="undo-ai" hidden>Undo sound</button>
+          </div>
+          <p class="setting-help">Pick an example for a fixed local preview. The arrow sends your request, settings and audio measurements to Gemini.</p>
+          <output id="mix-readout"></output>
           <span id="prompt-help" class="sr-only">Enter to apply. Shift+Enter for a new line. Sends the command and audio settings to Gemini.</span>
         </form>
         <!-- /online -->

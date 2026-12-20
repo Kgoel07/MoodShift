@@ -11,8 +11,8 @@ import { isolationNotice, unsupportedIsolation } from './shared/unsupported-comm
 import type { VoiceAudio } from './shared/voice-audio';
 
 export class CommandFeedbackError extends Error {}
-type CommandResult = { message: string; status?: CaptureStatus; transcript?: string };
-type Options = { signal: AbortSignal; sessionId?: string; applying?: () => void };
+type CommandResult = { before?: import('./control-state').Capture; message: string; status?: CaptureStatus; transcript?: string };
+type Options = { example?: ControlAction[]; signal: AbortSignal; sessionId?: string; applying?: () => void };
 
 function legacyResult(input: unknown, effects: typeof neutralEffects): ControlResult {
   const result = parseInterpretation(input, effects);
@@ -56,39 +56,44 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
   const { effects: _effects, ...settings } = controlState(capture, display);
   const names = (rows: readonly { name: string }[]) => rows.map(row => row.name)
     .filter(name => !/[\u0000-\u001f\u007f]/.test(name)).slice(0, controlPresetLimit);
-  const deadline = AbortSignal.timeout(15_000);
-  const signal = AbortSignal.any([options.signal, deadline]);
-  try {
-    const command = { ...request, controls: {
-      ...settings, savedAudio: names(saved.audio), savedEq: names(saved.eq), youtubeWatch: session.platform === 'youtube',
-    } };
-    let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
-      : await apiRequest('/api/interpret/v2', { ...command, prompt }, signal);
-    if (response.status === 404 && deployment.mode === 'development') {
-      if (audio) throw new CommandFeedbackError('Voice commands need the updated musicmonkey API. Redeploy the backend or start the updated local proxy.');
-      legacy = true;
-      await response.body?.cancel();
-      response = await apiRequest('/api/interpret', { ...request, prompt }, signal);
+  if (options.example) {
+    result = { actions: options.example, summary: 'Fixed example', unsupported: [] };
+  } else {
+    const deadline = AbortSignal.timeout(15_000);
+    const signal = AbortSignal.any([options.signal, deadline]);
+    try {
+      const command = { ...request, controls: {
+        ...settings, savedAudio: names(saved.audio), savedEq: names(saved.eq), youtubeWatch: session.platform === 'youtube',
+      } };
+      let response = audio ? await apiRequest('/api/interpret/voice', { ...command, audio }, signal)
+        : await apiRequest('/api/interpret/v2', { ...command, prompt }, signal);
+      if (response.status === 404 && deployment.mode === 'development') {
+        if (audio) throw new CommandFeedbackError('Voice commands need the updated musicmonkey API. Redeploy the backend or start the updated local proxy.');
+        legacy = true;
+        await response.body?.cancel();
+        response = await apiRequest('/api/interpret', { ...request, prompt }, signal);
+      }
+      if ([400, 401, 404].includes(response.status) && deployment.mode !== 'development') {
+        const health = await fetch(new URL('/health', deployment.apiBaseUrl), {
+          credentials: 'omit', redirect: 'error', signal,
+        }).catch(() => undefined);
+        if (health?.ok && health.headers.get('X-MoodShift-Release') !== storeCommandVersion) throw new CommandFeedbackError(releaseBackendMessage);
+      }
+      if (!response.ok) throw new CommandFeedbackError(await apiErrorDetail(response));
+      const body = await response.json();
+      if (audio) {
+        const { transcript: spoken, ...plan } = body;
+        result = parseControlResult(plan);
+        if (typeof spoken !== 'string' || spoken.length > 500 || (!spoken.trim() && result.actions.length)) throw new Error('Invalid transcript.');
+        transcript = spoken.trim();
+      } else result = legacy ? legacyResult(body, effects) : parseControlResult(body);
+    } catch (error) {
+      options.signal.throwIfAborted();
+      if (deadline.aborted) throw new CommandFeedbackError('Gemini timed out. Try again.');
+      if (error instanceof TypeError) throw new CommandFeedbackError(await apiConnectionDetail(options.signal));
+      throw error;
     }
-    if ([400, 401, 404].includes(response.status) && deployment.mode !== 'development') {
-      const health = await fetch(new URL('/health', deployment.apiBaseUrl), {
-        credentials: 'omit', redirect: 'error', signal,
-      }).catch(() => undefined);
-      if (health?.ok && health.headers.get('X-MoodShift-Release') !== storeCommandVersion) throw new CommandFeedbackError(releaseBackendMessage);
-    }
-    if (!response.ok) throw new CommandFeedbackError(await apiErrorDetail(response));
-    const body = await response.json();
-    if (audio) {
-      const { transcript: spoken, ...plan } = body;
-      result = parseControlResult(plan);
-      if (typeof spoken !== 'string' || spoken.length > 500 || (!spoken.trim() && result.actions.length)) throw new Error('Invalid transcript.');
-      transcript = spoken.trim();
-    } else result = legacy ? legacyResult(body, effects) : parseControlResult(body);
-  } catch (error) {
-    options.signal.throwIfAborted();
-    if (deadline.aborted) throw new CommandFeedbackError('Gemini timed out. Try again.');
-    if (error instanceof TypeError) throw new CommandFeedbackError(await apiConnectionDetail(options.signal));
-    throw error;
+
   }
 
   if (transcript && unsupportedIsolation(transcript)) return { message: `Unsupported · ${isolationNotice}`, transcript };
@@ -107,5 +112,5 @@ export async function runNaturalCommand(input: string | VoiceAudio, options: Opt
   const notices = changed.notices ?? [];
   const message = notices.length ? `${changed.applied ? 'Settings updated. ' : ''}${notices.join(' ')}`
     : changed.applied ? `Applied ✓ · ${confirmation}` : `Already set. ${confirmation}`;
-  return { message: message + limitation, status: changed.status, transcript };
+  return { before: capture, message: message + limitation, status: changed.status, transcript };
 }
