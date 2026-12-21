@@ -1,0 +1,26 @@
+# musicmonkey landing page
+
+The site is a static application. No package installation, API keys, backend or build step are needed to serve the checked-in landing files.
+
+From the repository root:
+
+```powershell
+python -m http.server 8123 --bind 127.0.0.1 --directory landing
+```
+
+Open `http://127.0.0.1:8123/` in a current browser. Serve the directory over localhost or HTTPS so the pitch AudioWorklet can load. Vercel continues to publish the `landing/` directory with the existing static configuration.
+
+## Demo audio and assets
+
+Evening Light, Night Signal and Slow Bloom are synthesized locally by `demo.js` using the original landing page's electric piano, bass and percussion approach. They are not commercial recordings. The record sleeves are procedural CSS artwork. The logo, icon, vinyl, typefaces and product screenshots are local assets from this repository. `licenses/notices.txt` includes the packaged Signalsmith processor notices.
+
+The demo uses the release's `PitchStage` and `LocalReverb` classes with the existing reverb preset definitions. To refresh the static DSP bundle after those sources change, run from the repository root with dependencies installed:
+
+```powershell
+'export { PitchStage } from "./extension/src/pitch-stage"; export { LocalReverb } from "./extension/src/reverb"; export { reverbPresets } from "./extension/src/shared/reverb";' | node node_modules/esbuild/bin/esbuild --bundle --format=esm --target=es2022 --sourcefile=landing-dsp.ts --loader=ts --outfile=landing/dsp.js
+Copy-Item node_modules/signalsmith-stretch/SignalsmithStretch.mjs landing/pitch-processor.mjs
+```
+
+The original and processed paths share one media element, master gain and audio destination. Slowed + Reverb uses the browser's pitch-preserving 0.85× media speed in the demo. The release supports that speed change on supported YouTube playback.
+
+The public information pages are served at `/privacy/`, `/support/`, `/install/`, and `/licenses/`. Installation instructions are available on the website until the Store listing is available.

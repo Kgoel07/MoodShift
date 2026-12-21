@@ -1,3 +1,22 @@
+## First-party website links · December 20, 2026
+
+- **PASS** — Static HTTP serving returned HTTP 200 for the homepage, `/privacy/`, `/support/`, `/install/`, `/licenses/`, and the license notices. All HTML links and local assets resolved. No public HTML link targets the project's GitHub repository.
+- **PASS** — Chrome 159 verified navigation to all four information pages and returning home, at 1440 × 900 and 390 × 844, with no reported runtime exceptions or horizontal overflow.
+- **PASS** — Offline dependency install, TypeScript, 138 unit tests, development, production and offline Store builds, the Store Chrome capture smoke suite, and local proxy health. The development LRCLIB client now identifies musicmonkey by its public website.
+- **NOT RUN** — External provider playback and subjective listening. The preview ZIP remains tester-only.
+
+## Landing page redesign · December 20, 2026
+
+Windows, Node 22.20.0 and Chrome 159.0.8154.112. The landing redesign is independently served from `landing/` and reuses the existing bundled pitch and reverb implementations. Extension and server source files were not edited.
+
+- **PASS** — Offline `npm install`, TypeScript, all 138 Vitest tests in 18 files, development, production and offline Store builds.
+- **PASS** — Chrome DevTools Protocol landing-page test against the real static site, using generated stereo audio. The 1920 × 1080, 1440 × 900, 1280 × 720, 768 × 1024, 390 × 844 and 360 × 780 viewports rendered without horizontal overflow. The browser checked initial silence, all navigation items and preview installation dialogs, play/pause, seek, volume, mute, four preset atmospheres, manual pitch/reverb/bass/treble, Original/Live Mix, reset, track switching, signal-driven canvas changes, persistent player synchronization, product screenshot switching and reduced motion. No browser exceptions or console errors were reported. Desktop and mobile full-page and active mix screenshots were captured and visually reviewed.
+- **PASS** — Existing development Chrome suite with `MOODSHIFT_COMMAND_TEST=1`, `MOODSHIFT_UI_TEST=1` and `MOODSHIFT_PRESETS_TEST=1`. Real capture, DSP controls, pause/seek/track boundaries, stale updates, tab switching and Stop, panel closure, settings reopening, metadata, captions, chord detection, fake-device microphone capture with mocked Gemini and preset persistence across Chrome restart passed.
+- **PASS** — Existing `node tests/chrome-smoke.mjs --store` completed on the offline Store build with real capture, local tone, DSP controls, tab switching and Stop.
+- **PASS (fixture)** — Local proxy `/health` returned HTTP 200 with AI disabled on both a disposable loopback port and the required 127.0.0.1:8787 endpoint after stopping the initial sandboxed test server.
+- **FAILED (additional existing suite)** — The optional `MOODSHIFT_REDESIGN_TEST=1` browser suite stopped at its side-panel font-loaded assertion (`tests/redesign-browser.mjs:43`), after per-track audio boundary checks passed. This landing-only change does not edit the extension's fonts or side panel.
+- **NOT RUN** — External Gemini/LRCLIB or commercial media playback, subjective listening, macOS and physical mobile devices, Chrome Store publication, and production deployment. The landing-page artwork and audio are local. The installation link continues to target the preview ZIP for authorized testers.
+
 ## Offline Store candidate 1.0.0
 
 - **PASS** — Node 22.24.0, TypeScript, 138 tests across 18 files, npm audit with zero reported vulnerabilities. Local, developer cloud, connected fixture and offline builds completed. The local proxy health endpoint responded with AI unconfigured.

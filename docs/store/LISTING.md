@@ -26,8 +26,8 @@ Audio processing runs on your device. No musicmonkey account, API key or compani
 
 ## Links and assets
 
-- [Privacy policy](https://github.com/Kgoel07/MoodShift/blob/release/v1.0.0/docs/store/PRIVACY.md)
-- [Support](https://github.com/Kgoel07/MoodShift/issues)
+- [Privacy policy](https://musicmonkey.net/privacy/)
+- [Support](https://musicmonkey.net/support/)
 - [128 px icon](../../extension/assets/icon-128.png) and [440 × 280 promotional tile](assets/promo.png)
 - 1280 × 800 screenshots in order of upload: [Listen](assets/listen.png), [Equalizer](assets/shape.png), [Chords](assets/chords.png), [Presets](assets/presets.png). These show the packaged UI with sample playback data. Confirm that the final version matches and that the publisher owns the brand assets.
 

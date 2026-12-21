@@ -138,7 +138,7 @@ describe('LRCLIB matching', () => {
 describe('LRCLIB requests', () => {
   it('identifies the client, deduplicates concurrent searches, and reuses a recent match', async () => {
     const http = vi.fn<typeof fetch>(async () => Response.json([record]));
-    const lookup = new LyricsLookup(http, 'MoodShift/test (https://github.com/Kgoel07/MoodShift)');
+    const lookup = new LyricsLookup(http, 'MoodShift/test (https://musicmonkey.net/)');
     const first = lookup.search(song);
     expect(lookup.search(song)).toBe(first);
     await expect(first).resolves.toMatchObject({ kind: 'synced' });

@@ -1,6 +1,6 @@
 # musicmonkey privacy policy
 
-This policy covers the offline Chrome Web Store edition of musicmonkey, version 1.0.1. The developer is [Kgoel07](https://github.com/Kgoel07). Other development builds may offer online services and are outside the scope of this policy.
+This policy covers the offline Chrome Web Store edition of musicmonkey, version 1.0.1. The developer is Kgoel07. Other development builds may offer online services and are outside the scope of this policy.
 
 ## What happens when you select a tab
 
@@ -18,4 +18,4 @@ Saved mixes, EQ presets and interface choices are stored in your Chrome profile.
 
 This edition runs without a musicmonkey account or backend. It does not send your audio, browsing activity or preferences to the developer or third parties. It includes no analytics, advertising or data sales. musicmonkey uses data only for the user-facing features described above and follows the Chrome Web Store User Data Policy, including its Limited Use requirements.
 
-For support or privacy questions, [contact the developer through musicmonkey Issues](https://github.com/Kgoel07/MoodShift/issues). GitHub issues are public. Do not include personal information, private URLs, account credentials or recordings. GitHub handles information you choose to submit under [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+For support or privacy questions, visit the [musicmonkey support page](https://musicmonkey.net/support/). The public policy is available at [musicmonkey.net/privacy](https://musicmonkey.net/privacy/).

@@ -6,7 +6,7 @@
 
 - [ ] Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) with a Google account the publisher will retain. Enable two-step verification, review the terms and pay the one-time fee shown by Google.
 - [ ] Confirm the public publisher name, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is musicmonkey. Use accurate legal information where requested.
-- [ ] Confirm ownership or authorization for the icon and brand. Review the [privacy policy](docs/store/PRIVACY.md), [support channel](https://github.com/Kgoel07/MoodShift/issues), listing copy and permissions. Keep those public links available after launch.
+- [ ] Confirm ownership or authorization for the icon and brand. Review the [privacy policy](https://musicmonkey.net/privacy/), [support channel](https://musicmonkey.net/support/), listing copy and permissions. Keep those public links available after launch.
 
 ## 2. Test the candidate
 
