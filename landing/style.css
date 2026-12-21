@@ -389,12 +389,45 @@ nav a {
   box-shadow: 0 17px 40px #0006;
   border-radius: 10px;
   padding: 13px 15px;
-  display: flex;
-  align-items: center;
-  gap: 13px;
+  display: grid;
+  gap: 10px;
 }
 
-.hero-player strong,.mini-info strong {
+.hero-transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.hero-track { min-width: 0; flex: 1; }
+.hero-track select {
+  width: 100%;
+  font: 700 15px/1.3 DM, sans-serif;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  text-overflow: ellipsis;
+}
+.hero-transport .mini-meter { flex: 0 1 92px; min-width: 28px; }
+.hero-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #4a392d;
+}
+.hero-control { min-width: 0; }
+.hero-control label { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 13px; font-weight: 650; }
+.hero-control output { font: 12px/1.2 ui-monospace, monospace; color: var(--tone, var(--amber)); }
+.hero-control input { height: 22px; }
+.hero-player .hero-control small { font-size: 11px; line-height: 1.3; }
+.hero-compare { display: flex; align-items: center; gap: 5px; }
+.hero-compare button { border: 1px solid #514339; border-radius: 4px; padding: 5px 10px; min-height: 33px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.hero-compare button[aria-pressed=true] { background: var(--tone, var(--amber)); border-color: var(--tone, var(--amber)); color: #191412; }
+.hero-compare a { margin-left: auto; padding: 6px 0 6px 5px; color: var(--amber); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.demo-note a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
+
+.mini-info strong {
   display: block;
   font-size: 15px;
 }
@@ -513,27 +546,27 @@ nav a {
   transition: --tone .5s;
 }
 
-.studio[data-atmosphere=dreamy] {
+:is(.studio,.hero-player)[data-atmosphere=dreamy] {
   --tone: #c6a7ff;
   --atmosphere: #38254e;
 }
 
-.studio[data-atmosphere=hall] {
+:is(.studio,.hero-player)[data-atmosphere=hall] {
   --tone: #ffc775;
   --atmosphere: #56351b;
 }
 
-.studio[data-atmosphere=slowed] {
+:is(.studio,.hero-player)[data-atmosphere=slowed] {
   --tone: #9fbfff;
   --atmosphere: #1e365b;
 }
 
-.studio[data-atmosphere=bass] {
+:is(.studio,.hero-player)[data-atmosphere=bass] {
   --tone: #ff929c;
   --atmosphere: #54222c;
 }
 
-.studio[data-atmosphere=custom] {
+:is(.studio,.hero-player)[data-atmosphere=custom] {
   --tone: #a7dfc3;
   --atmosphere: #243d36;
 }
@@ -1527,17 +1560,27 @@ input[type=range] {
     width: 100%;
     max-width: 460px;
     margin: auto;
-    aspect-ratio: 1.02;
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
   }
   .hero-player {
-    bottom: 0;
-    left: 0;
-    right: 0;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    margin-top: -30px;
     padding: 11px;
     gap: 9px;
   }
+  .hero-transport { gap: 8px; }
+  .hero-track select { font-size: 14px; }
+  .hero-controls { gap: 10px; }
+  .hero-control small { font-size: 10px; }
+  .hero-compare button { padding-inline: 8px; }
+  .hero-compare a { font-size: 11px; }
   .hero-player .mini-meter {
-    min-width: 44px;
+    flex-basis: 52px;
+    min-width: 30px;
   }
   .hero-player .play-button {
     width: 44px;
@@ -1548,8 +1591,9 @@ input[type=range] {
   }
   .hero-canvas {
     width: 115%;
-    height: 115%;
-    inset: -7.5%;
+    height: auto;
+    aspect-ratio: 1;
+    inset: -5% auto auto -7.5%;
   }
   .section {
     padding-block: 58px;
@@ -1739,7 +1783,7 @@ input[type=range] {
   inherits: true;
 }
 
-.studio {
+:is(.studio,.hero-player) {
   transition: --tone .5s,--atmosphere .65s;
 }
 
@@ -1792,6 +1836,15 @@ input[type=range] {
   .hero h1 {
     font-size: clamp(42px,10.9vw,60px);
   }
+}
+
+/* On narrower screens, keep the entire record visible above the quick mixer. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .hero-art { display: flex; flex-direction: column; aspect-ratio: auto; }
+  .hero-player { position: relative; inset: auto; width: 100%; margin-top: -26px; }
+  .hero-transport { gap: 8px; }
+  .hero-transport .mini-meter { flex-basis: 50px; }
+  .hero-canvas { height: auto; aspect-ratio: 1; inset: -8% auto auto -16%; }
 }
 /* Standalone information pages share the landing site's typography and brand. */
 .info-page {

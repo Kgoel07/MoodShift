@@ -29,7 +29,35 @@
       <div class="hero-art" id="hero-art">
         <canvas class="hero-canvas" id="hero-wave" aria-hidden="true"></canvas>
         <div class="record"><img src="vinyl.webp" alt="" width="1254" height="1254"><div class="record-label"><img src="logo.png" alt="" width="1254" height="1254"></div><span class="record-pin"></span></div>
-        <div class="hero-player"><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div><strong data-track-name>Evening Light</strong><small data-mix-name>Original</small></div><span class="mini-meter" data-meter aria-hidden="true"></span><a href="#listen" aria-label="Open Listening Room" class="circle-link">↘</a></div>
+        <div class="hero-player" id="hero-player" data-atmosphere="original" aria-label="Try pitch and reverb">
+          <div class="hero-transport">
+            <button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button>
+            <div class="hero-track">
+              <label class="sr-only" for="hero-track">Choose a demo song</label>
+              <select id="hero-track" data-track-select></select>
+              <small><span data-track-genre>Electronic</span> · <span data-mix-name>Original</span></small>
+            </div>
+            <span class="mini-meter" data-meter aria-hidden="true"></span>
+            <a href="#listen" aria-label="Open Listening Room" class="circle-link">↘</a>
+          </div>
+          <div class="hero-controls">
+            <div class="hero-control">
+              <label for="hero-pitch">Pitch <output data-effect-value="pitch" for="hero-pitch">0.0 st</output></label>
+              <input class="effect-range" data-effect="pitch" id="hero-pitch" type="range" min="-6" max="6" step="0.1" value="0" aria-describedby="hero-pitch-help">
+              <small id="hero-pitch-help">Shift the key higher or lower.</small>
+            </div>
+            <div class="hero-control">
+              <label for="hero-reverb">Reverb <output data-effect-value="reverb" for="hero-reverb">0%</output></label>
+              <input class="effect-range" data-effect="reverb" id="hero-reverb" type="range" min="0" max="0.55" step="0.01" value="0" aria-describedby="hero-reverb-help">
+              <small id="hero-reverb-help">Give the music more space.</small>
+            </div>
+          </div>
+          <div class="hero-compare" role="group" aria-label="Compare the original and your effects">
+            <button data-mode="original" aria-pressed="true">Original</button><button data-mode="live" aria-pressed="false">Live Mix</button>
+            <a href="#listen">All effects <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="audio-error" data-audio-error role="status" hidden></p>
+        </div>
       </div>
     </section>
     <section class="listen section" id="listen" aria-labelledby="listen-title">
@@ -39,8 +67,8 @@
           <div class="stage">
             <div class="stage-art"><canvas id="visualizer" aria-hidden="true"></canvas><div class="stage-label"><span class="status-dot"></span><span id="stage-status">Ready to play</span></div><span class="stage-notation" data-mix-name>Original</span></div>
             <div class="transport">
-              <div class="track-row"><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div class="track-details"><label class="sr-only" for="track">Demo track</label><select id="track"><option value="evening">Evening Light</option><option value="night">Night Signal</option><option value="morning">Slow Bloom</option></select><small>musicmonkey · Original demo loops</small></div><button class="subtle-button mute-button" data-mute aria-pressed="false" aria-label="Mute">Sound on</button></div>
-              <div class="seek-row"><time data-elapsed>0:00</time><input id="seek" type="range" min="0" max="20" step="0.05" value="0" aria-label="Seek through demo track"><time data-duration>0:20</time></div>
+              <div class="track-row"><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div class="track-details"><label class="sr-only" for="track">Demo track</label><select id="track" data-track-select></select><small>Kevin MacLeod · <span data-track-genre>Electronic</span></small></div><button class="subtle-button mute-button" data-mute aria-pressed="false" aria-label="Mute">Sound on</button></div>
+              <div class="seek-row"><time data-elapsed>0:00</time><input id="seek" type="range" min="0" max="147" step="0.05" value="0" aria-label="Seek through demo track"><time data-duration>2:27</time></div>
               <label class="volume-row">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.75"><output id="volume-value" for="volume">75%</output></label>
             </div>
           </div>
@@ -49,15 +77,15 @@
             <div class="segmented" role="group" aria-label="Compare playback"><button data-mode="original" aria-pressed="true">Original</button><button data-mode="live" aria-pressed="false">Live Mix</button></div>
             <fieldset><legend>Listening atmosphere</legend><div class="presets"><button data-preset="original" aria-pressed="true">Original</button><button data-preset="dreamy" aria-pressed="false">Dreamy Reverb</button><button data-preset="hall" aria-pressed="false">Concert Hall</button><button data-preset="slowed" aria-pressed="false">Slowed + Reverb</button><button data-preset="bass" aria-pressed="false">Bass Boost</button></div></fieldset>
             <div class="sliders">
-              <label for="pitch">Pitch <output id="pitch-value" for="pitch">0.0 st</output></label><input class="effect-range" id="pitch" type="range" min="-6" max="6" step="0.1" value="0">
-              <label for="reverb">Reverb <output id="reverb-value" for="reverb">0%</output></label><input class="effect-range" id="reverb" type="range" min="0" max="0.55" step="0.01" value="0">
-              <label for="bass">Bass <output id="bass-value" for="bass">0.0 dB</output></label><input class="effect-range" id="bass" type="range" min="-12" max="8" step="0.1" value="0">
-              <label for="treble">Treble <output id="treble-value" for="treble">0.0 dB</output></label><input class="effect-range" id="treble" type="range" min="-12" max="8" step="0.1" value="0">
+              <label for="pitch">Pitch <output id="pitch-value" data-effect-value="pitch" for="pitch">0.0 st</output></label><input class="effect-range" data-effect="pitch" id="pitch" type="range" min="-6" max="6" step="0.1" value="0">
+              <label for="reverb">Reverb <output id="reverb-value" data-effect-value="reverb" for="reverb">0%</output></label><input class="effect-range" data-effect="reverb" id="reverb" type="range" min="0" max="0.55" step="0.01" value="0">
+              <label for="bass">Bass <output id="bass-value" data-effect-value="bass" for="bass">0.0 dB</output></label><input class="effect-range" data-effect="bass" id="bass" type="range" min="-12" max="8" step="0.1" value="0">
+              <label for="treble">Treble <output id="treble-value" data-effect-value="treble" for="treble">0.0 dB</output></label><input class="effect-range" data-effect="treble" id="treble" type="range" min="-12" max="8" step="0.1" value="0">
             </div>
-            <p class="live-note" id="mix-note">Hear the original recording.</p><p class="audio-error" id="audio-error" role="status" hidden></p>
+            <p class="live-note" id="mix-note">Hear the original recording.</p><p class="audio-error" id="audio-error" data-audio-error role="status" hidden></p>
           </div>
         </div>
-        <p class="demo-note">Real audio processing in your browser. The demo track is generated on your device. Slowed + Reverb adjusts speed here, and uses supported YouTube playback controls in the extension.</p>
+        <p class="demo-note">Real audio processing in your browser. Music by Kevin MacLeod under <a href="/licenses/#music">CC BY 4.0</a>. Slowed + Reverb adjusts speed here, and uses supported YouTube playback controls in the extension.</p>
       </div>
     </section>
     <section class="explore section light" id="explore" aria-labelledby="explore-title">
@@ -71,7 +99,7 @@
       </div>
     </section>
     <section class="product section" id="product" aria-labelledby="product-title"><div class="wrap product-layout">
-      <div><p class="eyebrow">Meet musicmonkey</p><h2 id="product-title">Your music.<br><em>Your rules.</em></h2><p class="intro">A live audio mixer for the Chrome tab you choose. Keep listening while you shift the key, open up the space, or find the perfect balance.</p>
+      <div><p class="eyebrow">Meet musicmonkey</p><h2 id="product-title">Add a little spice<br><em>to your music.</em></h2><p class="intro">A live audio mixer for the Chrome tab you choose. Keep listening while you shift the key, open up the space, or find the perfect balance.</p>
         <div class="feature-list" role="group" aria-label="Extension screenshots"><button data-product="listen" aria-pressed="true"><strong>Live pitch &amp; reverb</strong><span>Shift up or down six semitones, and give music room to breathe.</span></button><button data-product="shape" aria-pressed="false"><strong>Six-band equalizer</strong><span>Shape bass, mids and highs with detailed controls.</span></button><button data-product="chords" aria-pressed="false"><strong>Local chord estimates</strong><span>Follow recent guitar and piano chord diagrams.</span></button><button data-product="presets" aria-pressed="false"><strong>Built-in &amp; saved presets</strong><span>Find your favorite mix and make it your own.</span></button></div>
       </div><figure class="product-preview"><div class="browser-chrome"><span class="browser-dots" aria-hidden="true">● ● ●</span><span>Chrome · musicmonkey side panel</span><img src="icon-128.png" alt="" width="26" height="26"></div><img id="product-image" src="listen.png" alt="Actual musicmonkey Listen panel with pitch, reverb, equalizer and Original / Live mix controls" width="1280" height="800"><figcaption>Actual offline release preview with sample playback data.</figcaption></figure>
     </div></section>
@@ -81,6 +109,6 @@
     <section class="final-cta section" aria-labelledby="final-title"><div class="wrap"><img src="icon-128.png" alt="" width="84" height="84"><h2 id="final-title">Life sounds better<br><em>your way.</em></h2><a class="button primary" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a><p class="caption">Free desktop preview · Chrome Web Store release pending</p></div></section>
   </main>
   <footer class="wrap footer"><a class="brand" href="#top"><img src="icon-128.png" alt="" width="44" height="44"><span>music<span>monkey</span></span></a><span>© 2026 musicmonkey</span><div><a href="/privacy/">Privacy</a><a href="/support/">Support</a><a href="/licenses/">Licenses</a></div></footer>
-  <aside class="mini-player" id="mini-player" aria-label="Persistent demo player" hidden><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div class="mini-info"><strong data-track-name>Evening Light</strong><small data-mix-name>Original</small></div><span class="mini-meter" data-meter aria-hidden="true"></span><button class="subtle-button mute-button" data-mute aria-pressed="false" aria-label="Mute">Sound on</button><a class="mini-return" href="#listen">Listening room <span aria-hidden="true">↑</span></a></aside>
+  <aside class="mini-player" id="mini-player" aria-label="Persistent demo player" hidden><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div class="mini-info"><strong data-track-name>Rocket</strong><small data-mix-name>Original</small></div><span class="mini-meter" data-meter aria-hidden="true"></span><button class="subtle-button mute-button" data-mute aria-pressed="false" aria-label="Mute">Sound on</button><a class="mini-return" href="#listen">Listening room <span aria-hidden="true">↑</span></a></aside>
 </body>
 </html>

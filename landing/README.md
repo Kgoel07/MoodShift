@@ -12,7 +12,9 @@ Open `http://127.0.0.1:8123/` in a current browser. Serve the directory over loc
 
 ## Demo audio and assets
 
-Evening Light, Night Signal and Slow Bloom are synthesized locally by `demo.js` using the original landing page's electric piano, bass and percussion approach. They are not commercial recordings. The record sleeves are procedural CSS artwork. The logo, icon, vinyl, typefaces and product screenshots are local assets from this repository. `licenses/notices.txt` includes the packaged Signalsmith processor notices.
+The demo offers four full tracks by Kevin MacLeod (Incompetech), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local AAC audio files load only when requested by playback or seeking. [Music credits](licenses/index.html#music) identifies the original recordings and changes. Both the hero and Listening Room share the selected song and audio engine.
+
+The record sleeves are procedural CSS artwork. The logo, icon, vinyl, typefaces and product screenshots are local assets from this repository. `licenses/notices.txt` includes the packaged Signalsmith processor notices.
 
 The demo uses the release's `PitchStage` and `LocalReverb` classes with the existing reverb preset definitions. To refresh the static DSP bundle after those sources change, run from the repository root with dependencies installed:
 
