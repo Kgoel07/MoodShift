@@ -1,5 +1,5 @@
 import { checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
-import { checkRedesign } from './redesign-browser.mjs';
+import { checkPanelScroll, checkRedesign } from './redesign-browser.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -223,6 +223,7 @@ async function checkExtension() {
     const view = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Store panel')).targetId);
     const query = expression => evaluate(view, expression);
     await until(() => query("document.querySelector('#stop-live')?.disabled"), disabled => disabled === false, 'Live controls');
+    if (process.env.MOODSHIFT_UI_TEST) await checkPanelScroll({ send, evaluate, panel: view });
     assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#lyrics').length"), 0);
     assert.equal(await query("document.querySelector('#nav-lyrics').textContent"), 'Chords');
     for (const name of ['shape', 'lyrics', 'presets', 'listen']) {
@@ -415,6 +416,7 @@ async function checkExtension() {
       console.log('Local preference CRUD, Gemini context and opt-out passed.');
     }
     if (process.env.MOODSHIFT_UI_TEST) {
+      await checkPanelScroll({ send, evaluate, panel: view });
       assert.equal(await evaluate(view, "document.querySelector('#track-platform').textContent"), 'Browser audio');
       assert.equal(await evaluate(view, "!document.querySelector('#song-artwork').getAttribute('src') && Boolean(document.querySelector('#platform-icon svg'))"), true);
       const images = await evaluate(view, `Promise.all(Object.entries(chrome.runtime.getManifest().icons).map(async ([size, src]) => {

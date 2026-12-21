@@ -4,6 +4,57 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { resolve } from 'node:path';
 
+export async function checkPanelScroll({ send, evaluate, panel }) {
+  const query = expression => evaluate(panel, expression);
+  const click = id => query(`document.getElementById(${JSON.stringify(id)}).click()`);
+  assert.deepEqual(await query("[...document.querySelectorAll('#effect-tabs button')].map(button => button.textContent)"),
+    ['Shape', 'Space', 'Pitch', 'Grit']);
+  for (const [width, height] of [[320, 480], [512, 822], [512, 1040], [375, 540], [375, 834]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, panel);
+    for (const page of ['listen', 'shape', 'lyrics', 'presets']) {
+      await click('nav-' + page);
+      const layout = await query(`(() => {
+        const scroll = document.querySelector('.page-scroll');
+        scroll.scrollTop = scroll.scrollHeight;
+        window.scrollTo(0, 1000);
+        document.body.scrollTop = 1000;
+        const nav = document.getElementById('primary-nav').getBoundingClientRect();
+        const source = document.querySelector('.source').getBoundingClientRect();
+        return {
+          navAtBottom: Math.abs(nav.bottom - innerHeight) <= 1,
+          sourceAtTop: Math.abs(source.top) <= 1,
+          innerScroll: scroll.clientHeight > 0 && scroll.scrollTop <= scroll.scrollHeight - scroll.clientHeight + 1,
+          documentLocked: window.scrollY === 0 && document.body.scrollTop === 0 && document.documentElement.scrollHeight <= innerHeight,
+          fits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      })()`);
+      assert.ok(Object.values(layout).every(Boolean), JSON.stringify({ width, height, page, layout }));
+      const screenshots = process.env.MOODSHIFT_SCREENSHOT_DIR;
+      if (screenshots && width === 512 && height === 822 && (page === 'listen' || page === 'shape')) {
+        if (page === 'shape') await query("document.querySelector('.page-scroll').scrollTop = 0");
+        await mkdir(screenshots, { recursive: true });
+        const { data } = await send('Page.captureScreenshot', { format: 'png' }, panel);
+        await writeFile(resolve(screenshots, page === 'listen' ? 'extension-scroll-bottom.png' : 'extension-effects-tabs.png'), Buffer.from(data, 'base64'));
+      }
+    }
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 500, deviceScaleFactor: 1, mobile: false }, panel);
+  await click('nav-listen');
+  const originalScroll = await query(`(() => {
+    const scroll = document.querySelector('.page-scroll');
+    scroll.scrollTop = scroll.scrollHeight;
+    return scroll.scrollTop;
+  })()`);
+  assert.ok(originalScroll > 0);
+  await click('nav-lyrics');
+  await click('nav-listen');
+  assert.equal(await query("document.querySelector('.page-scroll').scrollTop"), originalScroll);
+  await send('Emulation.clearDeviceMetricsOverride', {}, panel);
+  await click('nav-listen');
+  await query("document.querySelector('.page-scroll').scrollTop = 0");
+  console.log('Side-panel viewport resizing, navigation, document scroll lock and per-page scroll restoration passed.');
+}
+
 export async function checkRedesign({ send, evaluate, attach, find, until, origin, sw, read, full, source }) {
   const panel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Redesigned side panel')).targetId);
   const status = async () => (await evaluate(sw, read)).status;

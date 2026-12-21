@@ -3,10 +3,12 @@ import { observeDisplay } from './display-client';
 
 const pageKey = 'moodshiftPanelPage';
 const effectKey = 'moodshiftShapeEffect';
-function tabs(root: HTMLElement, change: (id: string) => void) {
+function tabs(root: HTMLElement, change: (id: string) => void, beforeChange?: (id: string) => void) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   function select(id: string, focus = false): void {
     const active = buttons.find(button => button.getAttribute('aria-controls') === id) ?? buttons[0];
+    const target = active.getAttribute('aria-controls')!;
+    beforeChange?.(target);
     for (const button of buttons) {
       const chosen = button === active;
       button.setAttribute('aria-selected', String(chosen));
@@ -14,7 +16,7 @@ function tabs(root: HTMLElement, change: (id: string) => void) {
       document.getElementById(button.getAttribute('aria-controls')!)!.hidden = !chosen;
     }
     if (focus) active.focus();
-    change(active.getAttribute('aria-controls')!);
+    change(target);
   }
   buttons.forEach((button, index) => {
     const id = button.getAttribute('aria-controls')!;
@@ -47,12 +49,13 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
   }
   const primary = tabs(document.querySelector('#primary-nav')!, id => {
     const changed = id !== page;
-    if (changed) scrollPositions.set(page, scroll.scrollTop);
     page = id;
     placeHeroControls(id === 'page-shape');
     if (changed) scroll.scrollTop = scrollPositions.get(id) ?? 0;
     localStorage.setItem(pageKey, id);
     onView(id === 'page-listen');
+  }, id => {
+    if (id !== page) scrollPositions.set(page, scroll.scrollTop);
   });
   const shape = tabs(document.querySelector('#effect-tabs')!, id => {
     if (id !== effect && page === 'page-shape') scroll.scrollTop = 0;

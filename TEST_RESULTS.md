@@ -1,3 +1,21 @@
+## Landing page quick effects and licensed song selection · December 20, 2026
+
+- **PASS** — Chrome 159 verified actual local playback of Rocket, Cipher, Dream Culture and Cold Funk (full recordings by Kevin MacLeod, CC BY 4.0). No audio file is requested before playback or seeking. Source switching reuses one media element and audio graph.
+- **PASS** — Hero pitch and reverb controls synchronize with the Listening Room. Original/Live Mix, preset speed, seek, volume, reset, and persistent player work with the packaged songs. No runtime exceptions or console errors were reported.
+- **PASS** — The 1440 × 900, 768 × 1024, 390 × 844 and 360 × 780 layouts fit without horizontal overflow. Desktop, tablet and phone screenshots were visually reviewed. The headline and credits page were checked, and all HTML links and assets resolved.
+- **PASS** — TypeScript and all 138 unit tests. The preceding side-panel refinement was also verified against all three extension builds, as recorded below.
+- **NOT RUN** — Subjective listening with physical output equipment and external providers. NCS recordings were excluded because the label's free policy does not cover an interactive music player or remix demonstration.
+
+## Local side-panel scrolling refinement · December 20, 2026
+
+- **PASS** — Offline dependency install, TypeScript, all 138 Vitest tests, development, production and offline Store builds.
+- **PASS** — Real Chrome 159 regression on the development, production-connected and offline Store builds. All four pages kept the source header at the top and navigation at the viewport bottom at 320 × 480, 512 × 822, 512 × 1040, 375 × 540 and 375 × 834. Only content scrolled, attempts to scroll the document were ignored, and per-page scroll position survived navigation. Effects tabs render Shape, Space, Pitch and Grit.
+- **PASS** — Chrome capture, DSP, per-track resets, tab switching, Stop, settings and panel reopening. The development fixture also verified command failure and fake-device microphone handling with mocked Gemini, and saved presets persisted across Chrome restart. The production-connected fixture verified host permissions and command request identification.
+- **PASS (fixture)** — Loopback proxy health returned HTTP 200 with AI disabled.
+- **NOT RUN** — Physical user-profile reproduction, macOS, external providers and subjective listening. The extension refinements are local only.
+
+The preceding website commit `c033e7a` was pushed to `release/v1.0.0` and Vercel reported the production deployment ready. The live `musicmonkey.net` homepage, privacy, support, install, licenses and notices endpoints returned HTTP 200.
+
 ## First-party website links · December 20, 2026
 
 - **PASS** — Static HTTP serving returned HTTP 200 for the homepage, `/privacy/`, `/support/`, `/install/`, `/licenses/`, and the license notices. All HTML links and local assets resolved. No public HTML link targets the project's GitHub repository.

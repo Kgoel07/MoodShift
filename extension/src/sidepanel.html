@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="sidepanel-document">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,10 +79,10 @@
         <h1 class="effects-title">All effects</h1>
         <p class="setting-help effects-subtitle">Fine-tune your live mix. Changes are applied immediately.</p>
         <div id="effect-tabs" class="pill-tabs" role="tablist" aria-label="Effects">
-      <button type="button" id="effect-tab-tone" role="tab" aria-selected="true" aria-controls="shape-tone" tabindex="0">EQ &amp; tone</button>
-      <button type="button" id="effect-tab-space" role="tab" aria-selected="false" aria-controls="shape-space" tabindex="-1">Reverb &amp; echo</button>
+      <button type="button" id="effect-tab-tone" role="tab" aria-selected="true" aria-controls="shape-tone" tabindex="0">Shape</button>
+      <button type="button" id="effect-tab-space" role="tab" aria-selected="false" aria-controls="shape-space" tabindex="-1">Space</button>
       <button type="button" id="effect-tab-pitch" role="tab" aria-selected="false" aria-controls="shape-pitch" tabindex="-1">Pitch</button>
-      <button type="button" id="effect-tab-grit" role="tab" aria-selected="false" aria-controls="shape-grit" tabindex="-1">Texture</button>
+      <button type="button" id="effect-tab-grit" role="tab" aria-selected="false" aria-controls="shape-grit" tabindex="-1">Grit</button>
         </div>
         <section id="shape-tone" role="tabpanel" aria-labelledby="effect-tab-tone" >
           <div id="shape-controls-tone" class="effect-slot">
@@ -112,7 +112,7 @@
             </div>
           </div>
           <div class="effect-actions">
-            <button type="button" data-reset-effect="tone" >Reset Tone</button>
+            <button type="button" data-reset-effect="tone" >Reset Shape</button>
           </div>
         </section>
         <section id="shape-space" role="tabpanel" aria-labelledby="effect-tab-space" hidden>
