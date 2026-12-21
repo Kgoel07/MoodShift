@@ -1,3 +1,18 @@
+## Homepage record, profile colors and scrollbar polish · December 21, 2026
+
+- **PASS** — Chrome checked all eight viewport sizes from 360 × 780 to 1920 × 1080. The enlarged homepage record's center logo remained clear of the player. Record rotation and active playback caused no extra desktop scrolling. Screenshots were visually reviewed.
+- **PASS** — Each of the four profile colors changed the Listening Room while the homepage controls and animated rings retained their amber palette.
+- **PASS** — The outer scrollbar was hidden. Smaller panes retained their internal scrollbars, and smooth section scrolling, anchors, keyboard, touch and reduced motion passed.
+- **PASS** — Typecheck and all 138 unit tests. The development and production build results are recorded below. The changes are available in the local preview pending review.
+
+## Viewport-sized landing panes and waveform rendering · December 21, 2026
+
+- **PASS** — Chrome 159 checked all eight homepage sections at 1920 × 1080, 1440 × 900, 1366 × 768, 1280 × 720, 1024 × 600, 768 × 1024, 390 × 844 and 360 × 780. Each section equals its viewport height and aligns with the next section. Longer content scrolls within its own pane on smaller displays. No horizontal overflow occurred.
+- **PASS** — Normal and fast wheel gestures advance one pane, with measured intermediate scroll positions and exact resting positions. Native touch, Page Down, anchor links, inner-pane scrolling and reduced motion passed. Playing audio continued across pane transitions and the mini-player appeared where expected.
+- **PASS** — The animated vinyl rings rendered with transparent navigation and no clipping at the hero's top boundary. The four-track demo, actual pitch/reverb, seek, volume, presets, A/B playback, and responsive controls passed again in Chrome without console errors. Screenshots were visually reviewed.
+- **PASS** — Offline dependency install, typecheck, 138 unit tests, development, production and Store builds, and loopback proxy health (HTTP 200 with AI disabled). Extension source remains at the previously tested commit.
+- **NOT RUN** — Physical mobile hardware and subjective listening. Production deployment was held for the user's review.
+
 ## Landing page quick effects and licensed song selection · December 20, 2026
 
 - **PASS** — Chrome 159 verified actual local playback of Rocket, Cipher, Dream Culture and Cold Funk (full recordings by Kevin MacLeod, CC BY 4.0). No audio file is requested before playback or seeking. Source switching reuses one media element and audio graph.

@@ -76,7 +76,6 @@ function renderMixNote() {
 function renderMix() {
   const atmosphere = mode === 'original' ? 'original' : preset;
   $('#studio').dataset.atmosphere = atmosphere;
-  $('#hero-player').dataset.atmosphere = atmosphere;
   for (const button of $$('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   for (const button of $$('[data-preset]')) button.setAttribute('aria-pressed', String(button.dataset.preset === atmosphere));
   $$('[data-mix-name]').forEach(el => el.textContent = currentName());
@@ -218,17 +217,20 @@ function drawRings(canvas, compact = false) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, width, height);
   const cx = width / 2, cy = height / 2, size = Math.min(width, height);
-  const base = size * (compact ? .30 : .09), spacing = size * (compact ? .012 : .019);
+  const base = size * (compact ? .30 : .09), spacing = size * (compact ? .012 : .018);
   const rings = compact ? 11 : 19;
-  const color = ringColor.map(Math.round).join(',');
+  const color = compact ? '255,180,94' : ringColor.map(Math.round).join(',');
   const movement = reducedMotion.matches ? 0 : 1;
   for (let line = 0; line < rings; line++) {
     ctx.beginPath();
     const radius = base + line * spacing;
     for (let i = 0; i <= 192; i++) {
       const angle = i / 192 * Math.PI * 2;
-      const j = i % 96;
-      const actual = smooth[j] * size * .065 * movement;
+      // Sweep through the spectrum and back so the closing points meet smoothly.
+      const bin = (1 - Math.abs(1 - i / 96)) * (smooth.length - 1);
+      const lower = Math.floor(bin), upper = Math.min(lower + 1, smooth.length - 1);
+      const level = smooth[lower] + (smooth[upper] - smooth[lower]) * (bin - lower);
+      const actual = level * size * (compact ? .038 : .043) * movement;
       const wave = Math.sin(angle * 6 + line * .45) * (size * .006 + actual * .45);
       const r = radius + (actual + wave) * (line / rings) + energy * size * .014 * movement;
       const x = cx + Math.cos(angle) * r, y = cy + Math.sin(angle) * r;

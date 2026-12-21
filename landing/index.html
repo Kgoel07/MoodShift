@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="landing-scroll">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,58 +9,65 @@
   <link rel="icon" href="icon-128.png">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="demo.js"></script>
+  <script type="module" src="pane-scroll.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header wrap">
-    <a class="brand" href="#top" aria-label="musicmonkey home"><img src="icon-128.png" alt="" width="44" height="44"><span>music<span>monkey</span></span></a>
-    <nav aria-label="Main navigation"><a href="#listen">Listening room</a><a href="#explore">Explore</a><a href="#how">How it works</a></nav>
-    <a class="button primary header-cta" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a>
-  </header>
   <main id="main">
-    <section class="hero wrap" id="top" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Music was meant to be felt.</p>
-        <h1 id="hero-title">Same song.<br><em>Different<br class="hero-break"> feeling.</em></h1>
-        <p class="intro">Transform the music you already love with real-time audio effects, immersive sound, and complete control over how you listen.</p>
-        <div class="actions"><a class="button primary" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a><a class="text-link" href="#listen">Experience the difference <span aria-hidden="true">↓</span></a></div>
-        <p class="caption">Free desktop preview · Chrome 116+ · Store release pending</p>
-      </div>
-      <div class="hero-art" id="hero-art">
-        <canvas class="hero-canvas" id="hero-wave" aria-hidden="true"></canvas>
-        <div class="record"><img src="vinyl.webp" alt="" width="1254" height="1254"><div class="record-label"><img src="logo.png" alt="" width="1254" height="1254"></div><span class="record-pin"></span></div>
-        <div class="hero-player" id="hero-player" data-atmosphere="original" aria-label="Try pitch and reverb">
-          <div class="hero-transport">
-            <button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button>
-            <div class="hero-track">
-              <label class="sr-only" for="hero-track">Choose a demo song</label>
-              <select id="hero-track" data-track-select></select>
-              <small><span data-track-genre>Electronic</span> · <span data-mix-name>Original</span></small>
-            </div>
-            <span class="mini-meter" data-meter aria-hidden="true"></span>
-            <a href="#listen" aria-label="Open Listening Room" class="circle-link">↘</a>
-          </div>
-          <div class="hero-controls">
-            <div class="hero-control">
-              <label for="hero-pitch">Pitch <output data-effect-value="pitch" for="hero-pitch">0.0 st</output></label>
-              <input class="effect-range" data-effect="pitch" id="hero-pitch" type="range" min="-6" max="6" step="0.1" value="0" aria-describedby="hero-pitch-help">
-              <small id="hero-pitch-help">Shift the key higher or lower.</small>
-            </div>
-            <div class="hero-control">
-              <label for="hero-reverb">Reverb <output data-effect-value="reverb" for="hero-reverb">0%</output></label>
-              <input class="effect-range" data-effect="reverb" id="hero-reverb" type="range" min="0" max="0.55" step="0.01" value="0" aria-describedby="hero-reverb-help">
-              <small id="hero-reverb-help">Give the music more space.</small>
+    <section class="opening-pane landing-pane" id="top" aria-labelledby="hero-title">
+      <header class="site-header wrap" role="banner">
+        <a class="brand" href="#top" aria-label="musicmonkey home"><img src="icon-128.png" alt="" width="44" height="44"><span>music<span>monkey</span></span></a>
+        <nav aria-label="Main navigation"><a href="#listen">Listening room</a><a href="#explore">Explore</a><a href="#how">How it works</a></nav>
+        <a class="button primary header-cta" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a>
+      </header>
+      <div class="hero wrap">
+        <div class="hero-copy">
+          <p class="eyebrow">Music was meant to be felt.</p>
+          <h1 id="hero-title">Same song.<br><em>Different<br class="hero-break"> feeling.</em></h1>
+          <p class="intro">Transform the music you already love with real-time audio effects, immersive sound, and complete control over how you listen.</p>
+          <div class="actions"><a class="button primary" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a><a class="text-link" href="#listen">Experience the difference <span aria-hidden="true">↓</span></a></div>
+          <p class="caption">Free desktop preview · Chrome 116+ · Store release pending</p>
+        </div>
+        <div class="hero-art" id="hero-art">
+          <div class="hero-disc">
+            <canvas class="hero-canvas" id="hero-wave" aria-hidden="true"></canvas>
+            <div class="record-mask">
+              <div class="record"><img src="vinyl.webp" alt="" width="1254" height="1254"><div class="record-label"><img src="logo.png" alt="" width="1254" height="1254"></div><span class="record-pin"></span></div>
             </div>
           </div>
-          <div class="hero-compare" role="group" aria-label="Compare the original and your effects">
-            <button data-mode="original" aria-pressed="true">Original</button><button data-mode="live" aria-pressed="false">Live Mix</button>
-            <a href="#listen">All effects <span aria-hidden="true">↗</span></a>
+          <div class="hero-player" id="hero-player" aria-label="Try pitch and reverb">
+            <div class="hero-transport">
+              <button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button>
+              <div class="hero-track">
+                <label class="sr-only" for="hero-track">Choose a demo song</label>
+                <select id="hero-track" data-track-select></select>
+                <small><span data-track-genre>Electronic</span> · <span data-mix-name>Original</span></small>
+              </div>
+              <span class="mini-meter" data-meter aria-hidden="true"></span>
+              <a href="#listen" aria-label="Open Listening Room" class="circle-link">↘</a>
+            </div>
+            <div class="hero-controls">
+              <div class="hero-control">
+                <label for="hero-pitch">Pitch <output data-effect-value="pitch" for="hero-pitch">0.0 st</output></label>
+                <input class="effect-range" data-effect="pitch" id="hero-pitch" type="range" min="-6" max="6" step="0.1" value="0" aria-describedby="hero-pitch-help">
+                <small id="hero-pitch-help">Shift the key higher or lower.</small>
+              </div>
+              <div class="hero-control">
+                <label for="hero-reverb">Reverb <output data-effect-value="reverb" for="hero-reverb">0%</output></label>
+                <input class="effect-range" data-effect="reverb" id="hero-reverb" type="range" min="0" max="0.55" step="0.01" value="0" aria-describedby="hero-reverb-help">
+                <small id="hero-reverb-help">Give the music more space.</small>
+              </div>
+            </div>
+            <div class="hero-compare" role="group" aria-label="Compare the original and your effects">
+              <button data-mode="original" aria-pressed="true">Original</button><button data-mode="live" aria-pressed="false">Live Mix</button>
+              <a href="#listen">All effects <span aria-hidden="true">↗</span></a>
+            </div>
+            <p class="audio-error" data-audio-error role="status" hidden></p>
           </div>
-          <p class="audio-error" data-audio-error role="status" hidden></p>
         </div>
       </div>
     </section>
-    <section class="listen section" id="listen" aria-labelledby="listen-title">
+    <section class="listen section landing-pane" id="listen" aria-labelledby="listen-title">
       <div class="wrap">
         <div class="section-intro"><div><p class="eyebrow">The Listening Room</p><h2 id="listen-title">Don't just listen.<br><em>Feel the difference.</em></h2></div><p>Put on your headphones. Play a track, pick a mood, and hear the sound change in real time.</p></div>
         <div class="studio" id="studio" data-atmosphere="original">
@@ -88,7 +95,7 @@
         <p class="demo-note">Real audio processing in your browser. Music by Kevin MacLeod under <a href="/licenses/#music">CC BY 4.0</a>. Slowed + Reverb adjusts speed here, and uses supported YouTube playback controls in the extension.</p>
       </div>
     </section>
-    <section class="explore section light" id="explore" aria-labelledby="explore-title">
+    <section class="explore section landing-pane light" id="explore" aria-labelledby="explore-title">
       <div class="wrap"><div class="section-intro"><div><p class="eyebrow">Explore your sound</p><h2 id="explore-title">Sounds like a mood.</h2></div><p>Four ways to find a whole new feeling in a familiar song. Pick a sleeve to hear it.</p></div>
         <div class="record-shelf">
           <button class="sleeve" aria-label="Play After Hours, Slowed + Reverb" data-preset="slowed" aria-pressed="false"><span class="cover cover-night"><span class="cover-art"></span><span class="cover-index">MM / 01</span><span class="cover-title">AFTER<br>HOURS</span><span class="cover-foot">33⅓ RPM · SIDE A</span><span class="sleeve-play" aria-hidden="true">▶</span></span><span class="sleeve-title">After Hours <span>↗</span></span><small>Slowed + Reverb</small></button>
@@ -98,17 +105,18 @@
         </div><a class="text-link" href="#listen">Back to your mix <span aria-hidden="true">↑</span></a>
       </div>
     </section>
-    <section class="product section" id="product" aria-labelledby="product-title"><div class="wrap product-layout">
+    <section class="product section landing-pane" id="product" aria-labelledby="product-title"><div class="wrap product-layout">
       <div><p class="eyebrow">Meet musicmonkey</p><h2 id="product-title">Add a little spice<br><em>to your music.</em></h2><p class="intro">A live audio mixer for the Chrome tab you choose. Keep listening while you shift the key, open up the space, or find the perfect balance.</p>
         <div class="feature-list" role="group" aria-label="Extension screenshots"><button data-product="listen" aria-pressed="true"><strong>Live pitch &amp; reverb</strong><span>Shift up or down six semitones, and give music room to breathe.</span></button><button data-product="shape" aria-pressed="false"><strong>Six-band equalizer</strong><span>Shape bass, mids and highs with detailed controls.</span></button><button data-product="chords" aria-pressed="false"><strong>Local chord estimates</strong><span>Follow recent guitar and piano chord diagrams.</span></button><button data-product="presets" aria-pressed="false"><strong>Built-in &amp; saved presets</strong><span>Find your favorite mix and make it your own.</span></button></div>
       </div><figure class="product-preview"><div class="browser-chrome"><span class="browser-dots" aria-hidden="true">● ● ●</span><span>Chrome · musicmonkey side panel</span><img src="icon-128.png" alt="" width="26" height="26"></div><img id="product-image" src="listen.png" alt="Actual musicmonkey Listen panel with pitch, reverb, equalizer and Original / Live mix controls" width="1280" height="800"><figcaption>Actual offline release preview with sample playback data.</figcaption></figure>
     </div></section>
-    <section class="how section light" id="how" aria-labelledby="how-title"><div class="wrap"><p class="eyebrow">In three steps</p><h2 id="how-title">Make every track yours.</h2><ol class="steps"><li><span class="step-number">01</span><h3>Install musicmonkey.</h3><p>Try the desktop Chrome preview when you have an invitation.</p><a class="text-link" href="/install/">Installation guide ↗</a></li><li><span class="step-number">02</span><h3>Play your music.</h3><p>Start audio in a supported Chrome tab and click the musicmonkey toolbar icon.</p></li><li><span class="step-number">03</span><h3>Shape the sound.</h3><p>Explore effects and presets in the side panel. Close it to keep listening, or click Stop to restore normal audio.</p></li></ol><p class="caption dark-caption">Chrome 116+ on Windows and macOS. Some protected media and embedded players may be unavailable.</p></div></section>
-    <section class="privacy section" id="privacy" aria-labelledby="privacy-title"><div class="wrap privacy-layout"><div class="privacy-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><img src="icon-128.png" alt="" width="128" height="128"></div><div><p class="eyebrow">Privacy &amp; performance</p><h2 id="privacy-title">Your listening<br><em>stays yours.</em></h2><p>The offline release processes the audio and playback details of your selected tab on your device. It needs no musicmonkey account or backend. Saved mixes live in your Chrome profile.</p><a class="text-link" href="/privacy/">Read the full privacy policy ↗</a></div></div></section>
-    <section class="story section light" aria-labelledby="story-title"><div class="wrap story-layout"><p class="eyebrow">Behind the music</p><div><h2 id="story-title">Music is personal.<br><em>Make it feel like you.</em></h2><p>Some songs take us somewhere. Others bring us back. musicmonkey exists to give you room to experience the music you love a little differently, whenever the feeling changes.</p></div></div></section>
-    <section class="final-cta section" aria-labelledby="final-title"><div class="wrap"><img src="icon-128.png" alt="" width="84" height="84"><h2 id="final-title">Life sounds better<br><em>your way.</em></h2><a class="button primary" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a><p class="caption">Free desktop preview · Chrome Web Store release pending</p></div></section>
+    <section class="how section landing-pane light" id="how" aria-labelledby="how-title"><div class="wrap"><p class="eyebrow">In three steps</p><h2 id="how-title">Make every track yours.</h2><ol class="steps"><li><span class="step-number">01</span><h3>Install musicmonkey.</h3><p>Try the desktop Chrome preview when you have an invitation.</p><a class="text-link" href="/install/">Installation guide ↗</a></li><li><span class="step-number">02</span><h3>Play your music.</h3><p>Start audio in a supported Chrome tab and click the musicmonkey toolbar icon.</p></li><li><span class="step-number">03</span><h3>Shape the sound.</h3><p>Explore effects and presets in the side panel. Close it to keep listening, or click Stop to restore normal audio.</p></li></ol><p class="caption dark-caption">Chrome 116+ on Windows and macOS. Some protected media and embedded players may be unavailable.</p></div></section>
+    <section class="privacy section landing-pane" id="privacy" aria-labelledby="privacy-title"><div class="wrap privacy-layout"><div class="privacy-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><img src="icon-128.png" alt="" width="128" height="128"></div><div><p class="eyebrow">Privacy &amp; performance</p><h2 id="privacy-title">Your listening<br><em>stays yours.</em></h2><p>The offline release processes the audio and playback details of your selected tab on your device. It needs no musicmonkey account or backend. Saved mixes live in your Chrome profile.</p><a class="text-link" href="/privacy/">Read the full privacy policy ↗</a></div></div></section>
+    <section class="story section landing-pane light" id="story" aria-labelledby="story-title"><div class="wrap story-layout"><p class="eyebrow">Behind the music</p><div><h2 id="story-title">Music is personal.<br><em>Make it feel like you.</em></h2><p>Some songs take us somewhere. Others bring us back. musicmonkey exists to give you room to experience the music you love a little differently, whenever the feeling changes.</p></div></div></section>
+    <section class="final-cta section landing-pane" id="get-musicmonkey" aria-labelledby="final-title"><div class="wrap final-content"><img src="icon-128.png" alt="" width="84" height="84"><h2 id="final-title">Life sounds better<br><em>your way.</em></h2><a class="button primary" href="/install/">Add to Chrome <span aria-hidden="true">↗</span></a><p class="caption">Free desktop preview · Chrome Web Store release pending</p></div>
+      <footer class="wrap footer" role="contentinfo"><a class="brand" href="#top"><img src="icon-128.png" alt="" width="44" height="44"><span>music<span>monkey</span></span></a><span>© 2026 musicmonkey</span><div><a href="/privacy/">Privacy</a><a href="/support/">Support</a><a href="/licenses/">Licenses</a></div></footer>
+    </section>
   </main>
-  <footer class="wrap footer"><a class="brand" href="#top"><img src="icon-128.png" alt="" width="44" height="44"><span>music<span>monkey</span></span></a><span>© 2026 musicmonkey</span><div><a href="/privacy/">Privacy</a><a href="/support/">Support</a><a href="/licenses/">Licenses</a></div></footer>
   <aside class="mini-player" id="mini-player" aria-label="Persistent demo player" hidden><button class="play-button" data-play aria-label="Play demo"><span class="play-icon" aria-hidden="true"></span></button><div class="mini-info"><strong data-track-name>Rocket</strong><small data-mix-name>Original</small></div><span class="mini-meter" data-meter aria-hidden="true"></span><button class="subtle-button mute-button" data-mute aria-pressed="false" aria-label="Mute">Sound on</button><a class="mini-return" href="#listen">Listening room <span aria-hidden="true">↑</span></a></aside>
 </body>
 </html>

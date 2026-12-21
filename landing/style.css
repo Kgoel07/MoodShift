@@ -306,16 +306,26 @@ nav a {
   position: relative;
   min-width: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  isolation: isolate;
+}
+
+.hero-disc {
+  position: relative;
+  width: min(100%, 680px);
   aspect-ratio: 1;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   isolation: isolate;
 }
 
-.hero-art::before {
+.hero-disc::before {
   content: '';
   position: absolute;
-  inset: -20%;
+  inset: -12%;
   background: radial-gradient(circle at 62% 46%,#7d471f38,transparent 60%);
   z-index: -1;
   opacity: calc(.65 + var(--energy,0)*.35);
@@ -324,19 +334,25 @@ nav a {
 
 .hero-canvas {
   position: absolute;
-  width: 132%;
-  height: 132%;
-  inset: -16%;
+  width: 126%;
+  height: 126%;
+  inset: -13%;
   z-index: -1;
+}
+
+.record-mask {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: clip;
+  box-shadow: 0 25px 27px #0009;
 }
 
 .record {
   position: relative;
-  width: 102%;
-  max-width: 650px;
+  width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  filter: drop-shadow(0 25px 27px #0009);
   transform: rotate(-10deg);
   animation: spin 24s linear infinite paused;
 }
@@ -380,17 +396,18 @@ nav a {
 }
 
 .hero-player {
-  position: absolute;
-  bottom: 1%;
-  left: 2%;
-  right: 0;
+  position: relative;
+  z-index: 1;
+  width: min(100%, 600px);
+  margin-top: max(-132px, -20%, -16dvh);
+  --tone: var(--amber);
   background: #1c1a18f7;
   border: 1px solid #554236;
   box-shadow: 0 17px 40px #0006;
   border-radius: 10px;
-  padding: 13px 15px;
+  padding: 12px 14px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hero-transport {
@@ -418,12 +435,12 @@ nav a {
 }
 .hero-control { min-width: 0; }
 .hero-control label { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 13px; font-weight: 650; }
-.hero-control output { font: 12px/1.2 ui-monospace, monospace; color: var(--tone, var(--amber)); }
-.hero-control input { height: 22px; }
+.hero-control output { font: 12px/1.2 ui-monospace, monospace; color: var(--amber); }
+.hero-control input { height: 22px; accent-color: var(--amber); }
 .hero-player .hero-control small { font-size: 11px; line-height: 1.3; }
 .hero-compare { display: flex; align-items: center; gap: 5px; }
 .hero-compare button { border: 1px solid #514339; border-radius: 4px; padding: 5px 10px; min-height: 33px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.hero-compare button[aria-pressed=true] { background: var(--tone, var(--amber)); border-color: var(--tone, var(--amber)); color: #191412; }
+.hero-compare button[aria-pressed=true] { background: var(--amber); border-color: var(--amber); color: #191412; }
 .hero-compare a { margin-left: auto; padding: 6px 0 6px 5px; color: var(--amber); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .demo-note a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -546,27 +563,27 @@ nav a {
   transition: --tone .5s;
 }
 
-:is(.studio,.hero-player)[data-atmosphere=dreamy] {
+.studio[data-atmosphere=dreamy] {
   --tone: #c6a7ff;
   --atmosphere: #38254e;
 }
 
-:is(.studio,.hero-player)[data-atmosphere=hall] {
+.studio[data-atmosphere=hall] {
   --tone: #ffc775;
   --atmosphere: #56351b;
 }
 
-:is(.studio,.hero-player)[data-atmosphere=slowed] {
+.studio[data-atmosphere=slowed] {
   --tone: #9fbfff;
   --atmosphere: #1e365b;
 }
 
-:is(.studio,.hero-player)[data-atmosphere=bass] {
+.studio[data-atmosphere=bass] {
   --tone: #ff929c;
   --atmosphere: #54222c;
 }
 
-:is(.studio,.hero-player)[data-atmosphere=custom] {
+.studio[data-atmosphere=custom] {
   --tone: #a7dfc3;
   --atmosphere: #243d36;
 }
@@ -1272,7 +1289,7 @@ input[type=range] {
   background: repeating-radial-gradient(ellipse at 50% 110%,transparent 0 32px,#a35c2425 33px 34px,transparent 35px 63px),radial-gradient(ellipse at 50% 100%,#4b2b1d,#141414 65%);
 }
 
-.final-cta img {
+.final-cta .final-content > img {
   margin: 0 auto 22px;
   border-radius: 50%;
 }
@@ -1377,12 +1394,6 @@ input[type=range] {
   }
   .hero {
     min-height: 610px;
-  }
-  .hero-art {
-    aspect-ratio: 1.03;
-  }
-  .record {
-    width: 108%;
   }
   .actions {
     gap: 12px;
@@ -1560,15 +1571,10 @@ input[type=range] {
     width: 100%;
     max-width: 460px;
     margin: auto;
-    aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
   }
   .hero-player {
-    position: relative;
-    inset: auto;
     width: 100%;
-    margin-top: -30px;
+    margin-top: -32px;
     padding: 11px;
     gap: 9px;
   }
@@ -1585,15 +1591,6 @@ input[type=range] {
   .hero-player .play-button {
     width: 44px;
     height: 44px;
-  }
-  .record {
-    width: 92%;
-  }
-  .hero-canvas {
-    width: 115%;
-    height: auto;
-    aspect-ratio: 1;
-    inset: -5% auto auto -7.5%;
   }
   .section {
     padding-block: 58px;
@@ -1783,7 +1780,7 @@ input[type=range] {
   inherits: true;
 }
 
-:is(.studio,.hero-player) {
+.studio {
   transition: --tone .5s,--atmosphere .65s;
 }
 
@@ -1840,11 +1837,152 @@ input[type=range] {
 
 /* On narrower screens, keep the entire record visible above the quick mixer. */
 @media (min-width: 601px) and (max-width: 900px) {
-  .hero-art { display: flex; flex-direction: column; aspect-ratio: auto; }
-  .hero-player { position: relative; inset: auto; width: 100%; margin-top: -26px; }
+  .hero-disc { width: 108%; }
+  .hero-player { width: 100%; margin-top: -32px; }
   .hero-transport { gap: 8px; }
   .hero-transport .mini-meter { flex-basis: 50px; }
-  .hero-canvas { height: auto; aspect-ratio: 1; inset: -8% auto auto -16%; }
+}
+
+/* The homepage scrolls through viewport-sized sections. Dense content can
+   scroll within its pane on smaller displays. */
+.landing-scroll {
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: 0;
+  scrollbar-width: none;
+}
+
+.landing-scroll::-webkit-scrollbar { display: none; }
+
+.landing-pane {
+  block-size: 100vh;
+  block-size: 100dvh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a38a6c70 transparent;
+}
+
+.opening-pane {
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+
+.opening-pane > .site-header,
+.opening-pane > .hero,
+.landing-pane.section > .wrap {
+  width: 100%;
+}
+
+.opening-pane > .hero {
+  min-height: 0;
+  overflow: clip visible;
+  padding-block: clamp(16px, 3dvh, 32px) clamp(24px, 4dvh, 48px);
+}
+
+.landing-pane.section {
+  display: grid;
+  align-items: safe center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr);
+  padding-block: clamp(28px, 4.5dvh, 62px);
+}
+
+.landing-pane.listen {
+  padding-block: clamp(22px, 3.7dvh, 54px);
+}
+
+/* Leave room for the persistent player without changing pane sizes when it appears. */
+.landing-pane.section:not(.listen, .final-cta) {
+  padding-block-end: max(84px, 4.5dvh);
+}
+
+.landing-pane.section.final-cta {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  padding-block: 0;
+}
+
+.final-content {
+  padding-block: clamp(40px, 7dvh, 100px);
+}
+
+.landing-scroll .footer {
+  width: 100%;
+  padding-block-end: 86px;
+  padding-block-start: 18px;
+  text-align: start;
+}
+
+@media (min-width: 901px) {
+  .opening-pane .hero-disc {
+    width: min(109%, clamp(280px, 100dvh - 230px, 680px));
+    margin-inline-end: clamp(0px, 2vw, 28px);
+  }
+}
+
+@media (min-width: 821px) {
+  .landing-pane.section:not(.final-cta) h2 {
+    font-size: clamp(38px, min(5vw, 9dvh), 76px);
+  }
+  .landing-pane.listen h2 {
+    font-size: clamp(36px, min(5vw, 6.4dvh), 72px);
+  }
+  .listen .section-intro {
+    margin-bottom: clamp(14px, 2.5dvh, 30px);
+  }
+  .listen .eyebrow { margin-bottom: clamp(10px, 1.6dvh, 20px); }
+  .listen .stage-art { min-height: clamp(195px, 38dvh, 340px); }
+  .listen .mixer { gap: 13px; padding-block: 19px; }
+  .landing-pane.product h2 { font-size: clamp(34px, min(4.6vw, 8.2dvh), 68px); }
+}
+
+@media (min-width: 821px) and (max-height: 820px) {
+  .product-layout { grid-template-columns: 1fr 1.1fr; gap: clamp(20px, 3vw, 45px); }
+  .listen .mixer { gap: 10px; padding: 15px 18px; }
+  .listen .presets { gap: 5px; }
+  .listen .presets button { min-height: 34px; padding: 5px 9px; }
+  .listen .mixer legend { margin-bottom: 7px; }
+  .listen .segmented button { min-height: 34px; }
+  .listen .sliders { grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  .listen .sliders label:nth-of-type(1) { grid-column: 1; grid-row: 1; }
+  .listen .sliders #pitch { grid-column: 1; grid-row: 2; }
+  .listen .sliders label:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+  .listen .sliders #reverb { grid-column: 2; grid-row: 2; }
+  .listen .sliders label:nth-of-type(3) { grid-column: 1; grid-row: 3; }
+  .listen .sliders #bass { grid-column: 1; grid-row: 4; }
+  .listen .sliders label:nth-of-type(4) { grid-column: 2; grid-row: 3; }
+  .listen .sliders #treble { grid-column: 2; grid-row: 4; }
+  .product .intro { margin-block: 16px 18px; }
+  .product .feature-list button { padding-block: 7px; }
+  .product .eyebrow { margin-bottom: 12px; }
+}
+
+@media (min-width: 821px) and (max-height: 650px) {
+  .opening-pane > .site-header { min-height: 64px; }
+  .opening-pane > .hero { padding-block: 10px 16px; }
+  .opening-pane .hero-player { padding: 10px 13px; gap: 7px; }
+  .landing-pane.section { padding-block: 22px; }
+  .landing-pane.section:not(.listen, .final-cta) { padding-block-end: 76px; }
+  .listen .stage-art { min-height: 184px; }
+  .listen .transport { padding-block: 12px; }
+  .listen .mixer { padding-block: 12px; gap: 8px; }
+  .listen .section-intro { margin-bottom: 12px; }
+  .landing-pane.section.listen h2 { font-size: clamp(34px, 6.1dvh, 42px); }
+  .listen .demo-note { margin-top: 9px; font-size: 11px; }
+  .product .intro { margin-block: 12px; font-size: 16px; }
+  .product .feature-list button { padding-block: 6px; gap: 3px; }
+  .final-content { padding-block: 32px; }
+}
+
+@media (min-width: 901px) and (max-height: 650px) {
+  .opening-pane .hero-disc { width: min(109%, clamp(280px, 100dvh - 198px, 680px)); }
+}
+
+@media (max-width: 820px) {
+  .landing-pane.section { padding-block-start: 42px; }
+  .opening-pane > .hero { padding-block: 32px 44px; }
 }
 /* Standalone information pages share the landing site's typography and brand. */
 .info-page {
