@@ -39,11 +39,11 @@ const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'you
 const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
 const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'assets/space-grotesk.woff2'];
 if (store) {
-  delete manifest.host_permissions;
+  manifest.host_permissions = ['https://lrclib.net/*'];
   delete manifest.commands;
-  manifest.version = '1.0.2';
-  manifest.description = 'Shape audio in one Chrome tab with live pitch control, equalizer, reverb and custom presets.';
-  manifest.content_security_policy.extension_pages += " connect-src 'self'; img-src 'self'; font-src 'self';";
+  manifest.version = '1.0.4';
+  manifest.description = 'Transform your browser audio with live pitch shifting, equalizer, reverb, and personalized sound presets.';
+  manifest.content_security_policy.extension_pages += " connect-src 'self' https://lrclib.net; img-src 'self'; font-src 'self';";
 } else {
   const apiUrl = new URL(config.apiBaseUrl);
   const apiPattern = apiUrl.protocol + '//' + apiUrl.hostname + '/*';

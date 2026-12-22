@@ -38,6 +38,51 @@ describe('YouTube metadata', () => {
 });
 
 describe('lyrics clock and playback session', () => {
+  it('keeps detected tracks local until Lyrics opens, including changes while on Listen', () => {
+    const session = new LyricsSession();
+    session.setSource('capture');
+    session.receive('capture', playback);
+    expect(session.canSearch).toBe(false);
+    expect(session.needsLookup).toBe(false);
+    session.receive('capture', { ...playback, videoId: 'bbbbbbbbbbb' });
+    expect(session.needsLookup).toBe(false);
+    expect(session.setVisible(true)).toBe(true);
+    expect(session.needsLookup).toBe(true);
+    expect(session.setVisible(true)).toBe(false);
+  });
+
+  it('retains resolved lyrics across navigation and refreshes only for a new eligible track', () => {
+    const session = new LyricsSession();
+    session.setVisible(true);
+    session.setSource('capture');
+    expect(session.needsLookup).toBe(false);
+    session.receive('capture', playback);
+    expect(session.needsLookup).toBe(true);
+    session.finishLookup(session.invalidateLookup());
+    session.setVisible(false);
+    session.receive('capture', { ...playback, position: 17 });
+    session.setVisible(true);
+    expect(session.needsLookup).toBe(false);
+    session.receive('capture', { ...playback, ad: true });
+    expect(session.needsLookup).toBe(false);
+    session.receive('capture', { ...playback, videoId: 'bbbbbbbbbbb' });
+    expect(session.needsLookup).toBe(true);
+  });
+
+  it('discards a late response after leaving Lyrics and retries interrupted work on return', () => {
+    const session = new LyricsSession();
+    session.setSource('capture');
+    session.receive('capture', playback);
+    session.setVisible(true);
+    const pending = session.invalidateLookup();
+    session.setVisible(false);
+    session.finishLookup(pending);
+    expect(session.acceptsLookup(pending)).toBe(false);
+    expect(session.needsLookup).toBe(false);
+    session.setVisible(true);
+    expect(session.needsLookup).toBe(true);
+  });
+
   it('parses unsorted timestamps, duplicates, fractional seconds, LRC offset and blank breaks', () => {
     expect(parseLrc('\ufeff[ar:Sample]\r\n[00:07.5][00:05.325] First\r\n[00:05.325] Harmony\n[00:09]\n[offset:+1000]'))
       .toEqual([{ time: 4.325, text: 'First\nHarmony' }, { time: 6.5, text: 'First' }, { time: 8, text: '' }]);
@@ -136,6 +181,16 @@ describe('LRCLIB matching', () => {
 });
 
 describe('LRCLIB requests', () => {
+  it('does not send an aborted queued request to LRCLIB', async () => {
+    const http = vi.fn<typeof fetch>();
+    const lookup = new LyricsLookup(http, 'musicmonkey/test');
+    const controller = new AbortController();
+    const pending = lookup.search(song, false, controller.signal);
+    controller.abort();
+    await expect(pending).resolves.toEqual({ kind: 'error' });
+    expect(http).not.toHaveBeenCalled();
+  });
+
   it('identifies the client, deduplicates concurrent searches, and reuses a recent match', async () => {
     const http = vi.fn<typeof fetch>(async () => Response.json([record]));
     const lookup = new LyricsLookup(http, 'MoodShift/test (https://musicmonkey.net/)');
@@ -176,4 +231,13 @@ describe('LRCLIB requests', () => {
     }
     expect(http).not.toHaveBeenCalled();
   });
+});
+
+
+it('collapses identical compilation timestamps while retaining distinct recording versions', () => {
+  const original = { ...record, id: 1, albumName: song.title };
+  const duplicate = { ...record, id: 20, albumName: 'Top 100 Hits' };
+  const alternate = { ...record, id: 3, albumName: 'Alternate release', syncedLyrics: '[00:07] First line\n[00:12] Second line' };
+  expect(matchLyrics([duplicate, alternate, original], song)).toMatchObject({ kind: 'synced',
+    recordings: [{ id: 1 }, { id: 3 }] });
 });

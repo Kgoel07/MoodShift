@@ -2,9 +2,9 @@
 
 musicmonkey applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or click **Stop** to restore normal playback.
 
-## Chrome Web Store 1.0 · offline edition
+## Chrome Web Store 1.0 · local audio and lyrics
 
-Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the offline package. It includes Listen, Effects and Presets. Chords, AI, voice, externally sourced lyrics and remote artwork stay in development. Vocal separation is outside the release.
+Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the Store package. It includes Listen, Effects, Lyrics and Presets. Opening Lyrics starts LRCLIB lookup. New tracks are looked up only while Lyrics stays open. Chords, AI, voice and remote artwork stay in development. Vocal separation is outside the release.
 
 ## Install and build the connected development edition
 
@@ -15,7 +15,7 @@ Use Chrome 116+ on Windows or macOS and Node.js 22.
 3. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose `extension/dist`.
 4. Play authorized music on YouTube, click musicmonkey on that tab, then try **Dreamy**, a Gemini command, **Original / Modified**, and **Stop**.
 
-Use the shared developer cloud build for branch switching. The connected `dist-public` target is excluded from the offline release. [Vercel build and packaging guide](docs/DEPLOY_VERCEL.md)
+Use the shared developer cloud build for branch switching. The connected `dist-public` target is excluded from the Store release. [Vercel build and packaging guide](docs/DEPLOY_VERCEL.md)
 
 ## One mix per track
 
@@ -27,7 +27,7 @@ The mixer uses locally packaged Space Grotesk for headings and DM Sans for contr
 
 - **Listen** starts with live Pitch and Reverb controls, a direct Equalizer shortcut, one-tap moods, Gemini commands, active effects and a playback preview. Choose **Original** to compare the dry capture or **Live mix** to hear the processed sound. Changing a manual effect returns to Live mix automatically. Stop is available in the header.
 - **Effects** organizes EQ and tone, reverb and echo, pitch, and texture controls. The same pitch and reverb controls move between Listen and Effects, retaining their live values. Saving the mix is optional and is only offered in Presets.
-- **Lyrics** includes synchronized lyrics and a **Chords** view for locally estimated chords and instrument diagrams.
+- **Lyrics** includes synchronized lyrics. Developer builds also include a **Chords** view for locally estimated chords and instrument diagrams.
 - **Presets** contains built-in moods and saved configurations. Select a preset to apply it or manage its name, settings and description.
 - The header menu opens **Settings**, with **Stop processing** and Sound Preferences.
 
@@ -49,9 +49,9 @@ Sound Preferences saves notes locally. Enable **Use remembered sound preferences
 
 ## Lyrics and locally estimated chords
 
-**Lyrics** looks up title and artist with LRCLIB and uses available playback clocks to follow the song. You can correct the search, change the Lyric offset, and use page captions when available. Playback and latency compensation account for pause, seeks, player rate, and the active pitch stage. LRCLIB remains part of this release. See the [lyrics copyright considerations](CHROME_STORE_CHECKLIST.md#rights-and-provider-terms).
+Opening **Lyrics** looks up title and artist with LRCLIB and uses available playback clocks to follow the song. You can correct the search, change the Lyric offset, and use page captions when available. Playback and latency compensation account for pause, seeks, player rate, and the active pitch stage. LRCLIB remains part of this release. See the [release checklist](CHROME_STORE_CHECKLIST.md) for provider and release requirements.
 
-Open **Lyrics → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
+In development builds, open **Lyrics → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
 
 musicmonkey supports one Chrome tab at a time. YouTube watch pages have the most complete playback integration. Metadata from YouTube Music, Spotify Web, SoundCloud, and ordinary media pages depends on the site and the browser. Protected playback may limit capture. Spotify audio compatibility is unverified for this release. Standalone apps and system audio are outside the capture scope.
 
@@ -84,7 +84,7 @@ Run these from the repository root. Each command clears only its own output.
 | --- | --- | --- |
 | `npm run build:extension:local` | `extension/dist` | Both branches |
 | `npm run build:extension:cloud` | `extension/dist-cloud` | Both branches |
-| `npm run build:extension:store` | `extension/dist-store` | Offline 1.0 release |
+| `npm run build:extension:store` | `extension/dist-store` | Store 1.0 release |
 | `npm run build:extension:public` | `extension/dist-public` | `chrome-store-release` |
 
 Use the same absolute `dist-cloud` path across branch switches and reload the unpacked extension in Chrome. Set `DEV_API_BASE_URL` for either developer build and `PUBLIC_API_BASE_URL` for the public build. The local build uses the loopback proxy. Legacy `npm run build:extension` runs the local build and `-- --mode production` selects the developer cloud build. [Vercel setup and packaging](docs/DEPLOY_VERCEL.md)

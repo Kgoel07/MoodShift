@@ -42,9 +42,9 @@ export async function checkCommands({ send, evaluate, find, attach, until, url, 
   const click = (view, selector) => evaluate(view, `document.querySelector(${JSON.stringify(selector)}).click()`);
   await until(() => evaluate(panel, "document.querySelector('#track-artist')?.textContent"), s => s === 'Fixture Artist', 'Media Session artist in Now Playing');
   assert.equal(await evaluate(panel, "document.querySelector('#status').textContent"), 'MoodShift generated triad fixture');
+  await click(panel, '#nav-lyrics');
   await until(() => evaluate(panel, "document.querySelector('#lyrics-viewport').textContent"), text => text.includes('Caption from the playing tab.'),
     'Page caption fallback on a non-YouTube player', 60);
-  await click(panel, '#nav-lyrics');
   await click(panel, '#view-tab-chords');
   await until(() => evaluate(panel, `({
     chord: document.querySelector('#chord-current').textContent,

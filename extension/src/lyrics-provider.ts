@@ -15,6 +15,7 @@ function recordingTitle(value: string) {
 function editionRank(album: string): number {
   if (/\b(?:remaster(?:ed)?|deluxe|anniversary|reissue|expanded|compilation|greatest hits|live at)\b/.test(album)) return 2;
   if (/\boriginal (?:recording|release|mix|version)\b/.test(album)) return 0;
+  if (/\b(?:top \d+|billboard|charts?|hits|playlist)\b/.test(album)) return 3;
   return 1;
 }
 
@@ -56,17 +57,26 @@ export function matchLyrics(payload: unknown, song: SongQuery): LyricsResult {
     const albumKey = trackKey(recordAlbum);
     if (/\blive (?:at|in|from)\b/.test(albumKey) && albumKey !== album && !/\blive\b/.test(trackKey(title.base))) continue;
     const score = difference + (editionRank(albumKey) - 1) * 0.8 - (album && album === albumKey ? 4 : 0)
-      - (reliableTiming ? 0.35 : 0) - (guestMatch ? 0.6 : 0) + (artistMatches ? 0 : 0.2);
+      - (!album && albumKey === trackKey(title.base) ? 0.6 : 0) - (reliableTiming ? 0.35 : 0) - (guestMatch ? 0.6 : 0) + (artistMatches ? 0 : 0.2);
     candidates.push({ id, score, title: row.trackName.slice(0, 200), artist: row.artistName.slice(0, 200),
       album: recordAlbum, duration: row.duration, lyrics: reliableTiming ? { kind: 'synced', lines: timed } : { kind: 'plain', text: plain } });
   }
 
   candidates.sort((a, b) => a.score - b.score || b.id - a.id);
-  const best = candidates[0];
+  // LRCLIB frequently duplicates the same timestamp set across compilations.
+  // Keep the highest-ranked representative while preserving distinct timings.
+  const fingerprints = new Set<string>();
+  const distinct = candidates.filter(candidate => {
+    const fingerprint = JSON.stringify([trackKey(candidate.artist), candidate.lyrics]);
+    if (fingerprints.has(fingerprint)) return false;
+    fingerprints.add(fingerprint);
+    return true;
+  });
+  const best = distinct[0];
   if (!best) return { kind: instrumental ? 'instrumental' : 'missing' };
-  if (candidates.length === 1) return best.lyrics;
-  const recordings = candidates.slice(0, 8).map(({ score: _score, ...recording }) => recording);
-  return { ...best.lyrics, recordings, uncertain: candidates[1].score - best.score <= 0.75 };
+  if (distinct.length === 1) return best.lyrics;
+  const recordings = distinct.slice(0, 8).map(({ score: _score, ...recording }) => recording);
+  return { ...best.lyrics, recordings, uncertain: distinct[1].score - best.score <= 0.75 };
 }
 
 interface CacheEntry {
@@ -98,7 +108,7 @@ export class LyricsLookup {
 
   search(song: SongQuery, retry = false, signal?: AbortSignal): Promise<LyricsResult> {
     if (!validSong(song)) return Promise.resolve({ kind: 'invalid' });
-    const key = JSON.stringify(['recording-v3', trackKey(normalizeSongTitle(song.title)), trackKey(song.artist),
+    const key = JSON.stringify(['recording-v4', trackKey(normalizeSongTitle(song.title)), trackKey(song.artist),
       trackKey(song.album ?? ''), Math.round(song.duration * 10)]);
     const requestKey = signal ?? key;
     const pending = this.requests.get(requestKey);

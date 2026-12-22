@@ -69,12 +69,12 @@
           <div id="applied-chips"></div>
           <p id="applied-hint" class="setting-help">Tap an active effect to fine-tune it.</p>
         </section>
-      <!-- online -->
         <button id="playback-preview" type="button" class="preview">
-          <span class="preview-copy"><span id="preview-label">Up next in lyrics</span><strong id="preview-lyric">Lyrics appear as the track plays.</strong></span>
+          <span class="preview-copy"><span id="preview-label">Current lyrics</span><strong id="preview-lyric">Open Lyrics to look up this song on LRCLIB.</strong></span>
+          <!-- online -->
           <span id="preview-chord" hidden><small id="preview-chord-label"></small><strong id="preview-chord-value"></strong></span>
+          <!-- /online -->
         </button>
-      <!-- /online -->
       </section>
 
       <section id="page-shape" class="panel-page" role="tabpanel" aria-labelledby="nav-shape" hidden>
@@ -180,16 +180,17 @@
         </section>
       </section>
 
-      <!-- online -->
       <section id="page-lyrics" class="panel-page" role="tabpanel" aria-labelledby="nav-lyrics" hidden>
+        <!-- online -->
         <div id="lyric-tabs" class="pill-tabs" role="tablist" aria-label="Playback information">
       <button type="button" id="view-tab-words" role="tab" aria-selected="true" aria-controls="view-words" tabindex="0">Lyrics</button>
       <button type="button" id="view-tab-chords" role="tab" aria-selected="false" aria-controls="view-chords" tabindex="-1">Chords</button>
         </div>
         <section id="view-words" role="tabpanel" aria-labelledby="view-tab-words">
+        <!-- /online -->
       <div id="settings-lyrics">
         <section id="lyrics" aria-label="Lyrics">
-          <p class="setting-help">musicmonkey sends the song title and artist to LRCLIB for matching lyrics.</p>
+          <p class="setting-help">While Lyrics is open, musicmonkey sends the song title and artist to LRCLIB to find matching lyrics.</p>
           <p id="lyrics-status" role="status">Select a playing tab with the musicmonkey icon.</p>
           <details id="lyric-versions" hidden>
             <summary>Change version</summary>
@@ -215,6 +216,7 @@
           </details>
         </section>
       </div>
+        <!-- online -->
         </section>
         <section id="view-chords" role="tabpanel" aria-labelledby="view-tab-chords" hidden>
       <section id="chords" aria-label="Locally estimated chords">
@@ -227,8 +229,8 @@
         </div>
       </section>
         </section>
+        <!-- /online -->
       </section>
-      <!-- /online -->
 
       <section id="page-presets" class="panel-page" role="tabpanel" aria-labelledby="nav-presets" hidden>
         <section aria-labelledby="built-in-label">
@@ -269,9 +271,7 @@
     <nav id="primary-nav" role="tablist" aria-label="musicmonkey pages">
       <button type="button" id="nav-listen" role="tab" aria-selected="true" aria-controls="page-listen" tabindex="0">Listen</button>
       <button type="button" id="nav-shape" role="tab" aria-selected="false" aria-controls="page-shape" tabindex="-1">Effects</button>
-      <!-- online -->
       <button type="button" id="nav-lyrics" role="tab" aria-selected="false" aria-controls="page-lyrics" tabindex="-1">Lyrics</button>
-      <!-- /online -->
       <button type="button" id="nav-presets" role="tab" aria-selected="false" aria-controls="page-presets" tabindex="-1">Presets</button>
     </nav>
 

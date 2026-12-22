@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>musicmonkey Store artwork</title>
+<style>
+@font-face{font-family:DM;src:url(/dm-sans.woff2);font-weight:100 1000}
+@font-face{font-family:Space;src:url(/space-grotesk.woff2);font-weight:300 700}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#151515;color:#f6ebda;font-family:DM,sans-serif}
+main{position:relative;width:100vw;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 78% 88%,#583523 0%,#27201c 36%,#161616 70%)}
+.brand{display:flex;align-items:center;gap:14px;font:700 32px Space,sans-serif;letter-spacing:-1.5px}.brand img{width:52px;height:52px;border-radius:14px}
+.copy{position:absolute;left:80px;top:66px;width:660px;z-index:2}.copy h1{font:700 80px/.99 Space,sans-serif;letter-spacing:-4px;margin:125px 0 22px}.copy h1 em{display:block;font-style:normal;color:#ffb45e}.copy p{font-size:27px;line-height:1.4;max-width:575px;margin:0;color:#d2c5b8}
+.panel{position:absolute;right:64px;top:36px;width:440px;height:720px;border-radius:15px;outline:1px solid #564234;box-shadow:0 16px 64px #0806069c;object-fit:contain;background:#171717}
+.wave{position:absolute;left:80px;bottom:84px;width:570px;height:94px;display:flex;align-items:center;gap:6px;opacity:.9}.wave i{flex:1;max-width:5px;border-radius:8px;background:linear-gradient(#f7dfb9,#e99250)}
+.ring{position:absolute;width:1000px;height:1000px;right:-360px;bottom:-640px;border:1px solid #ffb45e19;border-radius:50%;box-shadow:0 0 0 30px #ffb45e0b,0 0 0 64px #ffb45e0b,0 0 0 100px #ffb45e0b,0 0 0 140px #ffb45e0b,0 0 0 180px #ffb45e0b}
+.promo .panel{display:none}.promo .wave{left:auto;right:48px;bottom:60px;width:580px;height:100px}.promo .copy{top:58px;left:78px;width:730px}.promo .copy h1{margin:75px 0 16px;font-size:82px}.promo .copy p{font-size:25px}.promo .brand{font-size:34px}.promo .ring{right:-140px;bottom:-500px}.promo .vinyl{position:absolute;width:595px;height:595px;object-fit:contain;right:-24px;top:-8px;opacity:.73;filter:drop-shadow(0 20px 30px #000)}
+.small .vinyl{width:250px;height:250px;right:-100px;top:60px;opacity:.45}.small .copy{left:25px;top:23px;width:370px}.small .brand{font-size:20px;gap:8px;letter-spacing:-.7px}.small .brand img{width:34px;height:34px;border-radius:7px}.small .copy h1{margin:35px 0 12px;font-size:43px;letter-spacing:-2px}.small .copy p{display:none}.small .wave{width:280px;left:26px;right:auto;bottom:20px;height:43px;gap:3px}.small .wave i{max-width:3px}.small .ring{display:none}
+@media(max-width:700px){.promo .copy h1{font-size:43px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="ring"></div>
+  <div class="copy"><div class="brand"><img src="/icon-128.png" alt="">musicmonkey</div><h1></h1><p></p></div>
+  <div class="wave" aria-hidden="true"></div>
+  <img class="panel" alt="Actual musicmonkey extension panel">
+</main>
+<script>
+const designs={
+  listen:['Same song.','Different feeling.','Shape the sound of your chosen Chrome tab while it plays. Compare Original and Live mix.'],
+  equalizer:['Find your','balance.','Tune bass, mids and highs with detailed EQ and tone controls.'],
+  pitch:['Change','the key.','Raise or lower the pitch by up to six semitones without changing the song’s tempo.'],
+  reverb:['Give sound','more space.','Explore reverb and echo, from a subtle atmosphere to a deeper, more expansive mix.'],
+  presets:['Make it','your own.','Find a built-in mood or save a custom mix for the next song.'],
+  small:['Same song.','Different feeling.',''],
+  marquee:['Same song.','Different feeling.','Live audio effects for the music you love in Chrome.']
+};
+const feature=new URLSearchParams(location.search).get('feature')||'listen';
+const [title,highlight,body]=designs[feature];
+document.querySelector('h1').append(title,Object.assign(document.createElement('em'),{textContent:highlight}));
+document.querySelector('.copy p').textContent=body;
+if(['small','marquee'].includes(feature)){
+  document.querySelector('main').classList.add('promo',feature);
+  document.querySelector('.panel').remove();
+  const vinyl=Object.assign(document.createElement('img'),{src:'/vinyl.webp',alt:''});vinyl.className='vinyl';document.querySelector('main').prepend(vinyl);
+}else document.querySelector('.panel').src=`/release-source/raw/${feature}.png`;
+for(let i=0;i<55;i++){
+  const bar=document.createElement('i');
+  const envelope=Math.exp(-((i-25)**2)/126)*.77+Math.exp(-((i-43)**2)/60)*.21;
+  bar.style.height=`${Math.round((.055+envelope*(.52+.42*Math.abs(Math.sin(i*1.77))))*100)}%`;
+  document.querySelector('.wave').append(bar);
+}
+</script>
+</body>
+</html>

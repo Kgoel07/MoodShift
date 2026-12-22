@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>musicmonkey · Store screenshots</title>
+<style>
+@font-face { font-family: DM; src: url(/dm-sans.woff2); font-weight: 100 1000 }
+@font-face { font-family: Space; src: url(/space-grotesk.woff2); font-weight: 300 700 }
+* { box-sizing: border-box }
+body { margin: 0; background: #141313; color: #fff0d9; font: 27px/1.35 DM,sans-serif }
+main { position: relative; isolation: isolate; overflow: hidden; width: 1280px; height: 800px }
+.brand { position: absolute; top: 46px; left: 64px; display: flex; align-items: center; gap: 13px; font: 700 30px Space; letter-spacing: -1.6px }
+.brand img { width: 52px; border-radius: 14px }
+.copy { position: absolute; left: 66px; top: 151px }
+h1 { font: 700 88px/.99 Space; letter-spacing: -.065em; margin: 0 }
+em { font-style: normal; color: #ffb567 }
+p { color: #e5d7c6; margin: 22px 0 0; max-width: 565px; letter-spacing: -.025em }
+.capture { position: absolute; overflow: hidden; background: #19181a; border-radius: 19px;
+  box-shadow: 0 34px 70px #0806059c, 0 3px 12px #08060550; outline: 1px solid #ffd3a541 }
+.capture img { display: block; width: 100% }
+canvas { position: absolute; inset: 0; z-index: -1 }
+.listen { background: radial-gradient(ellipse at 36% 111%,#a75c34,transparent 53%),linear-gradient(135deg,#131315 28%,#362820) }
+.listen .capture { width: 460px; right: 56px; top: 24px }
+.listen h1 { font-size: 84px }
+.listen .record { position: absolute; width: 710px; left: -8px; top: 436px; transform: rotate(-15deg); filter: drop-shadow(0 -12px 32px #160b0780) }
+.record img { display: block; width: 100% }
+.record span { position: absolute; inset: 32%; display: grid; place-items: center; background: linear-gradient(140deg,#ffce88,#d4743c); border-radius: 50%;
+  font: 700 25px Space; text-transform: uppercase; letter-spacing: .1em; color: #271c16; padding-bottom: 17% }
+.record span::after { content: ''; position: absolute; width: 13px; height: 13px; border-radius: 50%; left: calc(50% - 6px); top: calc(50% - 6px); background: #1e1510 }
+.equalizer { background: radial-gradient(ellipse at 50% 125%,#9a542e,#28211c 56%,#151415 89%) }
+.equalizer .brand { left: auto; right: 62px; top: 55px }
+.equalizer .copy { top: 52px; left: 76px }
+.equalizer h1 { font-size: 72px }
+.equalizer p { margin-top: 12px; max-width: 920px; font-size: 26px }
+.equalizer .capture { width: 1040px; height: 534px; top: 213px; left: 120px; border-radius: 15px }
+.equalizer .capture img { width: 110%; margin-left: -4.5%; margin-top: -134px }
+.pitch { background: radial-gradient(ellipse at 49% 88%,#6b3427 0%,#281c19 45%,#151415 75%) }
+.pitch .brand { left: 50%; transform: translateX(-50%); top: 40px }
+.pitch .copy { inset: 128px 0 auto; text-align: center }
+.pitch h1 { font-size: 108px }
+.pitch p { max-width: none; margin: 13px 0 }
+.pitch .capture { width: 668px; height: 439px; top: 317px; left: 306px; border-radius: 24px }
+.pitch .capture img { margin-top: -235px }
+.reverb { background: radial-gradient(ellipse at 81% 68%,#874428,#39241d 33%,#131315 72%) }
+.reverb .brand { left: 608px; top: 81px }
+.reverb .copy { left: 612px; top: 206px }
+.reverb h1 { font-size: 95px }
+.reverb p { max-width: 490px }
+.reverb .capture { width: 448px; left: 76px; top: 33px }
+.presets { background: radial-gradient(ellipse at 33% 92%,#694330,transparent 54%),linear-gradient(120deg,#151416,#26201c) }
+.presets .copy { top: 142px }
+.presets h1 { font-size: 85px }
+.presets p { max-width: 620px }
+.presets .capture { width: 458px; right: 55px; top: 25px }
+.sleeve { position:absolute; width: 267px; height: 267px; box-shadow: 6px 14px 40px #0d0909a6; overflow: hidden; border: 1px solid #ffffff33 }
+.sleeve b { position: absolute; top: 16px; left: 19px; font: 700 35px/.96 Space; letter-spacing: -.065em }
+.sleeve::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #fff1 0, transparent 1px 4px); mix-blend-mode: overlay }
+.dream { left: 67px; top: 472px; transform: rotate(-11deg); background: radial-gradient(circle at 44% 90%,#ffcea0 0%,#df8d7b 23%,#9d6b88 38%,#493852 68%,#2f2436) }
+.dream::after { content: ''; position: absolute; inset: 33% 24% 15%; border-radius: 50%; background: linear-gradient(#fff0c7,#e49174); box-shadow: 0 0 55px #ffc18a90 }
+.water { left: 265px; top: 448px; transform: rotate(-1deg); background: repeating-radial-gradient(ellipse at 45% 168%,#142629 0,#377376 15px,#94b3a2 17px,#203c40 21px); }
+.water::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#142425 3%,transparent 77%) }
+.water b { z-index: 1 }
+.bass { left: 466px; top: 477px; transform: rotate(10deg); background: repeating-radial-gradient(circle at 78% 86%,#2b1914 0 7px,#d06b37 8px 10px,#f4ae67 11px 17px) }
+.bass b { color: #251711; background: #f8bb73; inset: 0 0 auto; padding: 15px 20px 21px }
+</style>
+</head>
+<body>
+<main>
+  <canvas width="1280" height="800" aria-hidden="true"></canvas>
+  <div class="brand"><img src="/icon-128.png" alt="">musicmonkey</div>
+  <div class="copy"><h1></h1><p></p></div>
+  <div class="capture"><img alt="Captured musicmonkey controls"></div>
+</main>
+<script>
+const designs = {
+  listen: ['Same song.<br><em>Different feeling.</em>', 'Shape your tab’s sound in real time. Switch between the original and your live mix.'],
+  equalizer: ['Feel every <em>frequency.</em>', 'Dial in the bass, mids and highs with the interactive equalizer.'],
+  pitch: ['Find your <em>key.</em>', 'Shift up or down by up to six semitones without changing the tempo.'],
+  reverb: ['Get lost in<br><em>the sound.</em>', 'Stretch out the reverb and blend in a little echo.'],
+  presets: ['Your music.<br><em>Your mood.</em>', 'Start with a built-in mood. Save your own mix for the next song.']
+};
+const feature = new URLSearchParams(location.search).get('feature') || 'listen';
+const main = document.querySelector('main');
+main.className = feature;
+document.querySelector('h1').innerHTML = designs[feature][0];
+document.querySelector('p').textContent = designs[feature][1];
+document.querySelector('.capture img').src = '/release-source/raw/' + feature + '.png';
+const ctx = document.querySelector('canvas').getContext('2d');
+if (feature === 'listen') {
+  main.insertAdjacentHTML('afterbegin','<div class="record"><img src="/vinyl.webp" alt=""><span>Amber Drift</span></div>');
+}
+if (feature === 'presets') {
+  main.insertAdjacentHTML('beforeend','<div class="sleeve dream"><b>Dreamy</b></div><div class="sleeve water"><b>Underwater</b></div><div class="sleeve bass"><b>Bass Boost</b></div>');
+}
+if (feature === 'equalizer') {
+  for (let x=0; x<1280; x+=11) {
+    const height = 28 + 180 * Math.pow(Math.cos(x/87),2) * (.35 + .65 * Math.abs(Math.sin(x/21)));
+    ctx.fillStyle = '#ffbd754a';
+    ctx.beginPath();
+    ctx.roundRect(x,490-height/2,4,height,2);
+    ctx.fill();
+  }
+}
+if (feature === 'pitch') {
+  for (let i=0; i<62; i++) {
+    ctx.beginPath();
+    for (let x=0; x<=1280; x+=2) {
+      const y = 500 + (i-30)*3.1 + Math.sin(x/118 + i*.033)*127 + Math.sin(x/61 + i*.014)*42;
+      ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle = 'rgba(255,' + (139+i*1.5) + ',104,' + (.16+.54*i/61) + ')';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+}
+if (feature === 'reverb') {
+  for (let i=0; i<76; i++) {
+    ctx.beginPath();
+    ctx.ellipse(1004+i*3.7,678+i*1.1,38+i*9,13+i*3.42,-.26,0,Math.PI*2);
+    ctx.strokeStyle = 'rgba(255,183,106,' + (.12 + .47*Math.pow(Math.cos(i/9),4)) + ')';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+  }
+}
+</script>
+</body>
+</html>

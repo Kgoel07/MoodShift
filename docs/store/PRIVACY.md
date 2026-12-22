@@ -1,6 +1,6 @@
 # musicmonkey privacy policy
 
-This policy covers the offline Chrome Web Store edition of musicmonkey, version 1.0.2. The developer is Kgoel07. Other development builds may offer online services and are outside the scope of this policy.
+This policy covers the Chrome Web Store edition of musicmonkey, version 1.0.4. The developer is Kgoel07. Other development builds may offer online services and are outside the scope of this policy.
 
 ## What happens when you select a tab
 
@@ -16,6 +16,10 @@ Saved mixes, EQ presets and interface choices are stored in your Chrome profile.
 
 ## Sharing and contact
 
-This edition runs without a musicmonkey account or backend. It does not send your audio, browsing activity or preferences to the developer or third parties. It includes no analytics, advertising or data sales. musicmonkey uses data only for the user-facing features described above and follows the Chrome Web Store User Data Policy, including its Limited Use requirements.
+This edition runs without a musicmonkey account or backend. When you open Lyrics, musicmonkey looks for a matching recording. It repeats the lookup as songs change while Lyrics stays open. A recent match can be reused from the session cache. For a network lookup, musicmonkey sends the song title and artist, including any corrections you submit, to LRCLIB over HTTPS. LRCLIB receives your IP address and the extension’s name and version. The request omits cookies. LRCLIB controls its own retention of requests.
+
+Leaving Lyrics stops new lookups and cancels pending searches. A request already sent may have reached LRCLIB. A synchronized line already loaded for the same song can continue to appear on Listen. If you close the panel from Lyrics, it reopens on Listen.
+
+Lyrics, recent queries and corrections may be held temporarily in Chrome session storage. Recording choices and timing preferences are stored locally. A recording choice may include a local track identifier derived from site and media metadata. Audio samples, tab addresses and saved mixes are excluded from lyrics requests. The extension includes no analytics, advertising or data sales. musicmonkey uses data only for the features described here and follows the Chrome Web Store User Data Policy, including its Limited Use requirements.
 
 For support or privacy questions, visit the [musicmonkey support page](https://musicmonkey.net/support/). The public policy is available at [musicmonkey.net/privacy](https://musicmonkey.net/privacy/).

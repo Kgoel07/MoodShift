@@ -4,7 +4,7 @@ import { activeLyric, playbackKey, trackKey, validSong, youtubePlaybackPort, typ
 import type { CaptureSession } from './shared/types';
 import type { AudioTiming } from './shared/tuning';
 import { installMediaSessionBridge } from './media-session-bridge';
-import { calibratedLyricsPosition, PlaybackTimeline } from './playout-timing';
+import { calibratedLyricsPosition, captionRecordingOffset, recordingTiming, PlaybackTimeline } from './playout-timing';
 import { clampLyricsCorrection } from './shared/display-settings';
 import { observeDisplay, setDisplay } from './display-client';
 import { canUseCaptions, currentCaptions } from './player-captions';
@@ -13,7 +13,7 @@ const correctionKey = 'lyricsCorrections';
 type Correction = { title: string; artist: string };
 const now = () => performance.timeOrigin + performance.now();
 
-export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlayback | null, sourcePlayback: PlayerPlayback | null, nextLine?: LyricLine) => void) {
+export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlayback | null, sourcePlayback: PlayerPlayback | null, currentLine?: string) => void) {
   const form = root.querySelector<HTMLFormElement>('#lyrics-search')!;
   const options = root.querySelector<HTMLDetailsElement>('#lyric-options')!;
   const title = root.querySelector<HTMLInputElement>('#lyrics-title')!;
@@ -43,12 +43,13 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   let active = -1;
   let timing: AudioTiming | undefined;
   let captionFallback: string | undefined;
+  let captionOffset: number | undefined;
   let activeLookup: string | undefined;
 
   function refreshControls(): void {
     form.hidden = session.playback === null;
     options.hidden = form.hidden;
-    search.disabled = !session.playback?.song.duration || Date.now() < allowSearchAt;
+    search.disabled = !session.canSearch || Date.now() < allowSearchAt;
   }
 
   function clearLyrics(): void {
@@ -59,8 +60,9 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   }
 
   function clearLyricContent(): void {
-    if (captionFallback) requestCaptions(false);
+    if (captionFallback || lines.length) requestCaptions(false);
     captionFallback = undefined;
+    captionOffset = undefined;
     active = -1;
     lines = [];
     lineElements = [];
@@ -98,20 +100,29 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
     }
     const automatic = timing?.playoutSeconds ?? 0;
     const basePosition = timeline.position(playback, now(), automatic);
-    const aligned = { ...playback, position: calibratedLyricsPosition(playback, basePosition, correction) };
-    const nextLine = aligned.ad || aligned.position < 0 ? undefined : lines.find(line => line.text && line.time > aligned.position);
-    onPlayback(aligned, playback, nextLine);
+    const recording = recordingTiming(playback);
+    if (!recording && lines.length && playback.captions?.length && captionOffset === undefined) {
+      captionOffset = captionRecordingOffset(lines, playback.captions);
+      if (captionOffset !== undefined && status.textContent === 'Synchronized lyrics') status.textContent = 'Synchronized lyrics · Aligned to player captions';
+    }
+    const position = calibratedLyricsPosition(playback, basePosition, correction, recording?.offset ?? captionOffset);
+    const aligned = { ...playback, position };
+    const outsideRecording = recording && position >= recording.duration;
+    const index = aligned.ad || position < 0 || outsideRecording ? -1 : activeLyric(lines, aligned, 0);
+    const captionPosition = basePosition - correction * playback.rate;
+    const caption = captionFallback && !aligned.ad && captionPosition >= 0
+      ? currentCaptions(playback.captions ?? [], captionPosition) : undefined;
+    onPlayback(playback, playback, lines[index]?.text || caption);
     if (captionFallback) {
-      const caption = currentCaptions(playback.captions ?? [], aligned.position);
+      const captionText = caption ?? '';
       const available = !!playback.captions?.length;
       const captionStatus = available ? 'Page captions' : captionFallback;
       if (status.textContent !== captionStatus) status.textContent = captionStatus;
       viewport.setAttribute('aria-label', 'Page captions');
-      if (viewport.textContent !== caption) viewport.textContent = caption;
-      viewport.hidden = !caption;
+      if (viewport.textContent !== captionText) viewport.textContent = captionText;
+      viewport.hidden = !captionText;
     }
     if (!lines.length) return;
-    const index = activeLyric(lines, aligned, 0);
     if (index === active) return;
     lineElements[active]?.removeAttribute('aria-current');
     active = index;
@@ -123,7 +134,8 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
     clearLyricContent();
     switch (result.kind) {
       case 'synced':
-        status.textContent = 'Synchronized lyrics';
+        const recording = session.playback && recordingTiming(session.playback);
+        status.textContent = recording ? 'Synchronized lyrics · Matched to video intro' : 'Synchronized lyrics';
         lines = result.lines;
         lineElements = lines.map(({ text }) => {
           const line = document.createElement('p');
@@ -134,6 +146,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
         viewport.replaceChildren(...lineElements);
         viewport.hidden = false;
         follow.disabled = false;
+        if (!recording) requestCaptions(true);
         highlight();
         break;
       case 'plain': {
@@ -203,10 +216,13 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   }
 
   async function find(revision: number, retry: boolean): Promise<void> {
-    if (!session.acceptsLookup(revision)) return;
+    if (!session.canSearch || !session.acceptsLookup(revision)) return;
     cancelLookup();
-    const { album, duration } = session.playback!.song;
-    const query = { title: title.value.trim(), artist: artist.value.trim(), duration, album: edited ? undefined : album };
+    const playback = session.playback!;
+    const { album, duration } = playback.song;
+    const recording = recordingTiming({ ...playback, song: { ...playback.song, title: title.value.trim(), artist: artist.value.trim() } });
+    const query = { title: title.value.trim(), artist: artist.value.trim(), duration: recording?.duration ?? duration,
+      album: edited ? undefined : album };
     if (!validSong(query)) {
       show({ kind: 'invalid' });
       return;
@@ -224,6 +240,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
         const saved = await chrome.storage.local.get(key).then(values => values[key]).catch(() => undefined);
         if (session.acceptsLookup(revision)) showRecordings(result.recordings, saved, key, result.uncertain === true);
       } else show(result);
+      if (result.kind !== 'error' && result.kind !== 'limited') session.finishLookup(revision);
     } catch {
       if (session.acceptsLookup(revision)) show({ kind: 'error' });
     } finally {
@@ -266,6 +283,12 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
       status.textContent = update.ad ? 'Lyrics will resume after the ad.' : 'Lyrics will appear when the track starts.';
       return;
     }
+    scheduleLookup();
+  }
+
+  function scheduleLookup(): void {
+    if (!session.needsLookup || editing) return;
+    const track = playbackKey(session.playback)!;
     status.textContent = 'Finding lyrics…';
     const revision = session.invalidateLookup();
     searchTimer = setTimeout(async () => {
@@ -347,7 +370,7 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
   form.addEventListener('submit', event => {
     event.preventDefault();
     const playback = session.playback;
-    if (!playback || search.disabled) return;
+    if (!playback || !session.canSearch || search.disabled || activeLookup) return;
     clearTimeout(searchTimer);
     const revision = session.invalidateLookup();
     editing = false;
@@ -396,7 +419,18 @@ export function mountLyrics(root: HTMLElement, onPlayback: (playback: PlayerPlay
     if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) pauseFollow();
   });
 
+  function setVisible(open: boolean): void {
+    if (!session.setVisible(open)) return;
+    refreshControls();
+    if (open) scheduleLookup();
+    else {
+      clearTimeout(searchTimer);
+      cancelLookup();
+    }
+  }
+  window.addEventListener('pagehide', () => setVisible(false));
   return {
+    setVisible,
     setTiming(next?: AudioTiming): void {
       if (timing?.playoutSeconds === next?.playoutSeconds) return;
       timing = next;

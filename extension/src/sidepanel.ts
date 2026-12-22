@@ -20,8 +20,8 @@ import { CommandFeedbackError, runNaturalCommand } from './natural-command';
 
 
 const nowPlaying = mountNowPlaying();
-const playback = globalThis.MOODSHIFT_OFFLINE ? undefined : mountPlaybackInfo();
-const navigation = mountPanelTabs(globalThis.MOODSHIFT_OFFLINE ? undefined : playback?.chords.setPreview);
+const playback = mountPlaybackInfo();
+const navigation = mountPanelTabs(playback.lyrics.setVisible, globalThis.MOODSHIFT_OFFLINE ? undefined : playback.chords?.setPreview);
 
 function mountPlaybackInfo() {
   const preview = document.querySelector<HTMLButtonElement>('#playback-preview')!;
@@ -30,18 +30,18 @@ function mountPlaybackInfo() {
   const previewChord = document.querySelector<HTMLElement>('#preview-chord')!;
   const previewChordValue = document.querySelector('#preview-chord-value')!;
   const previewChordLabel = document.querySelector('#preview-chord-label')!;
-  const chords = mountChords(document.querySelector<HTMLElement>('#chords')!, (chord, upcoming) => {
+  const chords = globalThis.MOODSHIFT_OFFLINE ? undefined : mountChords(document.querySelector<HTMLElement>('#chords')!, (chord, upcoming) => {
     previewChord.hidden = !chord;
     previewChordValue.textContent = chord ?? '';
     previewChordLabel.textContent = upcoming ? 'At next line' : 'Current estimate';
   });
-  const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
+  const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, currentLine) => {
     nowPlaying.setPlayback(playback);
-    chords.setPlayback(sourcePlayback, nextLine?.time);
-    previewLyric.textContent = nextLine?.text ?? (playback ? 'No upcoming timed lyric.' : 'Lyrics appear as the track plays.');
-    previewLabel.textContent = nextLine ? 'Up next in lyrics' : 'Lyrics & chords';
+    if (!globalThis.MOODSHIFT_OFFLINE) chords?.setPlayback(sourcePlayback);
+    previewLyric.textContent = currentLine || 'Open Lyrics to look up this song on LRCLIB.';
+    previewLabel.textContent = 'Current lyrics';
   });
-  preview.addEventListener('click', () => navigation.openLyrics?.(previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
+  preview.addEventListener('click', () => navigation.openLyrics(false));
   return { chords, lyrics };
 }
 
@@ -343,12 +343,12 @@ function render(next: CaptureStatus): void {
   connectMeter();
   tuning.accept(next);
   nowPlaying.setStatus(next);
-  if (!globalThis.MOODSHIFT_OFFLINE && playback) {
-    if (mediaChanged) playback.chords.setCapture(undefined);
-    playback.chords.setCapture(nextId);
-    playback.lyrics.setSource(next.phase === 'capturing' ? next.session : undefined);
-    playback.lyrics.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
+  if (!globalThis.MOODSHIFT_OFFLINE) {
+    if (mediaChanged) playback.chords?.setCapture(undefined);
+    playback.chords?.setCapture(nextId);
   }
+  playback.lyrics.setSource(next.phase === 'capturing' ? next.session : undefined);
+  playback.lyrics.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
   updateApply();
   stopButton.disabled = next.phase !== 'capturing' || stopping;
   stopLiveButton.disabled = stopButton.disabled;
@@ -524,7 +524,7 @@ const meterUpdates = new BroadcastChannel(meterChannel);
 meterUpdates.addEventListener('message', (event: MessageEvent<MeterUpdate>) => {
   if (status.phase === 'capturing' && status.session.id === event.data.sessionId) {
     status.features = event.data.features;
-    if (!globalThis.MOODSHIFT_OFFLINE) playback?.lyrics.setTiming(event.data.audioTiming);
+    playback.lyrics.setTiming(event.data.audioTiming);
     renderMeter(event.data.features);
   }
 });

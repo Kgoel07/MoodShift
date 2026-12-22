@@ -1,4 +1,4 @@
-import { checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
+import { checkLyricsPrivacy, checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
 import { checkPanelScroll, checkRedesign } from './redesign-browser.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -19,8 +19,9 @@ let extensionPath = resolve(publicBuild ? 'extension/dist-public' : cloudBuild ?
 const reverb = process.env.MOODSHIFT_REVERB_TEST ? await prepareReverb() : undefined;
 const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
-const recording = process.env.MOODSHIFT_RECORDING_TEST === '1' ? recordingFixture() : undefined;
+const recording = process.env.MOODSHIFT_RECORDING_TEST === '1';
 const store = process.argv.includes('--store');
+const lyricPlayer = store || recording ? recordingFixture() : undefined;
 if (store) extensionPath = resolve('extension/dist-store');
 const pitchOnly = process.argv.includes('--pitch-only');
 const pitchModule = pitchOnly ? await readFile(resolve(extensionPath, 'pitch-processor.mjs')) : null;
@@ -30,7 +31,7 @@ const fixture = createServer((req, res) => {
     res.end(pitchModule);
     return;
   }
-  if (recording && recording(req, res)) return;
+  if (lyricPlayer?.(req, res)) return;
   if (commands && commands(req, res)) return;
   if (tuning && req.url === '/tuning') {
     res.setHeader('Content-Type', 'text/html');
@@ -223,19 +224,38 @@ async function checkExtension() {
     const view = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Store panel')).targetId);
     const query = expression => evaluate(view, expression);
     await until(() => query("document.querySelector('#stop-live')?.disabled"), disabled => disabled === false, 'Live controls');
+    await checkLyricsPrivacy({ query, evaluate, source, until, wait });
     if (process.env.MOODSHIFT_UI_TEST) await checkPanelScroll({ send, evaluate, panel: view });
-    assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#lyrics').length"), 0);
-    assert.deepEqual(await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.textContent)"), ['Listen', 'Effects', 'Presets']);
+    assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#chords,#lyric-tabs').length"), 0);
+    assert.deepEqual(await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.textContent)"), ['Listen', 'Effects', 'Lyrics', 'Presets']);
     await query("document.querySelector('#nav-listen').focus()");
     await query("document.querySelector('#nav-listen').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}))");
     assert.equal(await query("document.activeElement.id"), 'nav-presets');
-    assert.equal(await query("document.querySelectorAll('#nav-lyrics,#page-lyrics,#playback-preview,#chords').length"), 0);
-    for (const name of ['shape', 'presets', 'listen']) {
+    assert.equal(await query("document.querySelectorAll('#nav-lyrics,#page-lyrics,#playback-preview,#lyrics').length"), 4);
+    assert.equal(await query("document.querySelector('#preview-label').textContent"), 'Current lyrics');
+    assert.equal(await query("document.querySelector('#playback-preview').click(); document.querySelector('#page-lyrics').hidden"), false);
+    for (const name of ['shape', 'lyrics', 'presets', 'listen']) {
       assert.equal(await query(`document.querySelector('#nav-${name}').click(); document.querySelector('#page-${name}').hidden`), false);
+    }
+    if (process.env.MUSICMONKEY_STORE_CAPTURE_DIR) {
+      const { captureListingPanels } = await import('../chrome-store-release/assets/source/capture-panels.mjs');
+      await captureListingPanels({ send, query, view, wait, until, source, evaluate, attach, find, origin,
+        status: async () => (await evaluate(sw, read)).status });
     }
     await query("document.querySelector('#presets [data-audio-preset=Underwater]').click()");
     await until(async () => (await evaluate(sw, read)).status.effects.lowpassHz, value => value === 1000, 'Store mood');
     assert.equal(await query("chrome.storage.local.get('moodshiftInstallationId').then(row => Object.keys(row).length)"), 0);
+    if (process.env.MUSICMONKEY_STORE_RESTART_TEST) {
+      await query("document.querySelector('#presets [data-audio-preset=Dreamy]').click()");
+      await until(async () => (await evaluate(sw, read)).status.effects.reverbMix, value => value === 0.33, 'Restart mood');
+      await query("document.querySelector('[data-mode=original]').click()");
+      await until(async () => (await evaluate(sw, read)).status.monitor, monitor => monitor === 'original', 'Restart monitor');
+      await query("document.querySelector('#nav-presets').click(); const field = document.querySelector('#saved-preset-name'); field.value = 'Restart preset'; field.dispatchEvent(new Event('input'))");
+      await until(() => query("!document.querySelector('#saved-preset-save').disabled"), Boolean, 'Restart save enabled');
+      await query("document.querySelector('#saved-preset-save').click()");
+      await until(() => query("[...document.querySelector('#saved-preset-list').options].some(o => o.text === 'Restart preset')"), Boolean, 'Saved Store preset');
+      await query("document.querySelector('#nav-listen').click()");
+    }
   } else if (capture.status.features) {
     assert.ok(capture.status.features.rms > 0.03, 'local tone reached the real analyser');
     const panel = await find(t => t.url === origin + '/sidepanel.html', 'side panel');
@@ -483,6 +503,45 @@ async function checkExtension() {
   await until(async () => (await evaluate(sw, 'chrome.tabCapture.getCapturedTabs()'))
     .find(tab => tab.tabId === current.session.tabId)?.status, state => state === 'stopped', 'Tab capture released');
   console.log('Local tone, DSP controls, tab switching and Stop checks passed.');
+  if (store && process.env.MUSICMONKEY_STORE_RELOAD_TEST) {
+    await send('Extensions.triggerAction', { id, targetId });
+    const beforeReload = await until(async () => (await evaluate(sw, read)).status,
+      state => state.phase === 'capturing', 'Capture before extension reload');
+    const managerTarget = await send('Target.createTarget', { url: 'chrome://extensions/' });
+    const manager = await attach(managerTarget.targetId);
+    const developerToggle = `document.querySelector('extensions-manager')?.shadowRoot?.querySelector('extensions-toolbar')?.shadowRoot?.querySelector('#devMode')`;
+    await until(() => evaluate(manager, `Boolean(${developerToggle})`), Boolean, 'Developer mode toggle');
+    await evaluate(manager, `if (!${developerToggle}.checked) ${developerToggle}.click()`);
+    await until(() => evaluate(manager, `${developerToggle}.checked`), Boolean, 'Developer mode enabled for unpacked reload');
+    const reloadButton = `document.querySelector('extensions-manager')?.shadowRoot?.querySelector('extensions-item-list')?.shadowRoot?.querySelector('extensions-item#${id}')?.shadowRoot?.querySelector('#dev-reload-button')`;
+    await until(() => evaluate(manager, `Boolean(${reloadButton})`), Boolean, 'Extensions page Reload button');
+    await evaluate(manager, `${reloadButton}.click()`);
+    await until(async () => (await send('Target.getTargets')).targetInfos.some(t => t.targetId === worker.targetId),
+      present => !present, 'Previous service worker terminated');
+    const card = `document.querySelector('extensions-manager')?.shadowRoot?.querySelector('extensions-item-list')?.shadowRoot?.querySelector('extensions-item#${id}')?.data`;
+    const details = () => evaluate(manager, `(() => { const data = ${card}; return data && { state: data.state, disableReasons: data.disableReasons, manifestErrors: data.manifestErrors?.map(e => e.message), runtimeErrors: data.runtimeErrors?.map(e => e.message) }; })()`);
+    const reloadedCard = await until(details, value => value?.state === 'ENABLED', 'Reloaded extension enabled');
+    console.log('Extensions page reports reload state:', reloadedCard.state);
+    await send('Target.closeTarget', { targetId: managerTarget.targetId });
+    const freshUrl = url + '/?reload';
+    const freshTab = await send('Target.createTarget', { url: freshUrl, forTab: true });
+    const freshSource = await attach((await find(t => t.type === 'page' && t.url === freshUrl, 'Reloaded fixture tab')).targetId);
+    await until(() => evaluate(freshSource, "Boolean(document.querySelector('button'))"), Boolean, 'Reloaded tone player');
+    await evaluate(freshSource, "document.querySelector('button').click(); tone.resume()");
+    await until(() => send('Extensions.triggerAction', { id, targetId: freshTab.targetId }).then(() => true, () => false),
+      Boolean, 'Toolbar action registered after extension reload', 40);
+    const reloadedWorker = await find(t => t.type === 'service_worker' && t.url.startsWith(origin), 'Reloaded worker');
+    sw = await attach(reloadedWorker.targetId);
+    const reloaded = await until(() => evaluate(sw, read).catch(() => undefined),
+      reply => reply?.status?.phase === 'capturing' && reply.status.features?.rms > 0.03, 'Capture after reload');
+    assert.notEqual(reloaded.status.session.id, beforeReload.session.id);
+    assert.equal(reloaded.status.effects.bassDb, 0);
+    const reloadedPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Reloaded panel')).targetId);
+    await until(() => evaluate(reloadedPanel, "Boolean(document.querySelector('#stop') && !document.querySelector('#stop').disabled)"), Boolean, 'Reloaded Stop');
+    await evaluate(reloadedPanel, "document.querySelector('#stop').click()");
+    await until(async () => (await evaluate(sw, read)).status.phase, phase => phase === 'ready', 'Reloaded capture stopped');
+    console.log('Extensions page Reload, new capture and Stop passed.');
+  }
   if (commands) await checkCommands({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   if (recording) await checkRecordings({ send, evaluate, find, attach, until, url, origin, id, sw, read });
   const tuningSnapshot = tuning ? await checkTuning({ send, evaluate, find, attach, until, url, origin, id, sw, read }) : undefined;
@@ -518,8 +577,8 @@ async function checkExtension() {
     })`);
     const synced = state => state.title === songTitle && state.artist === songArtist
       && /Synchronized lyrics|Showing the closest match/.test(state.status) && state.count > 2;
+    await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words')?.click()");
     await until(readLyrics, synced, 'LRCLIB synchronized result for YouTube duration ' + media.duration, 56);
-    await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words').click()");
     assert.equal(await evaluate(lyricsPanel, "document.querySelector('#page-lyrics').contains(document.querySelector('#lyrics-viewport'))"), true);
     const highlighted = () => evaluate(lyricsPanel,
       "Array.from(document.querySelector('#lyrics-viewport').children).findIndex(line => line.hasAttribute('aria-current'))");
@@ -545,13 +604,15 @@ async function checkExtension() {
       present => !present, 'Lyrics panel closed');
     await send('Extensions.triggerAction', { id, targetId: songTab });
     lyricsPanel = await lyricsView();
+    await until(() => evaluate(lyricsPanel, "Boolean(document.querySelector('#nav-lyrics'))"), Boolean, 'Lyrics navigation ready');
+    await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click()");
     await until(readLyrics, synced, 'Lyrics restored after panel reopen');
     assert.equal((await evaluate(sw, read)).status.session.id, capture.session.id);
     assert.equal(await highlighted(), secondLine);
     console.log('Live LRCLIB synchronized lyrics, title/artist, pause, seek, playback rate, offset and panel reopen passed.');
 
     if (process.env.MOODSHIFT_LYRICS_VERSIONS_TEST === '1') {
-      await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words').click(); document.querySelector('#lyric-versions').open = true");
+      await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click(); document.querySelector('#view-tab-words')?.click(); document.querySelector('#lyric-versions').open = true");
       const alternative = await until(() => evaluate(lyricsPanel, `Array.from(document.querySelectorAll('#lyric-version-list button')).find(
         button => button.getAttribute('aria-pressed') === 'false' && button.textContent.includes('Synchronized'))?.dataset.id`),
       Boolean, 'Another synchronized LRCLIB recording');
@@ -569,6 +630,8 @@ async function checkExtension() {
         present => !present, 'Close recording selection panel');
       await send('Extensions.triggerAction', { id, targetId: songTab });
       lyricsPanel = await lyricsView();
+      await until(() => evaluate(lyricsPanel, "Boolean(document.querySelector('#nav-lyrics'))"), Boolean, 'Lyrics navigation ready');
+      await evaluate(lyricsPanel, "document.querySelector('#nav-lyrics').click()");
       await until(() => evaluate(lyricsPanel, "document.querySelector('#lyric-version-list [aria-pressed=true]')?.dataset.id"),
         selected => selected === alternative, 'Chosen recording persisted after panel reopen');
       console.log('A real alternate LRCLIB recording synchronized and remained selected after panel reopen.');
@@ -744,8 +807,8 @@ async function checkExtension() {
     await evaluate(restartedSource, "document.querySelector('button').click(); tone.resume()");
     await send('Extensions.triggerAction', { id, targetId: restarted.targetId });
     const restartedPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'restarted side panel')).targetId);
-    const readStatus = () => evaluate(restartedPanel, "chrome.runtime.sendMessage({target:'worker',type:'GET_STATUS'})");
-    await until(readStatus, reply => reply.status.phase === 'capturing', 'Restarted capture');
+    const readStatus = () => evaluate(restartedPanel, "chrome.runtime?.sendMessage({target:'worker',type:'GET_STATUS'})");
+    await until(readStatus, reply => reply?.status?.phase === 'capturing', 'Restarted capture');
     assert.equal(await evaluate(restartedPanel, "document.querySelector('#nav-shape').getAttribute('aria-selected')"), 'true');
     if (process.env.MOODSHIFT_MEMORY_TEST) {
       const list = () => evaluate(restartedPanel, "Array.from(document.querySelectorAll('#memory-local-list li span'), row => row.textContent)");

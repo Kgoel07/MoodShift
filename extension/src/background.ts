@@ -7,10 +7,10 @@ import { platformFor, videoKey } from './shared/track';
 import { changeTuning, readTuning, tuningKey } from './shared/tuning';
 import { controlState, loadControlPresets, loadDisplay } from './control-state';
 import { applyControls, changeDisplay, isDisplayControl, parseControlActions } from './shared/controls';
-import { storeDisplay } from './shared/display-settings';
+import { clampLyricsCorrection, storeDisplay } from './shared/display-settings';
 import { effectKeys } from './shared/effects';
 
-if (!globalThis.MOODSHIFT_OFFLINE) installLyricsLookup();
+installLyricsLookup();
 
 const offscreenUrl = chrome.runtime.getURL('offscreen.html');
 let creating: Promise<void> | undefined;
@@ -335,9 +335,19 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
         statusChanged();
         return { ok: true, status: current.phase === 'capturing' ? current : { ...current, tuning: await storedTuning() } };
       }
-      if (!globalThis.MOODSHIFT_OFFLINE && message.type === 'SET_DISPLAY') {
+      if (message.type === 'SET_DISPLAY') {
         const previous = await loadDisplay();
-        const patch = storeDisplay(changeDisplay(previous, message.action), previous);
+        let next = previous;
+        if (globalThis.MOODSHIFT_OFFLINE) {
+          const action = message.action;
+          if (action?.operation !== 'set') throw new Error('Unknown display option.');
+          if (action.control === 'lyrics.offset' && typeof action.value === 'number' && Number.isFinite(action.value)) {
+            next = { ...previous, lyricsOffset: clampLyricsCorrection(action.value) };
+          } else if (action.control === 'lyrics.follow' && typeof action.value === 'boolean') {
+            next = { ...previous, lyricsFollow: action.value };
+          } else throw new Error('Unknown display option.');
+        } else next = changeDisplay(previous, message.action);
+        const patch = storeDisplay(next, previous);
         if (Object.keys(patch).length) await chrome.storage.local.set(patch);
         return { ok: true, status: await status() };
       }

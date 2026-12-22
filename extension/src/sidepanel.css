@@ -132,6 +132,7 @@ select:hover:not(:disabled) { border-color: #8b704c; }
 /* online */
 #memory-form .saved-preset-actions { margin: 0; }
 #memory-local-list { margin: 8px 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
+/* /online */
 #lyrics-viewport { scrollbar-width: thin; }
 #lyrics-status, #lyrics-offset-help { color: var(--muted); font-size: 11px; margin-top: 4px; }
 #lyrics-viewport {
@@ -163,6 +164,7 @@ select:hover:not(:disabled) { border-color: #8b704c; }
 .lyrics-options input[type="number"] { width: 4.4em; }
 .lyrics-options input[type="checkbox"] { accent-color: var(--accent); }
 #lyrics-submit { margin-top: 6px; font-size: 12px; }
+/* online */
 #chords-status { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
 #chords-retry { margin-bottom: 8px; }
 #chords-content { margin-bottom: 8px; font-size: 12px; }
@@ -328,14 +330,17 @@ footer { margin-top: 14px; }
 .applied-chip span, .applied-chip small { color: var(--muted); }
 .applied-chip strong { font-weight: 550; }
 .applied-chip small { font-size: 10px; }
+.app-shell #lyrics { padding: 0; margin: 0; background: none; }
 /* online */
-.app-shell :is(#lyrics, #chords) { padding: 0; margin: 0; background: none; }
-:is(#lyrics, #chords) > summary { display: none; }
+.app-shell #chords { padding: 0; margin: 0; background: none; }
+#chords > summary { display: none; }
+/* /online */
 .preview { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; text-align: start; min-height: 56px; border-radius: var(--radius); background: var(--surface); }
-.preview-copy, #preview-chord { min-width: 0; display: grid; line-height: 1.3; }
-.preview-copy span, #preview-chord small { font-size: 11px; color: var(--muted); }
+.preview-copy { min-width: 0; display: grid; line-height: 1.3; }
+.preview-copy span { font-size: 11px; color: var(--muted); }
 .preview-copy strong { font-size: 13px; overflow-wrap: anywhere; }
-#preview-chord { flex-shrink: 0; text-align: right; color: var(--accent); font-size: 13px; }
+/* online */
+#preview-chord { min-width: 0; display: grid; line-height: 1.3; flex-shrink: 0; text-align: right; color: var(--accent); font-size: 13px; }
 /* /online */
 
 .pill-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -357,10 +362,8 @@ footer { margin-top: 14px; }
 .effect-content .advanced-eq summary { font-weight: 550; color: var(--muted); }
 .effect-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0; }
 .effect-actions button { border-radius: 11px; min-height: 38px; font-size: 12px; }
-/* online */
 .app-shell #lyrics-viewport { max-height: min(48vh, 365px); padding: 8px 10px; font-size: 15px; line-height: 1.6; }
 .app-shell #lyrics-viewport p { padding-block: 5px; }
-/* /online */
 #page-presets #saved-presets { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px; }
 .app-shell .saved-preset-actions button { min-height: 35px; border-radius: 9px; }
 #settings-dialog { width: min(92vw, 400px); max-height: 85vh; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }

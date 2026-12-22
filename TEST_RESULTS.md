@@ -1,3 +1,24 @@
+## musicmonkey 1.0.4 · Lyrics privacy and final Store package · 2026-12-22
+
+- **Build and package passed.** Dependency install and audit (zero reported vulnerabilities), typecheck, 145 tests in 18 files, local/cloud/Store builds and the 19-file ZIP passed. The [candidate](chrome-store-release/musicmonkey-1.0.4.zip) has SHA-256 `0cc6bb626426fde0573629cc8627c60b0a064436289583286e71d9fd06c8fbeb`.
+- **Chrome 159 fixtures passed.** The extracted package kept Listen free of lyric lookups, canceled stale work, followed visible track changes and retained synchronized previews. Verified capture, source switch, pause/seek, Stop, reload, offline preset restart, pitch, EQ and reverb. Local and cloud command tests used mocked inference. Loopback health and the local responsive landing demo passed.
+- **External checks.** Live LRCLIB ranking, seeks, alternate selection and cache reuse passed using a synthesized timing source after a fixture readiness fix. Public pages returned HTTP 200, but home and privacy still advertised Chords and omitted LRCLIB.
+- **Pending.** Owner deployment and declarations, real Store lifecycle, physical devices, macOS, subjective listening and long CPU/memory tests. See the [1.0.4 report](chrome-store-release/testing/production-test-report.md). Earlier entries below describe historical builds.
+
+## Lyric recording alignment and Espresso video regression
+
+- **PASS (live provider metadata)** - LRCLIB returned two 201-second recordings reusing studio timestamps for the official Espresso video (`eVli-tstM5E`). Comparing matching timestamps against [video timing metadata](https://www.lyricdown.com/lrc/sabrina-carpenter-espresso-official-video-17705913) yielded consistent offsets near 13.8 seconds. The revised live lookup requests the 175-second recording, selects the original single, and aligns the first timestamp from 8.63 to 22.43 seconds (reference 22.42). Distinct alternatives remain available and identical compilation timings are collapsed. No song lyrics were persisted in the repository.
+- **PASS (fixture)** - Chrome 159 compiled Store panel requested the correct studio duration, kept the video intro blank, showed the active line in Listen and Lyrics after the shift, followed seeks, and cleared the outro and ads. Unit regression coverage includes independent playback-rate compensation, other video IDs, and consistent versus ambiguous player-caption anchors.
+- **PASS** - Dependency install (zero vulnerabilities), typecheck, all 141 unit tests, development, connected and Store builds, 19-entry package checks and proxy health HTTP 200. The real Chrome Store capture and DSP regression passed, including navigation, panel scrolling, pause/seek/reset, source switching and Stop. The developer Chrome fixture also passed command feedback, metadata, captions, chord analysis and fake-device voice capture.
+- **NOT RUN** - Subjective listening to the actual commercial music video and Store publication. The corrected timing is based on the live provider response and independent video timestamp metadata. The updated package remains local.
+
+## musicmonkey 1.0.3 · Lyrics restoration
+
+- **PASS** — Offline dependency install, TypeScript, all 138 Vitest tests, development, connected production and Store builds. Dependency audit reported zero vulnerabilities. The 19-entry package passed the LRCLIB-only permission, CSP and file checks. Loopback proxy health returned HTTP 200 with AI disabled.
+- **PASS (fixture)** — Chrome 159 Store capture and DSP smoke with real generated audio, track reset, pause, seek, stale edits, tab switching and Stop. All four pages fit at five panel sizes and preserve individual scroll positions. The development fixture also passed command failures, unsupported responses, fake-device voice capture, settings reopening, cross-player metadata, page captions and local chord analysis.
+- **PASS (fixture)** — The compiled Store UI with simulated lyric lookup and playback showed the same current lyric in Listen and the highlighted Lyrics line. It followed forward and backward seeks, cleared during blank intervals and ads, and had no Lyrics/Chords switch. Panel widths of 320, 375 and 512 px passed navigation and scrolling checks.
+- **NOT RUN** — Live external LRCLIB requests, physical macOS or mobile hardware, subjective listening, long-session checks and Store publication. The initial sandboxed browser attempts timed out before Chrome connected; the real Chrome integration subsequently passed outside that sandbox. Website policy changes are local pending deployment.
+
 ## musicmonkey 1.0.2 · Offline release
 
 - **Passed** on Node 22. Clean install, TypeScript, 138 tests in 18 suites, local, connected developer and Store builds, dependency audit with zero reported vulnerabilities. All 19 ZIP files matched the Store output. Repeated packaging produced the same SHA-256.
@@ -221,3 +242,12 @@ See [CHROME_STORE_CHECKLIST.md](CHROME_STORE_CHECKLIST.md) before submission.
 - New user-provided logo and icon sizes 16, 32, 48 and 128, extension name, landing icon, Store listing artwork and privacy copy verified. The 19-file offline candidate contains the musicmonkey 1.0.1 manifest and new icons. Existing API headers and storage identifiers remain compatible.
 - npm install (offline cache), development, production and offline builds, package audit, TypeScript, all 138 Vitest tests, and local proxy health (HTTP 200) passed.
 - Chrome 159 Store and command fixture suites passed, including capture, effects, tab switching, settings, track reset, local chords, mocked Gemini and simulated microphone. Live provider calls, macOS and subjective listening were not run.
+
+## musicmonkey 1.0.3 release preparation | 2026-12-22
+
+- `npm install`, development, cloud production and Store builds, typecheck, 141 unit tests (18 files), npm advisory audit (zero reported), and deterministic Store package validation passed. The reproduced ZIP matches the existing 1.0.3 candidate exactly.
+- Windows Chrome 159 fixture tests passed for Store capture, track resets, stale effects, viewport scrolling, tab switching, Stop, stereo pitch sweep, EQ response, reverb presets, panel reopen and offline preset restart. Separate development commands/microphone (fake device and mocked Gemini) and cloud capture/routing fixture runs passed. Browser startup and two initial restart harness ordering errors were resolved on retry.
+- The exact extracted 1.0.3 ZIP passed unpacked installation and Chrome's Extensions page Reload, fresh capture and Stop. Initial Reload disabled the temporary unpacked extension until Developer mode was enabled in the clean test profile.
+- Five genuine Store screenshots and two promo tiles generated; local desktop/tablet/mobile landing checks, demo playback and local privacy/support/install/license routes passed.
+- Loopback and configured Vercel proxy health passed. Live LRCLIB ranking, recording selection, seek timing and reopen persistence passed with a generated timing source. Public landing, privacy, support and install returned HTTPS 200, but the public homepage and privacy still mentioned Chords and the policy did not identify 1.0.3. Live Gemini inference was not run.
+- Subjective listening, extended CPU/memory and hardware, macOS and Store distribution acceptance remain pending. See the detailed [production report](chrome-store-release/testing/production-test-report.md) and [submission walkthrough](chrome-store-release/submission-checklist.md).

@@ -26,3 +26,5 @@ Copy-Item node_modules/signalsmith-stretch/SignalsmithStretch.mjs landing/pitch-
 The original and processed paths share one media element, master gain and audio destination. Slowed + Reverb uses the browser's pitch-preserving 0.85× media speed in the demo. The release supports that speed change on supported YouTube playback.
 
 The public information pages are served at `/privacy/`, `/support/`, `/install/`, and `/licenses/`. Installation instructions are available on the website until the Store listing is available.
+
+Before publication, replace the single `PUBLISHER_EMAIL` in `support/index.html` and uncomment its paragraph. All website contact links use this support page. Check the address in the developer dashboard separately. Review the developer identity and Limited Use statement in `privacy/index.html`. After publication, replace the preview instructions at `install/index.html` with the official Chrome Web Store listing link. All installation CTAs already lead to `/install/`; update their preview wording after launch. Verify the canonical and social sharing URLs against the final custom domain.

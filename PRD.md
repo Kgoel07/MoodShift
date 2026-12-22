@@ -4,7 +4,7 @@
 
 ## Version 1.0 scope
 
-The first Store edition is offline. The [release checklist](CHROME_STORE_CHECKLIST.md) defines its scope. Chords, online commands, voice and lyrics below apply only to development builds. Only saved presets persist for later reuse of a mix. Live effects return to neutral on detected media changes.
+The first Store edition processes audio locally and uses LRCLIB for lyrics. The [release checklist](CHROME_STORE_CHECKLIST.md) defines its scope. Chords, online commands and voice below apply only to development builds. Only saved presets persist for later reuse of a mix. Live effects return to neutral on detected media changes.
 
 ## User flow
 
@@ -16,10 +16,11 @@ Open a playing tab, click the musicmonkey toolbar action, and continue hearing i
 - Preserve the existing bounded control ranges in the shared effect, EQ, reverb and pitch definitions. Start the base effects neutral and retain the user’s stored tuning preferences. Smooth transitions and use one output route.
 - Pitch shifting is stereo using packaged Signalsmith Stretch. The Original/Modified monitor crossfades the raw source with the complete processed output. Slowed + Reverb can request a temporary change to supported YouTube player speed.
 
+- Fetch lyrics by song title and artist from LRCLIB when the user opens Lyrics and as songs change while it stays open. Cancel pending searches on exit. Reopening the side panel from Lyrics starts on Listen. Keep matched-recording, synchronized display, local timing correction and caption fallback functionality. Preserve playback timing against pitch and device delay. Show the currently active line on Listen.
+
 ## Development features only
 
 - Locally estimate major/minor chords from the capture while Chords is visible. Label estimates, provide recent history and diagrams, account for output latency, and clear stale estimates on source changes, ads and detected seeks.
-- Fetch lyrics by song title and artist from LRCLIB. Keep matched-recording, synchronized display, local timing correction and caption fallback functionality. Preserve playback timing against pitch and device delay.
 
 ## Commands and privacy
 

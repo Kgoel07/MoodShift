@@ -38,13 +38,13 @@ assert.equal(manifest.action.default_popup, undefined);
 assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'tabCapture', 'offscreen', 'sidePanel', 'storage']);
 assert.equal(manifest.content_scripts, undefined);
 if (store) {
-  assert.equal(manifest.host_permissions, undefined);
+  assert.deepEqual(manifest.host_permissions, ['https://lrclib.net/*']);
   assert.equal(manifest.commands, undefined);
   assert.equal(manifest.content_security_policy.extension_pages,
-    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self';");
+    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://lrclib.net; img-src 'self'; font-src 'self';");
   const panel = entries['sidepanel.html'].toString();
-  assert.deepEqual([...panel.matchAll(/id="nav-([a-z]+)"/g)].map(match => match[1]), ['listen', 'shape', 'presets']);
-  assert.doesNotMatch(panel, /id="(?:interpret|personalization|voice-command|playback-preview)"/);
+  assert.deepEqual([...panel.matchAll(/id="nav-([a-z]+)"/g)].map(match => match[1]), ['listen', 'shape', 'lyrics', 'presets']);
+  assert.doesNotMatch(panel, /id="(?:interpret|personalization|voice-command|lyric-tabs|view-tab-chords|view-chords|chords)"/);
 } else {
   assert.deepEqual(manifest.host_permissions, [publicUrl + '/*', 'https://lrclib.net/*']);
   assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'self' " + publicUrl));
@@ -54,7 +54,11 @@ const retired = /(?:https?:\/\/)?(?:127\.0\.0\.1|localhost)|widget\.songle|stem-
 for (const [name, bytes] of Object.entries(entries)) {
   if (!/\.(js|mjs|html|css|json)$/.test(name) || name === 'pitch-processor.mjs') continue;
   if (store) {
-    assert.doesNotMatch(bytes.toString(), /https:\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|lrclib|Gemini|chord|lyric|APPLY_CONTROLS|OPEN_VOICE|#interpret|api\/interpret/i, name);
+    const source = bytes.toString();
+    assert.doesNotMatch(source, /XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|Gemini|moodshift-live-chords|APPLY_CONTROLS|OPEN_VOICE|#interpret|api\/interpret/i, name);
+    const allowedUrls = new Set(['https://lrclib.net/api/search', 'https://lrclib.net/*', 'https://lrclib.net', 'https://musicmonkey.net/', 'https://schema.org/MusicRecording']);
+    for (const url of source.match(/https:\/\/[^\s;"'`)]+/g) ?? []) assert.ok(allowedUrls.has(url), `Unexpected URL in ${name}: ${url}`);
+    if (name !== 'background.js') assert.doesNotMatch(source, /\bfetch\s*[.(]/, name);
   }
   assert.ok(!retired.test(bytes.toString()) && !bytes.includes(new URL(developer).origin), `Unexpected private or development content in ${name}.`);
 }

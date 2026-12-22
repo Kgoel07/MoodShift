@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { captionTrack, canUseCaptions, currentCaptions, nearbyCaptions } from '../extension/src/player-captions';
 import { readSongPlayback } from '../extension/src/player-metadata';
-import { playoutDelay, calibratedLyricsPosition, PlaybackTimeline } from '../extension/src/playout-timing';
+import { playoutDelay, calibratedLyricsPosition, captionRecordingOffset, recordingTiming, PlaybackTimeline } from '../extension/src/playout-timing';
 import { restoreLyricsCorrection } from '../extension/src/shared/display-settings';
 import { LyricsSession } from '../extension/src/lyrics-session';
 import { LyricsLookup, matchLyrics } from '../extension/src/lyrics-provider';
@@ -145,4 +145,32 @@ it('applies the same calibration with and without processing latency and migrate
   expect(restoreLyricsCorrection(undefined, -0.7)).toBe(0.5);
   expect(restoreLyricsCorrection(0, -0.7)).toBe(0);
   expect(calibratedLyricsPosition({ ...playback, rate: 2 }, 76, 0.5)).toBeCloseTo(77.4);
+});
+
+
+it('aligns the longer Espresso music video to the studio recording without applying its intro to other uploads', () => {
+  const video = { videoId: 'eVli-tstM5E', song: { title: 'Espresso', artist: 'Sabrina Carpenter', duration: 201 },
+    position: 22.43, rate: 1, paused: false };
+  const timing = recordingTiming(video)!;
+  expect(timing).toEqual({ duration: 175, offset: 13.8 });
+  expect(calibratedLyricsPosition(video, 22.43, 0, timing.offset)).toBeCloseTo(8.63);
+  expect(calibratedLyricsPosition({ ...video, rate: 1.5 }, 22.43, 0, timing.offset)).toBeCloseTo(8.63);
+  expect(calibratedLyricsPosition(video, 10, 0, timing.offset)).toBeLessThan(0);
+  expect(recordingTiming({ ...video, videoId: '51zjlMhdSTE', song: { ...video.song, duration: 175 } })).toBeUndefined();
+  expect(recordingTiming({ ...video, song: { ...video.song, title: 'Something else' } })).toBeUndefined();
+});
+
+it('uses consistent unique player-caption anchors and ignores ambiguous or contradictory timing', () => {
+  const lines = [
+    { time: 5, text: 'A song starts right here' },
+    { time: 15, text: 'The second verse begins now' },
+    { time: 25, text: 'The light fades into dawn' },
+    { time: 35, text: 'The same repeated chorus line' },
+    { time: 45, text: 'The same repeated chorus line' },
+  ];
+  const captions = lines.slice(0, 3).map(line => ({ time: line.time + 14, end: line.time + 16, text: line.text }));
+  expect(captionRecordingOffset(lines, captions)).toBe(14);
+  expect(captionRecordingOffset(lines, captions.slice(0, 2))).toBeUndefined();
+  expect(captionRecordingOffset(lines, [...captions.slice(0, 2), { ...captions[2], time: 43 }])).toBeUndefined();
+  expect(captionRecordingOffset(lines, [{ time: 49, end: 51, text: lines[3].text }])).toBeUndefined();
 });
