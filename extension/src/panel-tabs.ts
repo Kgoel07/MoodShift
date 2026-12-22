@@ -32,7 +32,7 @@ function tabs(root: HTMLElement, change: (id: string) => void, beforeChange?: (i
   return { select };
 }
 
-export function mountPanelTabs(onView: (listen: boolean) => void) {
+export function mountPanelTabs(onView?: (listen: boolean) => void) {
   const scroll = document.querySelector<HTMLElement>('.page-scroll')!;
   const scrollPositions = new Map<string, number>();
   let page = 'page-listen';
@@ -53,7 +53,7 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
     placeHeroControls(id === 'page-shape');
     if (changed) scroll.scrollTop = scrollPositions.get(id) ?? 0;
     localStorage.setItem(pageKey, id);
-    onView(id === 'page-listen');
+    onView?.(id === 'page-listen');
   }, id => {
     if (id !== page) scrollPositions.set(page, scroll.scrollTop);
   });
@@ -62,27 +62,12 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
     effect = id;
     localStorage.setItem(effectKey, id);
   });
-  const lyrics = globalThis.MOODSHIFT_OFFLINE ? undefined : tabs(document.querySelector('#lyric-tabs')!, id => {
-    scroll.scrollTop = 0;
-  });
-
   const dialog = document.querySelector<HTMLDialogElement>('#settings-dialog')!;
   document.querySelector('#open-settings')!.addEventListener('click', () => dialog.showModal());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   document.querySelector('#stop')!.addEventListener('click', () => dialog.close());
   shape.select(localStorage.getItem(effectKey) ?? 'shape-tone');
   primary.select(localStorage.getItem(pageKey) ?? 'page-listen');
-  let previous: { lyricsOpen: boolean; chordsOpen: boolean } | undefined;
-  if (!globalThis.MOODSHIFT_OFFLINE) observeDisplay(settings => {
-    const destination = previous && (
-      settings.chordsOpen !== previous.chordsOpen ? (settings.chordsOpen ? 'view-chords' : 'view-words')
-        : settings.lyricsOpen !== previous.lyricsOpen ? (settings.lyricsOpen ? 'view-words' : 'view-chords') : undefined);
-    previous = settings;
-    if (destination) {
-      primary.select('page-lyrics');
-      lyrics?.select(destination);
-    }
-  });
   function openEffect(name: string, target?: string) {
       primary.select('page-shape');
       shape.select('shape-' + name);
@@ -97,11 +82,27 @@ export function mountPanelTabs(onView: (listen: boolean) => void) {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-effect]')) {
     button.addEventListener('click', () => openEffect(button.dataset.openEffect!));
   }
-  return {
-    openEffect,
-    openLyrics(showChords: boolean) {
+  return globalThis.MOODSHIFT_OFFLINE ? { openEffect } : { openEffect, openLyrics: mountLyricsTabs(primary, scroll) };
+}
+
+function mountLyricsTabs(primary: ReturnType<typeof tabs>, scroll: HTMLElement) {
+  const lyrics = tabs(document.querySelector('#lyric-tabs')!, () => {
+    scroll.scrollTop = 0;
+  });
+
+  let previous: { lyricsOpen: boolean; chordsOpen: boolean } | undefined;
+  observeDisplay(settings => {
+    const destination = previous && (
+      settings.chordsOpen !== previous.chordsOpen ? (settings.chordsOpen ? 'view-chords' : 'view-words')
+        : settings.lyricsOpen !== previous.lyricsOpen ? (settings.lyricsOpen ? 'view-words' : 'view-chords') : undefined);
+    previous = settings;
+    if (destination) {
       primary.select('page-lyrics');
-      lyrics?.select(showChords ? 'view-chords' : 'view-words', true);
-    },
+      lyrics.select(destination);
+    }
+  });
+  return (showChords: boolean) => {
+    primary.select('page-lyrics');
+    lyrics.select(showChords ? 'view-chords' : 'view-words', true);
   };
 }

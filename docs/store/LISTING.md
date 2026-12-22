@@ -1,26 +1,25 @@
-# musicmonkey · Store submission draft
+# musicmonkey · Chrome Web Store 1.0.2
 
 ## Listing
 
 **Name** — musicmonkey
 
-**Summary** — Shape audio in one Chrome tab with live pitch control, equalizer, reverb, custom presets and local chord estimates.
+**Summary** — Shape audio in one Chrome tab with live pitch control, equalizer, reverb and custom presets.
 
 **Suggested category** — Tools, or the closest audio category available in the dashboard. Use English, free pricing and private distribution for the first test.
 
 ### Description
 
-Change the sound of one playing Chrome tab. Lower the key to sing along, bring out a bass line or give a track more space. Compare the original and the live mix as you listen.
+Add a little spice to your music in Chrome. Lower the key to sing along, bring out a bass line or give a track more space. Compare the original and the live mix as you listen.
 
 - Shift pitch by up to six semitones in either direction.
 - Adjust six EQ bands or open the detailed equalizer for finer control.
 - Try reverb, echo, filters and distortion.
 - Save your own mixes or choose a built-in mood.
-- Follow estimated chords with guitar and piano diagrams.
 
 Start playback, click the musicmonkey toolbar icon and adjust the controls in the side panel. Processing continues when you close the panel. Click Stop to return to the normal tab audio.
 
-The mix resets when musicmonkey detects a new track, video or ad. Detection depends on the player. Chords are estimates and complex recordings can be difficult to identify. Pitch processing adds a short delay. Protected audio, browser pages and some embedded players may not work.
+The mix resets when musicmonkey detects a new track, video or ad. Detection depends on the player. Pitch processing adds a short delay. Protected audio, browser pages and some embedded players may not work.
 
 Audio processing runs on your device. No musicmonkey account, API key or companion application is required.
 
@@ -29,7 +28,7 @@ Audio processing runs on your device. No musicmonkey account, API key or compani
 - [Privacy policy](https://musicmonkey.net/privacy/)
 - [Support](https://musicmonkey.net/support/)
 - [128 px icon](../../extension/assets/icon-128.png) and [440 × 280 promotional tile](assets/promo.png)
-- 1280 × 800 screenshots in order of upload: [Listen](assets/listen.png), [Equalizer](assets/shape.png), [Chords](assets/chords.png), [Presets](assets/presets.png). These show the packaged UI with sample playback data. Confirm that the final version matches and that the publisher owns the brand assets.
+- 1280 × 800 screenshots in order of upload: [Listen](assets/listen.png), [Equalizer](assets/shape.png), [Presets](assets/presets.png). These show the packaged UI with sample playback data. Confirm that the final version matches and that the publisher owns the brand assets.
 
 ## Privacy practices
 
@@ -54,5 +53,5 @@ Use Chrome 116 or newer. No login, credentials, backend setup or payment is need
 
 1. Start audio on an ordinary HTTPS page with playable, unprotected media. Pin musicmonkey and click its toolbar icon while that tab is selected.
 2. On Listen, choose Underwater. Compare Original and Live mix. Move Pitch to +2, then reset it. On Effects, open the detailed EQ editor.
-3. On Presets, save and recall a mix. Chords displays estimates when the input has sustained musical tones.
+3. On Presets, save and recall a mix.
 4. Close and reopen the panel while the track continues. Move to another track on a supported player and check the reset. Click Stop and verify direct playback resumes.

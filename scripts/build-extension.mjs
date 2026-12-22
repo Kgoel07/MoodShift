@@ -41,8 +41,8 @@ const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'asset
 if (store) {
   delete manifest.host_permissions;
   delete manifest.commands;
-  manifest.version = '1.0.1';
-  manifest.description = 'Shape audio in one Chrome tab with live pitch control, equalizer, reverb, custom presets and local chord estimates.';
+  manifest.version = '1.0.2';
+  manifest.description = 'Shape audio in one Chrome tab with live pitch control, equalizer, reverb and custom presets.';
   manifest.content_security_policy.extension_pages += " connect-src 'self'; img-src 'self'; font-src 'self';";
 } else {
   const apiUrl = new URL(config.apiBaseUrl);
@@ -54,6 +54,17 @@ if (store) {
 
 await mkdir(resolve(outdir, 'assets'), { recursive: true });
 await build({
+  // The command registry constructs descriptors at import time. Drop the entire
+  // module when all online consumers have been compiled out.
+  plugins: store ? [{
+    name: 'store-tree-shaking',
+    setup(builder) {
+      builder.onResolve({ filter: /\/(controls|display-settings|unsupported-command)(\.js)?$/ }, args => ({
+        path: resolve(args.resolveDir, args.path.replace(/\.js$/, '') + '.ts'),
+        sideEffects: false,
+      }));
+    },
+  }] : [],
   entryPoints: entries.filter(name => !store || name !== 'voice')
     .map(name => `extension/src/${name}.ts`),
   outdir,
@@ -75,14 +86,11 @@ await Promise.all([
   writeFile(resolve(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n'),
   ...pages.filter(name => !store || !name.startsWith('voice.')).map(async name => {
     const source = new URL(`src/${name}`, dir);
-    if (!store || name !== 'sidepanel.html') return copyFile(source, resolve(outdir, name));
-    const html = (await readFile(source, 'utf8'))
+    if (!store || !['sidepanel.html', 'sidepanel.css'].includes(name)) return copyFile(source, resolve(outdir, name));
+    const content = (await readFile(source, 'utf8'))
       .replace(/<!-- online -->[\s\S]*?<!-- \/online -->/g, '')
-      .replace('aria-labelledby="view-tab-chords" hidden', 'aria-label="Chords"')
-      .replace('>Lyrics</button>', '>Chords</button>')
-      .replace('Up next in lyrics', 'Chords')
-      .replace('Lyrics appear as the track plays.', 'View guitar and piano diagrams');
-    return writeFile(resolve(outdir, name), html);
+      .replace(/\/\* online \*\/[\s\S]*?\/\* \/online \*\//g, '');
+    return writeFile(resolve(outdir, name), content);
   }),
 ]);
 if (!store && config.mode !== 'development') console.log(`musicmonkey ${target} API: ${config.apiBaseUrl}`);

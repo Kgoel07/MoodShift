@@ -69,10 +69,12 @@
           <div id="applied-chips"></div>
           <p id="applied-hint" class="setting-help">Tap an active effect to fine-tune it.</p>
         </section>
+      <!-- online -->
         <button id="playback-preview" type="button" class="preview">
           <span class="preview-copy"><span id="preview-label">Up next in lyrics</span><strong id="preview-lyric">Lyrics appear as the track plays.</strong></span>
           <span id="preview-chord" hidden><small id="preview-chord-label"></small><strong id="preview-chord-value"></strong></span>
         </button>
+      <!-- /online -->
       </section>
 
       <section id="page-shape" class="panel-page" role="tabpanel" aria-labelledby="nav-shape" hidden>
@@ -178,8 +180,8 @@
         </section>
       </section>
 
+      <!-- online -->
       <section id="page-lyrics" class="panel-page" role="tabpanel" aria-labelledby="nav-lyrics" hidden>
-        <!-- online -->
         <div id="lyric-tabs" class="pill-tabs" role="tablist" aria-label="Playback information">
       <button type="button" id="view-tab-words" role="tab" aria-selected="true" aria-controls="view-words" tabindex="0">Lyrics</button>
       <button type="button" id="view-tab-chords" role="tab" aria-selected="false" aria-controls="view-chords" tabindex="-1">Chords</button>
@@ -214,7 +216,6 @@
         </section>
       </div>
         </section>
-        <!-- /online -->
         <section id="view-chords" role="tabpanel" aria-labelledby="view-tab-chords" hidden>
       <section id="chords" aria-label="Locally estimated chords">
         <p id="chords-status" role="status">Local chord estimates appear after you select a playing tab.</p>
@@ -227,6 +228,7 @@
       </section>
         </section>
       </section>
+      <!-- /online -->
 
       <section id="page-presets" class="panel-page" role="tabpanel" aria-labelledby="nav-presets" hidden>
         <section aria-labelledby="built-in-label">
@@ -267,7 +269,9 @@
     <nav id="primary-nav" role="tablist" aria-label="musicmonkey pages">
       <button type="button" id="nav-listen" role="tab" aria-selected="true" aria-controls="page-listen" tabindex="0">Listen</button>
       <button type="button" id="nav-shape" role="tab" aria-selected="false" aria-controls="page-shape" tabindex="-1">Effects</button>
+      <!-- online -->
       <button type="button" id="nav-lyrics" role="tab" aria-selected="false" aria-controls="page-lyrics" tabindex="-1">Lyrics</button>
+      <!-- /online -->
       <button type="button" id="nav-presets" role="tab" aria-selected="false" aria-controls="page-presets" tabindex="-1">Presets</button>
     </nav>
 

@@ -225,8 +225,12 @@ async function checkExtension() {
     await until(() => query("document.querySelector('#stop-live')?.disabled"), disabled => disabled === false, 'Live controls');
     if (process.env.MOODSHIFT_UI_TEST) await checkPanelScroll({ send, evaluate, panel: view });
     assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#lyrics').length"), 0);
-    assert.equal(await query("document.querySelector('#nav-lyrics').textContent"), 'Chords');
-    for (const name of ['shape', 'lyrics', 'presets', 'listen']) {
+    assert.deepEqual(await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.textContent)"), ['Listen', 'Effects', 'Presets']);
+    await query("document.querySelector('#nav-listen').focus()");
+    await query("document.querySelector('#nav-listen').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}))");
+    assert.equal(await query("document.activeElement.id"), 'nav-presets');
+    assert.equal(await query("document.querySelectorAll('#nav-lyrics,#page-lyrics,#playback-preview,#chords').length"), 0);
+    for (const name of ['shape', 'presets', 'listen']) {
       assert.equal(await query(`document.querySelector('#nav-${name}').click(); document.querySelector('#page-${name}').hidden`), false);
     }
     await query("document.querySelector('#presets [data-audio-preset=Underwater]').click()");

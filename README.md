@@ -4,7 +4,7 @@ musicmonkey applies live audio effects to the Chrome tab you select. Click its t
 
 ## Chrome Web Store 1.0 · offline edition
 
-Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the offline package. It includes Listen, Effects, Chords and Presets. AI, voice, externally sourced lyrics and remote artwork stay in development. Vocal separation is outside the release.
+Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the offline package. It includes Listen, Effects and Presets. Chords, AI, voice, externally sourced lyrics and remote artwork stay in development. Vocal separation is outside the release.
 
 ## Install and build the connected development edition
 

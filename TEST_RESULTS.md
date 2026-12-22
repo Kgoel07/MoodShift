@@ -1,3 +1,10 @@
+## musicmonkey 1.0.2 · Offline release
+
+- **Passed** on Node 22. Clean install, TypeScript, 138 tests in 18 suites, local, connected developer and Store builds, dependency audit with zero reported vulnerabilities. All 19 ZIP files matched the Store output. Repeated packaging produced the same SHA-256.
+- **Passed** in standalone Chromium with generated audio. Pitch processing, live sweep, bypass and equalizer response at 44.1 and 48 kHz. The test used the packaged processor.
+- **Passed** with simulated Chrome APIs against the compiled Store panel. Listen, Effects and Presets fit at 320, 375 and 411 px. A saved page-lyrics selection fell back to Listen. Arrow keys wrapped between Listen and Presets. The fixture logged no page errors or outside requests. Store screenshots use sample playback data.
+- **Blocked** on this managed browser. Administrator policy rejected loading unpacked extensions. Verify real tab capture, track changes and ads, long sessions, restarts, permissions and network behavior on Windows and macOS before submission. The public privacy page still described version 1.0.1 during this review.
+
 ## Homepage record, profile colors and scrollbar polish · December 21, 2026
 
 - **PASS** — Chrome checked all eight viewport sizes from 360 × 780 to 1920 × 1080. The enlarged homepage record's center logo remained clear of the player. Record rotation and active playback caused no extra desktop scrolling. Screenshots were visually reviewed.

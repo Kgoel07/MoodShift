@@ -4,17 +4,20 @@
 
 ## Version 1.0 scope
 
-The first Store edition is offline. The [release checklist](CHROME_STORE_CHECKLIST.md) defines its scope. Online commands, voice and lyrics below apply only to development builds. Only saved presets persist for later reuse of a mix. Live effects return to neutral on detected media changes.
+The first Store edition is offline. The [release checklist](CHROME_STORE_CHECKLIST.md) defines its scope. Chords, online commands, voice and lyrics below apply only to development builds. Only saved presets persist for later reuse of a mix. Live effects return to neutral on detected media changes.
 
 ## User flow
 
-Open a playing tab, click the musicmonkey toolbar action, and continue hearing it as the side panel opens. Apply an effect, a local preset or a typed or spoken Gemini command. Listen in Original or Modified, adjust the mix and save it locally. Closing the side panel and changing tabs leave the selected session running. Clicking musicmonkey on a new source switches capture. Stop ends capture and restores the source tab’s direct output.
+Open a playing tab, click the musicmonkey toolbar action, and continue hearing it as the side panel opens. Apply an effect or a local preset. Listen in Original or Modified, adjust the mix and save it locally. Closing the side panel and changing tabs leave the selected session running. Clicking musicmonkey on a new source switches capture. Stop ends capture and restores the source tab’s direct output.
 
 ## Audio and playback
 
 - The service worker creates one offscreen document for the selected tab. The offscreen document owns the live capture stream, context, graph and settings. Reconnect to offscreen truth on worker wake or reopening.
 - Preserve the existing bounded control ranges in the shared effect, EQ, reverb and pitch definitions. Start the base effects neutral and retain the user’s stored tuning preferences. Smooth transitions and use one output route.
 - Pitch shifting is stereo using packaged Signalsmith Stretch. The Original/Modified monitor crossfades the raw source with the complete processed output. Slowed + Reverb can request a temporary change to supported YouTube player speed.
+
+## Development features only
+
 - Locally estimate major/minor chords from the capture while Chords is visible. Label estimates, provide recent history and diagrams, account for output latency, and clear stale estimates on source changes, ads and detected seeks.
 - Fetch lyrics by song title and artist from LRCLIB. Keep matched-recording, synchronized display, local timing correction and caption fallback functionality. Preserve playback timing against pitch and device delay.
 

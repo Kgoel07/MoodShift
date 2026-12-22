@@ -1,10 +1,10 @@
 # musicmonkey privacy policy
 
-This policy covers the offline Chrome Web Store edition of musicmonkey, version 1.0.1. The developer is Kgoel07. Other development builds may offer online services and are outside the scope of this policy.
+This policy covers the offline Chrome Web Store edition of musicmonkey, version 1.0.2. The developer is Kgoel07. Other development builds may offer online services and are outside the scope of this policy.
 
 ## What happens when you select a tab
 
-Clicking the toolbar icon starts audio processing on the tab you select. That tab can include speech or other private audio. musicmonkey processes the audio in memory on your device to play effects, show the audio meter and estimate chords. It does not save a recording, use the microphone or upload the audio.
+Clicking the toolbar icon starts audio processing on the tab you select. That tab can include speech or other private audio. musicmonkey processes the audio in memory on your device to play effects and show the audio meter. It does not save a recording, use the microphone or upload the audio.
 
 musicmonkey reads the selected tab’s title, web address, playback state and available media information such as track title, artist and media source. It uses these details to identify the selected tab, detect playback changes and ads, reset the mix and manage playback speed on supported players. It does not build a browsing history.
 

@@ -20,25 +20,31 @@ import { CommandFeedbackError, runNaturalCommand } from './natural-command';
 
 
 const nowPlaying = mountNowPlaying();
-const preview = document.querySelector<HTMLButtonElement>('#playback-preview')!;
-const previewLyric = document.querySelector('#preview-lyric')!;
-const previewLabel = document.querySelector('#preview-label')!;
-const previewChord = document.querySelector<HTMLElement>('#preview-chord')!;
-const previewChordValue = document.querySelector('#preview-chord-value')!;
-const previewChordLabel = document.querySelector('#preview-chord-label')!;
-const chords = mountChords(document.querySelector<HTMLElement>('#chords')!, (chord, upcoming) => {
-  previewChord.hidden = !chord;
-  previewChordValue.textContent = chord ?? '';
-  previewChordLabel.textContent = upcoming ? 'At next line' : 'Current estimate';
-});
-const lyrics = globalThis.MOODSHIFT_OFFLINE ? undefined : mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
-  nowPlaying.setPlayback(playback);
-  chords.setPlayback(sourcePlayback, nextLine?.time);
-  previewLyric.textContent = nextLine?.text ?? (playback ? 'No upcoming timed lyric.' : 'Lyrics appear as the track plays.');
-  previewLabel.textContent = nextLine ? 'Up next in lyrics' : 'Lyrics & chords';
-});
-const navigation = mountPanelTabs(chords.setPreview);
-preview.addEventListener('click', () => navigation.openLyrics(globalThis.MOODSHIFT_OFFLINE || previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
+const playback = globalThis.MOODSHIFT_OFFLINE ? undefined : mountPlaybackInfo();
+const navigation = mountPanelTabs(globalThis.MOODSHIFT_OFFLINE ? undefined : playback?.chords.setPreview);
+
+function mountPlaybackInfo() {
+  const preview = document.querySelector<HTMLButtonElement>('#playback-preview')!;
+  const previewLyric = document.querySelector('#preview-lyric')!;
+  const previewLabel = document.querySelector('#preview-label')!;
+  const previewChord = document.querySelector<HTMLElement>('#preview-chord')!;
+  const previewChordValue = document.querySelector('#preview-chord-value')!;
+  const previewChordLabel = document.querySelector('#preview-chord-label')!;
+  const chords = mountChords(document.querySelector<HTMLElement>('#chords')!, (chord, upcoming) => {
+    previewChord.hidden = !chord;
+    previewChordValue.textContent = chord ?? '';
+    previewChordLabel.textContent = upcoming ? 'At next line' : 'Current estimate';
+  });
+  const lyrics = mountLyrics(document.querySelector<HTMLElement>('#lyrics')!, (playback, sourcePlayback, nextLine) => {
+    nowPlaying.setPlayback(playback);
+    chords.setPlayback(sourcePlayback, nextLine?.time);
+    previewLyric.textContent = nextLine?.text ?? (playback ? 'No upcoming timed lyric.' : 'Lyrics appear as the track plays.');
+    previewLabel.textContent = nextLine ? 'Up next in lyrics' : 'Lyrics & chords';
+  });
+  preview.addEventListener('click', () => navigation.openLyrics?.(previewChord.hidden === false && previewLabel.textContent !== 'Up next in lyrics'));
+  return { chords, lyrics };
+}
+
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!;
 const stopLiveButton = document.querySelector<HTMLButtonElement>('#stop-live')!;
 stopLiveButton.addEventListener('click', () => stopButton.click());
@@ -103,9 +109,11 @@ for (const group of Object.keys(groups) as (keyof typeof groups)[]) {
 }
 const presetGroup = document.querySelector<HTMLDivElement>('#presets')!;
 const monitorButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')];
-const form = document.querySelector<HTMLFormElement>('#interpret')!;
-const promptInput = document.querySelector<HTMLTextAreaElement>('#prompt')!;
-const applyButton = document.querySelector<HTMLButtonElement>('#apply')!;
+const commandFields = globalThis.MOODSHIFT_OFFLINE ? undefined : {
+  form: document.querySelector<HTMLFormElement>('#interpret')!,
+  promptInput: document.querySelector<HTMLTextAreaElement>('#prompt')!,
+  applyButton: document.querySelector<HTMLButtonElement>('#apply')!,
+};
 let status: CaptureStatus = { phase: 'ready' };
 let refreshId = 0;
 let commandId = 0;
@@ -132,8 +140,11 @@ tuning.subscribe(() => updateApply());
 
 
 function updateApply(): void {
-  if (!globalThis.MOODSHIFT_OFFLINE) applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
-    || interpretation !== undefined || Object.keys(queuedEdits).length > 0 || !promptInput.value.trim();
+  if (!globalThis.MOODSHIFT_OFFLINE && commandFields) {
+    const { applyButton, promptInput } = commandFields;
+    applyButton.disabled = status.phase !== 'capturing' || stopping || commandPending || tuning.busy
+      || interpretation !== undefined || Object.keys(queuedEdits).length > 0 || !promptInput.value.trim();
+  }
   savedPresets.setCaptureReady(status.phase === 'capturing' && !stopping && !commandPending && !tuning.busy
     && !interpretation && !Object.keys(queuedEdits).length);
 }
@@ -332,10 +343,12 @@ function render(next: CaptureStatus): void {
   connectMeter();
   tuning.accept(next);
   nowPlaying.setStatus(next);
-  if (mediaChanged) chords.setCapture(undefined);
-  chords.setCapture(nextId);
-  lyrics?.setSource(next.phase === 'capturing' ? next.session : undefined);
-  lyrics?.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
+  if (!globalThis.MOODSHIFT_OFFLINE && playback) {
+    if (mediaChanged) playback.chords.setCapture(undefined);
+    playback.chords.setCapture(nextId);
+    playback.lyrics.setSource(next.phase === 'capturing' ? next.session : undefined);
+    playback.lyrics.setTiming(next.phase === 'capturing' ? next.audioTiming : undefined);
+  }
   updateApply();
   stopButton.disabled = next.phase !== 'capturing' || stopping;
   stopLiveButton.disabled = stopButton.disabled;
@@ -458,7 +471,8 @@ stopButton.addEventListener('click', () => {
   void command({ type: 'STOP', sessionId: status.session.id });
 });
 
-if (!globalThis.MOODSHIFT_OFFLINE) {
+if (!globalThis.MOODSHIFT_OFFLINE && commandFields) {
+  const { form, applyButton, promptInput } = commandFields;
   promptInput.addEventListener('input', updateApply);
   document.querySelector('#voice-command')!.addEventListener('click', () => {
     void toWorker({ type: 'OPEN_VOICE' }).then(reply => {
@@ -510,7 +524,7 @@ const meterUpdates = new BroadcastChannel(meterChannel);
 meterUpdates.addEventListener('message', (event: MessageEvent<MeterUpdate>) => {
   if (status.phase === 'capturing' && status.session.id === event.data.sessionId) {
     status.features = event.data.features;
-    lyrics?.setTiming(event.data.audioTiming);
+    if (!globalThis.MOODSHIFT_OFFLINE) playback?.lyrics.setTiming(event.data.audioTiming);
     renderMeter(event.data.features);
   }
 });

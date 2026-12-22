@@ -71,15 +71,17 @@ chrome.runtime.onConnect.addListener(port => {
     syncVisualizer();
     return;
   }
-  const capture = live;
-  if (!capture?.engine || port.name !== liveChordPort + capture.session.id
-    || port.sender?.url !== chrome.runtime.getURL('sidepanel.html')) return;
-  if (!capture.chords) {
-    const analyzer = new LiveChordAnalyzer(capture.context);
-    capture.chords = { analyzer, ports: new Set(), disconnect: capture.engine.tapInput(analyzer.node) };
+  if (!globalThis.MOODSHIFT_OFFLINE) {
+    const capture = live;
+    if (!capture?.engine || port.name !== liveChordPort + capture.session.id
+      || port.sender?.url !== chrome.runtime.getURL('sidepanel.html')) return;
+    if (!capture.chords) {
+      const analyzer = new LiveChordAnalyzer(capture.context);
+      capture.chords = { analyzer, ports: new Set(), disconnect: capture.engine.tapInput(analyzer.node) };
+    }
+    capture.chords.ports.add(port);
+    port.onDisconnect.addListener(() => removeChordPort(capture, port));
   }
-  capture.chords.ports.add(port);
-  port.onDisconnect.addListener(() => removeChordPort(capture, port));
 });
 
 function timing(capture: LiveCapture): AudioTiming {
@@ -101,13 +103,16 @@ function read(): CaptureStatus {
 
 async function stop(sessionId: string, error?: string): Promise<void> {
   if (live?.session.id !== sessionId) return;
-  const { engine, stream, context, timer, chords } = live;
+  const { engine, stream, context, timer } = live;
   const capture = live;
   live = undefined;
   syncVisualizer();
-  capture.chords = undefined;
-  chords?.disconnect();
-  chords?.ports.forEach(port => port.disconnect());
+  if (!globalThis.MOODSHIFT_OFFLINE) {
+    const chords = capture.chords;
+    capture.chords = undefined;
+    chords?.disconnect();
+    chords?.ports.forEach(port => port.disconnect());
+  }
   spectrum.setSource(undefined);
   const restoring = releaseSpeed(capture);
   if (error) console.warn('musicmonkey capture ended', error);
@@ -238,7 +243,7 @@ async function start(session: CaptureSession, streamId: string, tuning: TuningSe
       capture.features = context.state === 'running' ? meter.sample() : silentFeatures;
       const audioTiming = timing(capture);
       meterUpdates.postMessage({ sessionId: session.id, features: capture.features, audioTiming } satisfies MeterUpdate);
-      if (capture.chords) {
+      if (!globalThis.MOODSHIFT_OFFLINE && capture.chords) {
         const { analyzer, ports } = capture.chords;
         const chord = analyzer.sample(!capture.session.muted && !capture.features.isSilent);
         const capturedAt = (performance.timeOrigin + performance.now()) / 1000 - analyzer.windowCenter;

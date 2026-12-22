@@ -335,7 +335,7 @@ chrome.runtime.onMessage.addListener((message: WorkerMessage | {
         statusChanged();
         return { ok: true, status: current.phase === 'capturing' ? current : { ...current, tuning: await storedTuning() } };
       }
-      if (message.type === 'SET_DISPLAY') {
+      if (!globalThis.MOODSHIFT_OFFLINE && message.type === 'SET_DISPLAY') {
         const previous = await loadDisplay();
         const patch = storeDisplay(changeDisplay(previous, message.action), previous);
         if (Object.keys(patch).length) await chrome.storage.local.set(patch);

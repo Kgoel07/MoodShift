@@ -1,6 +1,6 @@
-# musicmonkey 1.0.1 · Chrome Web Store
+# musicmonkey 1.0.2 · Chrome Web Store
 
-**Release candidate 2** is for testing. Distribution has not started. This checklist is for the free offline edition. The [online build](docs/ONLINE_BUILD_CHECKLIST.md) has separate provider and rights requirements.
+**Upload only musicmonkey-1.0.2.zip** after the final installation checks. Earlier ZIPs include Chords. This checklist is for the free offline edition. The [online build](docs/ONLINE_BUILD_CHECKLIST.md) has separate provider and rights requirements.
 
 ## 1. Prepare the developer account
 
@@ -10,14 +10,15 @@
 
 ## 2. Test the candidate
 
-- [x] [Download the candidate ZIP](docs/store/musicmonkey-1.0.1-rc2.zip). SHA-256 is `3c706d6bc39a99d5f356bb665c812278280f294daa570dfdaccc2886ac38a9a0`.
+- [x] [Download the candidate ZIP](docs/store/musicmonkey-1.0.2.zip). SHA-256 is `d1f6106b81df7d83d3e1f9c96f838b24a77a1140e0b178899685d76ce4550798`.
 - [x] Node 22 builds, typecheck, unit tests, dependency audit, standalone audio tests, offline package checks and panel layout checks. See [test results](TEST_RESULTS.md).
-- [ ] Extract the ZIP into a new folder. Disable previous copies. In Chrome, open `chrome://extensions`, enable Developer mode and load the folder containing manifest.json. Confirm version 1.0.1, four pages including Chords, and absence of the voice, AI and lyrics controls.
-- [ ] On a clean Windows and macOS profile, test single output, Stop, source switching, track and ad resets, panel reopening, pitch extremes, EQ, reverb speed restoration, chord changes and saved presets after restart. Check for external requests from extension contexts. Test sleep, output-device changes and an extended two-hour session while tracking CPU and memory.
+- [ ] Extract the ZIP into a new folder. Disable previous copies. In Chrome, open `chrome://extensions`, enable Developer mode and load the folder containing manifest.json. Confirm version 1.0.2, exactly three pages (Listen, Effects and Presets), and absence of the voice, AI and lyrics controls.
+- [ ] On a clean Windows and macOS profile, test single output, Stop, source switching, track and ad resets, panel reopening, pitch extremes, EQ, reverb speed restoration, and saved presets after restart. Check for external requests from extension contexts. Test sleep, output-device changes and an extended two-hour session while tracking CPU and memory.
 - [ ] Resolve any blocking defects. For changed packages use a higher manifest version, repeat checks and refresh the ZIP, checksum and screenshots.
 
 ## 3. Submit to a private test group first
 
+- [ ] Publish the matching landing and privacy pages. Check that the public policy describes 1.0.2 and the website no longer advertises Chords.
 - [ ] Create one new item, upload the tested ZIP, and use [the listing kit](docs/store/LISTING.md) for the listing, screenshots, privacy declarations and reviewer steps. Do not upload a source archive, developer build or connected test package.
 - [ ] Select private distribution and add trusted testers. Review the actual permission prompts and the publisher contact in the preview. Submit for review with automatic publishing disabled if a final manual release is preferred.
 - [ ] Test Store installation and updates after approval. Check beta feedback before switching to public distribution. Review the dashboard again for further review requirements.

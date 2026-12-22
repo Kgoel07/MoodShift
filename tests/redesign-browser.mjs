@@ -11,7 +11,7 @@ export async function checkPanelScroll({ send, evaluate, panel }) {
     ['Shape', 'Space', 'Pitch', 'Grit']);
   for (const [width, height] of [[320, 480], [512, 822], [512, 1040], [375, 540], [375, 834]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, panel);
-    for (const page of ['listen', 'shape', 'lyrics', 'presets']) {
+    for (const page of await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.id.slice(4))")) {
       await click('nav-' + page);
       const layout = await query(`(() => {
         const scroll = document.querySelector('.page-scroll');
@@ -46,7 +46,7 @@ export async function checkPanelScroll({ send, evaluate, panel }) {
     return scroll.scrollTop;
   })()`);
   assert.ok(originalScroll > 0);
-  await click('nav-lyrics');
+  await click('nav-presets');
   await click('nav-listen');
   assert.equal(await query("document.querySelector('.page-scroll').scrollTop"), originalScroll);
   await send('Emulation.clearDeviceMetricsOverride', {}, panel);

@@ -43,7 +43,8 @@ if (store) {
   assert.equal(manifest.content_security_policy.extension_pages,
     "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self';");
   const panel = entries['sidepanel.html'].toString();
-  assert.ok(panel.includes('>Chords</button>') && !/id="(?:interpret|lyrics|personalization|voice-command)"/.test(panel));
+  assert.deepEqual([...panel.matchAll(/id="nav-([a-z]+)"/g)].map(match => match[1]), ['listen', 'shape', 'presets']);
+  assert.doesNotMatch(panel, /id="(?:interpret|personalization|voice-command|playback-preview)"/);
 } else {
   assert.deepEqual(manifest.host_permissions, [publicUrl + '/*', 'https://lrclib.net/*']);
   assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'self' " + publicUrl));
@@ -53,7 +54,7 @@ const retired = /(?:https?:\/\/)?(?:127\.0\.0\.1|localhost)|widget\.songle|stem-
 for (const [name, bytes] of Object.entries(entries)) {
   if (!/\.(js|mjs|html|css|json)$/.test(name) || name === 'pitch-processor.mjs') continue;
   if (store) {
-    assert.doesNotMatch(bytes.toString(), /https:\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|lrclib|Gemini/i, name);
+    assert.doesNotMatch(bytes.toString(), /https:\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|lrclib|Gemini|chord|lyric|APPLY_CONTROLS|OPEN_VOICE|#interpret|api\/interpret/i, name);
   }
   assert.ok(!retired.test(bytes.toString()) && !bytes.includes(new URL(developer).origin), `Unexpected private or development content in ${name}.`);
 }
@@ -62,6 +63,6 @@ assert.ok(entries['pitch-processor.mjs'].equals(packagedPitch));
 const target = store ? 'extension/moodshift-offline-store.zip' : test ? '.moodshift-test/public-refinement/moodshift-public-test.zip' : 'extension/moodshift-chrome-store.zip';
 if (test) await mkdir('.moodshift-test/public-refinement', { recursive: true });
 const temporary = target + '.tmp';
-await writeFile(temporary, zipSync(entries, { level: 9 }));
+await writeFile(temporary, zipSync(entries, { level: 9, mtime: new Date(2020, 0, 1) }));
 await rename(temporary, target);
 console.log(`Verified and packaged ${files.length} public extension files to ${target}.`);
