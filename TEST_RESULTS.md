@@ -251,3 +251,9 @@ See [CHROME_STORE_CHECKLIST.md](CHROME_STORE_CHECKLIST.md) before submission.
 - Five genuine Store screenshots and two promo tiles generated; local desktop/tablet/mobile landing checks, demo playback and local privacy/support/install/license routes passed.
 - Loopback and configured Vercel proxy health passed. Live LRCLIB ranking, recording selection, seek timing and reopen persistence passed with a generated timing source. Public landing, privacy, support and install returned HTTPS 200, but the public homepage and privacy still mentioned Chords and the policy did not identify 1.0.3. Live Gemini inference was not run.
 - Subjective listening, extended CPU/memory and hardware, macOS and Store distribution acceptance remain pending. See the detailed [production report](chrome-store-release/testing/production-test-report.md) and [submission walkthrough](chrome-store-release/submission-checklist.md).
+
+## musicmonkey 1.0.7 store snapshot
+
+The 19 ZIP entries matched the unpacked files in chrome-store-release/1.0.7/extension. All six scripts passed syntax checks. A Chromium fixture using simulated extension APIs and synthetic audio passed centered header checks at 280, 320, 380 and 460 px, navigation, settings, pitch activation, bass, reverb, Original/Live mix state preservation, end session and reconnect. Native tab capture, external media and listening quality remain unverified.
+
+Separate repository checks passed under Node 24.22.3 (above the declared Node 20/22 range). Local, production (using the example HTTPS endpoint) and store builds, typecheck, 145 unit tests and local proxy health passed. The proxy reported AI unconfigured. These builds do not reproduce the 1.0.7 snapshot.

@@ -1,5 +1,15 @@
 # musicmonkey · Chrome Web Store release kit
 
+## Current candidate 1.0.7
+
+[Upload ZIP](1.0.7/musicmonkey-1.0.7.zip) · [Unpacked extension](1.0.7/extension/) · [Panel preview](1.0.7/musicmonkey-1.0.7-preview.png) · [Submission guide](1.0.7/musicmonkey-1.0.7-submission.md)
+
+This snapshot of the supplied store package removes lyrics and host permissions, adds the centered header and moves End session into Settings. Use Original to bypass effects and Live mix to restore them. The repository's TypeScript build still targets the earlier release. Use the versioned ZIP for 1.0.7. Refresh listing images and verify native Chrome playback before submission.
+
+ZIP SHA-256 `02209ce6ce1b11eefeb40dfec9b3f21195a311f1a62a98c7f43e8fdfbaac6026`
+
+## Historical release kit
+
 **Candidate 1.0.4** — free desktop Chrome extension with local audio effects and LRCLIB lyrics. Prepared for owner review and manual submission. Opening Lyrics now starts LRCLIB lookup. Listen, Effects and Presets keep track detection local. The ZIP is 214,889 bytes with SHA-256 `0cc6bb626426fde0573629cc8627c60b0a064436289583286e71d9fd06c8fbeb`. The [previous ZIP](backups/1.0.3/musicmonkey-1.0.3.zip) and [artwork](backups/1.0.3/assets/contact-sheet.png) are archived.
 
 ## Start here
