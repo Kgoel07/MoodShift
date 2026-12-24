@@ -2,7 +2,7 @@
 
 | Time | Genuine footage and audio | Caption |
 |---|---|---|
-| 0–5 s | Authorized music playing in a Chrome tab, click the toolbar icon | Same song. Different feeling. |
+| 0–5 s | Authorized music playing in a Chrome tab, click the toolbar icon | Add a little spice to your music. |
 | 5–13 s | Listen panel, shift pitch down two semitones, toggle Original and Live mix | Change the key. Keep listening. |
 | 13–21 s | Effects EQ, raise bass moderately, toggle comparison | Shape the sound. |
 | 21–29 s | Space settings with reverb and echo, compare the same passage | Give the music room. |

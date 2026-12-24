@@ -53,8 +53,13 @@ try{
     console.log('Loopback proxy health: '+JSON.stringify(result));await send('Target.closeTarget',{targetId});
   }
   if(!process.argv.includes('--landing-only') && !process.argv.includes('--live')){
-    for(const [feature,name,width,height] of [
-      ['listen','screenshots/01-overview.png',1280,800],['pitch','screenshots/03-pitch.png',1280,800],['reverb','screenshots/04-reverb.png',1280,800],['presets','screenshots/05-presets.png',1280,800]]){
+    const artwork = [
+      ['listen','screenshots/01-overview.png',1280,800],
+      ['small','promotional/small-tile.png',440,280],
+      ['marquee','promotional/marquee-banner.png',1400,560],
+      ['pitch','screenshots/03-pitch.png',1280,800],['reverb','screenshots/04-reverb.png',1280,800],['presets','screenshots/05-presets.png',1280,800]];
+    for(const [feature,name,width,height] of artwork){
+      if(process.argv.includes('--headline-only') && !['listen','small','marquee'].includes(feature)) continue;
       const {targetId,sessionId}=await page('/release-source/artwork.html?feature='+feature,width,height);
       assert.equal(await evaluate(sessionId,'Promise.all([...document.images].map(i=>i.decode())).then(()=>true)'),true);
       const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},sessionId);
@@ -63,8 +68,23 @@ try{
   }
   const {sessionId}=await page('/',1440,900);
   const check=expression=>evaluate(sessionId,expression);
-  for(const [width,height] of [[1440,900],[768,1024],[390,844],[320,640]]){
+  assert.equal(await check("document.querySelector('#hero-title').textContent.trim()"), 'Add a little spice to your music.');
+  assert.ok(await check("document.querySelector('#story').textContent.includes('Kartikey and Aayushman')"));
+  for(const [width,height] of [[1440,900],[1024,768],[900,700],[768,1024],[601,800],[390,844],[320,640]]){
     await dimensions(width,height,sessionId);await wait(250);
+    assert.ok(await check(`(() => {
+      const title = document.querySelector('#hero-title');
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const bounds = range.getBoundingClientRect();
+      const art = document.querySelector('.hero-art').getBoundingClientRect();
+      return bounds.right <= innerWidth && bounds.bottom <= innerHeight && (art.top >= bounds.bottom || bounds.right <= art.left + 2);
+    })()`), 'Headline clipping or overlap at ' + width);
+    assert.ok(await check("document.querySelector('.site-header .brand').getBoundingClientRect().right < document.querySelector('.header-cta').getBoundingClientRect().left"), 'Header overlap at ' + width);
+    if(process.argv.includes('--preview-hero')) {
+      const {data}=await send('Page.captureScreenshot',{format:'png'},sessionId);
+      await writeFile(resolve(testRoot,'hero-'+width+'.png'),Buffer.from(data,'base64'));
+    }
     assert.ok(await check('document.documentElement.scrollWidth <= innerWidth+1'),`Overflow at ${width}`);
     assert.ok(await check("[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0)"));
   }
@@ -77,8 +97,9 @@ try{
   for(const link of links)assert.ok(await check(`fetch(${JSON.stringify(link)}).then(r=>r.ok)`),link);
   for(const link of ['/privacy/','/support/','/install/','/licenses/']){const p=await page(link,390,844);assert.ok(await evaluate(p.sessionId,'Boolean(document.querySelector("main h1")) && document.documentElement.scrollWidth <= innerWidth+1'));const text=await evaluate(p.sessionId,'document.body.innerText');
     assert.doesNotMatch(text, /LRCLIB|lyrics|chords|Gemini/i);
-    if(link==='/privacy/')assert.match(text,/1[.]0[.]7/);
+    if(link==='/privacy/'){assert.match(text,/1[.]0[.]7/);assert.match(text,/how musicmonkey handles data/);}
     if(link==='/support/')assert.match(text,/End session/);
+    assert.doesNotMatch(await evaluate(p.sessionId,'document.documentElement.outerHTML'), /PUBLISHER_EMAIL|Kgoel07/i);
     await send('Target.closeTarget',{targetId:p.targetId});}
   await check("document.querySelector('[data-play]').click()");await until(()=>check("document.querySelector('#stage-status').textContent"),text=>text==='Now playing');
   await until(()=>check("getComputedStyle(document.querySelector('.record')).animationPlayState"),state=>state==='running');

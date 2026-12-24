@@ -284,13 +284,9 @@ nav a {
   margin-bottom: 28px;
 }
 
-.hero-break {
-  display: none;
-}
-
 .hero h1 {
   position: relative;
-  width: 115%;
+  font-size: min(5.85vw, 88px);
   text-wrap: nowrap;
 }
 
@@ -1382,16 +1378,6 @@ input[type=range] {
 }
 
 @media(max-width:1100px) {
-  .hero h1 {
-    font-size: clamp(58px,7.6vw,86px);
-  }
-  .hero-break {
-    display: block;
-  }
-  .hero h1 {
-    width: 100%;
-    text-wrap: wrap;
-  }
   .hero {
     min-height: 610px;
   }
@@ -1435,9 +1421,6 @@ input[type=range] {
     min-height: unset;
     padding-top: 52px;
     padding-bottom: 75px;
-  }
-  .hero h1 {
-    font-size: clamp(50px,7.6vw,65px);
   }
   .hero-copy .eyebrow {
     font-size: 10px;
@@ -1550,12 +1533,9 @@ input[type=range] {
     font-size: 11px;
   }
   .hero h1 {
-    font-size: clamp(49px,11.7vw,70px);
+    font-size: 11.4vw;
     line-height: .99;
     letter-spacing: -.07em;
-  }
-  .hero-break {
-    display: none;
   }
   .hero-copy .intro {
     margin: 20px 0 24px;
@@ -1761,13 +1741,6 @@ input[type=range] {
   min-width: 0;
 }
 
-@media(min-width:1101px) {
-  .hero h1 {
-    font-size: clamp(68px,6.9vw,106px);
-    width: 122%;
-  }
-}
-
 @property --atmosphere {
   syntax: '<color>';
   initial-value: #3a271d;
@@ -1830,9 +1803,17 @@ input[type=range] {
     padding: 9px 12px;
     gap: 8px;
   }
-  .hero h1 {
-    font-size: clamp(42px,10.9vw,60px);
-  }
+}
+
+@media (max-width: 365px) {
+  .site-header .brand { font-size: 17px; }
+  .site-header .brand img { width: 28px; height: 28px; }
+  .site-header .header-cta { font-size: 12px; padding-inline: 9px; }
+  .site-header .header-cta span { display: none; }
+}
+
+@media (max-width: 600px) {
+  .product-preview > img[src="shape.png"] { aspect-ratio: 8 / 5; object-fit: contain; }
 }
 
 /* On narrower screens, keep the entire record visible above the quick mixer. */

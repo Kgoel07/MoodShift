@@ -6,8 +6,10 @@ For this release, use the [consolidated release kit](chrome-store-release/README
 
 ## 1. Prepare the developer account
 
+Review the [publisher decisions](chrome-store-release/listing/store-listing.md#publisher-decisions) with co-founders Kartikey and Aayushman.
+
 - [ ] Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) with a Google account the publisher will retain. Enable two-step verification, review the terms and pay the one-time fee shown by Google.
-- [ ] Confirm the public publisher name, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is musicmonkey. Use accurate legal information where requested.
+- [ ] Confirm the public publisher name musicmonkey, verified contact email, legal identity and any trader or regional declarations requested by the dashboard. The product name is musicmonkey. Use accurate legal information where requested.
 - [ ] Confirm ownership or authorization for the icon and brand. Review the [privacy policy](https://musicmonkey.net/privacy/), [support channel](https://musicmonkey.net/support/), listing copy and permissions. Keep those public links available after launch.
 
 ## 2. Test the candidate
@@ -18,12 +20,12 @@ For this release, use the [consolidated release kit](chrome-store-release/README
 - [ ] On a clean Windows and macOS profile, test single output, Settings → End session, source switching, track and ad resets, panel reopening, pitch extremes, EQ, reverb speed restoration, and saved presets after restart. Verify local processing. Test sleep, output-device changes and an extended two-hour session while tracking CPU and memory.
 - [ ] Resolve any blocking defects. For changed packages use a higher manifest version, repeat checks and refresh the ZIP, checksum and screenshots.
 
-## 3. Submit to a private test group first
+## 3. Prepare the public release
 
-- [ ] Set `PUBLISHER_EMAIL` in `landing/support/index.html`, uncomment the contact paragraph and publish the matching landing and privacy pages. Check that the public policy describes 1.0.7 and the website no longer advertises Chords.
+- [ ] Add the verified public support address to `landing/support/index.html` when available. Verify the public 1.0.7 privacy policy and support page.
 - [ ] Check whether 1.0.7 was uploaded. Use the existing dashboard item if present, verify the version, upload the tested ZIP and use [the listing kit](chrome-store-release/submission-checklist.md) for the listing, screenshots, privacy declarations and reviewer steps. Do not upload a source archive, developer build or connected test package.
-- [ ] Select private distribution and add trusted testers. Review the actual permission prompts and the publisher contact in the preview. Submit for review with automatic publishing disabled if a final manual release is preferred.
-- [ ] Test Store installation and updates after approval. Check beta feedback before switching to public distribution. Review the dashboard again for further review requirements.
+- [ ] Select Free, Public and All regions after checking regional requirements. Review the permission prompts and contact details in the preview.
+- [ ] Test Store installation and updates after approval. Review the dashboard again for further review requirements.
 
 ## Verify the approved runtime
 

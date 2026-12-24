@@ -11,7 +11,7 @@ December 24, 2026 · branch `release/store-1.0.2`. Incremental review of the wor
 | Brand / icons | Present | `extension/assets/`, `landing/` | RGB 128 px icon has no transparent outer padding. Older internal names and archives use MoodShift. | Preserve existing icon and review the dashboard frame. | Review icon guidance |
 | Listing | Updated | `listing/store-listing.md` | Dashboard history unknown | Review version and paste copy | Owner action |
 | Screenshots | Five verified 1280×800 RGB images | `assets/screenshots/` | Previous set archived | Upload in filename order | At least one required |
-| Promotion | Existing 440×280 and 1400×560 preserved | `assets/promotional/` | None found | Upload both if desired | Optional |
+| Promotion | Updated 440×280 and 1400×560 tiles | `assets/promotional/` | None found | Upload both if desired | Optional |
 | Privacy | Draft and landing page exist | `docs/store/PRIVACY.md`, `landing/privacy/` | Need owner confirmation of declarations, public hosting and brand rights. | Trace data and complete dashboard worksheet. | Yes |
 | Support / installation | Local pages exist | `landing/support/`, `landing/install/` | Support relies on preview inviter; no public contact or Store URL. | Obtain owner support channel; centralize future install URL through `/install/`. | Owner confirmation |
 | Landing | Local content matches 1.0.7 | `landing/` | Verify production deployment | Set support email and check live pages | Yes |

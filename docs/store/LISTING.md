@@ -1,6 +1,6 @@
 # musicmonkey · Store 1.0.7
 
-Use the [current listing fields and description](../../chrome-store-release/listing/store-listing.md) and [graphic upload order](../../chrome-store-release/assets/README.md). The summary comes from the packaged Store manifest.
+Use the [current listing fields and description](../../chrome-store-release/listing/store-listing.md) and [graphic upload order](../../chrome-store-release/assets/README.md). The summary comes from the packaged Store manifest. The [publisher decisions](../../chrome-store-release/listing/store-listing.md#publisher-decisions) cover public credits for co-founders Kartikey and Aayushman and the remaining dashboard fields.
 
 Adjust pitch, EQ and reverb in one Chrome tab. Switch between original audio and your live mix, and save custom presets.
 

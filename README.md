@@ -1,6 +1,6 @@
 # musicmonkey
 
-musicmonkey applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or choose **Settings → End session** to restore normal playback.
+Kartikey and Aayushman co-founded musicmonkey. The extension applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or choose **Settings → End session** to restore normal playback.
 
 ## Chrome Web Store 1.0 · local audio
 

@@ -1,5 +1,7 @@
 # musicmonkey · Chrome Web Store release kit
 
+Co-founders · Kartikey and Aayushman
+
 ## Current candidate 1.0.7
 
 [Upload ZIP](1.0.7/musicmonkey-1.0.7.zip) · [Unpacked extension](1.0.7/extension/) · [Panel preview](1.0.7/musicmonkey-1.0.7-preview.png) · [Submission guide](1.0.7/musicmonkey-1.0.7-submission.md)
@@ -22,6 +24,8 @@ ZIP SHA-256 `02209ce6ce1b11eefeb40dfec9b3f21195a311f1a62a98c7f43e8fdfbaac6026` �
 | Deferred video | [promotional-video-plan.md](future/promotional-video-plan.md) |
 
 ## Owner checks
+
+[Submission fields and pending decisions](listing/store-listing.md#publisher-decisions)
 
 Verify the dashboard upload history, publisher contact, trader status, rights and privacy declarations. Use the existing draft if it already contains the matching ZIP. Check the artwork preview and complete hardware, listening, resource and Store lifecycle tests.
 

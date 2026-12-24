@@ -14,6 +14,8 @@ Open `http://127.0.0.1:8123/` in a current browser. Serve the directory over loc
 
 The demo offers four full tracks by Kevin MacLeod (Incompetech), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local AAC audio files load only when requested by playback or seeking. [Music credits](licenses/index.html#music) identifies the original recordings and changes. Both the hero and Listening Room share the selected song and audio engine.
 
+The homepage credits Kartikey and Aayushman as co-founders. The privacy policy identifies musicmonkey. The homepage preview and social card use the Store overview from `chrome-store-release/assets/screenshots/01-overview.png`.
+
 The record sleeves are procedural CSS artwork. The logo, icon, vinyl, typefaces and product screenshots are local assets from this repository. `licenses/notices.txt` includes the packaged Signalsmith processor notices.
 
 The demo uses the release's `PitchStage` and `LocalReverb` classes with the existing reverb preset definitions. To refresh the static DSP bundle after those sources change, run from the repository root with dependencies installed:
@@ -27,4 +29,4 @@ The original and processed paths share one media element, master gain and audio 
 
 The public information pages are served at `/privacy/`, `/support/`, `/install/`, and `/licenses/`. Installation instructions are available on the website until the Store listing is available.
 
-Before publication, replace the single `PUBLISHER_EMAIL` in `support/index.html` and uncomment its paragraph. All website contact links use this support page. Check the address in the developer dashboard separately. Review the developer identity and Limited Use statement in `privacy/index.html`. After publication, replace the preview instructions at `install/index.html` with the official Chrome Web Store listing link. All installation CTAs already lead to `/install/`; update their preview wording after launch. Verify the canonical and social sharing URLs against the final custom domain.
+Once the public support email is verified, add a mail link to `support/index.html`. All website contact links use this support page. Check the address in the developer dashboard separately. Review the publisher name and Limited Use statement in `privacy/index.html`. After publication, replace the preview instructions at `install/index.html` with the official Chrome Web Store listing link. All installation CTAs already lead to `/install/`; update their preview wording after launch. Verify the canonical and social sharing URLs against the final custom domain.

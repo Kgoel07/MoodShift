@@ -2,16 +2,18 @@
 
 ## 1. Prepare the owner and candidate
 
+Complete the [publisher decisions](listing/store-listing.md#publisher-decisions) with both co-founders.
+
 - [ ] Use a long-lived Google account owned by the publisher. Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), review Google's terms, enable two-step verification, and pay the registration fee displayed by Google if required.
-- [ ] Complete publisher display name, verified contact details and any identity verification. Determine and declare trader/non-trader status as appropriate. See [registration](https://developer.chrome.com/docs/webstore/register) and [trader verification FAQ](https://developer.chrome.com/docs/webstore/program-policies/trader-verification-faq).
-- [ ] Confirm brand rights, the policy’s Limited Use statement and the developer name Kgoel07.
+- [ ] Set the publisher display name to musicmonkey. Complete verified contact details and any identity verification. Determine and declare trader/non-trader status as appropriate. See [registration](https://developer.chrome.com/docs/webstore/register) and [trader verification FAQ](https://developer.chrome.com/docs/webstore/program-policies/trader-verification-faq).
+- [ ] Confirm brand rights, the policy’s Limited Use statement and the publisher’s identity. Kartikey and Aayushman are co-founders.
 - [ ] Review [test results and manual acceptance](testing/production-test-report.md).
 - [ ] Deploy the matching website using the steps below and confirm public privacy and support links work without authentication.
 - [x] Package format, manifest root, permissions, allowlist and checksum verified. Upload the [1.0.7 ZIP](1.0.7/musicmonkey-1.0.7.zip), SHA-256 `02209ce6ce1b11eefeb40dfec9b3f21195a311f1a62a98c7f43e8fdfbaac6026`.
 
 ### Website and email
 
-1. In [landing/support/index.html](../landing/support/index.html), replace `PUBLISHER_EMAIL` with the verified address. Remove the surrounding comment including the instruction line, leaving the paragraph and mail link visible. This is the only website address setting. Verify your publisher contact email separately in the dashboard account settings.
+1. Once verified, add the public support email as a mail link in [landing/support/index.html](../landing/support/index.html). Verify the publisher contact separately in the dashboard.
 2. Preview locally with `python -m http.server 8123 --bind 127.0.0.1 --directory landing`. Check the email link and the policy at `/privacy/`.
 3. Use the existing Vercel landing project associated with musicmonkey.net. Supply the updated `landing/` directory as its static project root. Keep its existing `vercel.json` settings. Verify the preview includes 1.0.7, the local processing disclosure, audio demo and invitation instructions. Promote the verified site to production when ready.
 4. Recheck `https://musicmonkey.net/`, `/support/`, `/privacy/`, `/licenses/` and `/install/` in a signed-out browser. Confirm the live copy describes the three Store views and the contact link works. Keep preview installation instructions until the listing is public.
@@ -36,19 +38,19 @@ See [listing fields](https://developer.chrome.com/docs/webstore/cws-dashboard-li
 1. Paste [single purpose](privacy/dashboard-declarations.md#single-purpose).
 2. Paste each API permission justification from [permission-justifications.md](privacy/permission-justifications.md).
 3. Select the remote-code answer after checking the matching manifest. Use the same document's explanation of bundled WASM.
-4. Review [data categories and certifications](privacy/dashboard-declarations.md) against [source audit](privacy/privacy-audit.md), the provider's terms and business practices. Select all applicable categories and certify only after owner verification.
+4. Review [data categories and certifications](privacy/dashboard-declarations.md) against [source audit](privacy/privacy-audit.md), the publisher’s practices. Select all applicable categories and certify only after owner verification.
 5. Add privacy policy URL `https://musicmonkey.net/privacy/`.
 6. Supply [reviewer instructions](listing/store-listing.md#reviewer-instructions) wherever testing instructions are requested. Review needs no login, AI backend or payment.
 
 ## 5. Distribution and visibility
 
-Choose free pricing, supported territories and private/tester distribution initially per the existing release checklist. Alternatively use the dashboard's available unlisted/public option when ready for its intended audience. Review the installed permission warning and regional obligations. If using a trusted tester group, configure actual authorized testers. See [distribution](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution).
+Select **Free**, **Public** and **All regions**. Verify applicable licensing and regional requirements before submission. [Distribution](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution)
 
-Preview the listing. Submit for review only after the blocking items are resolved. If offered, disable automatic publication to allow a manual final release. Monitor review notices in the dashboard and publisher email; respond with actual evidence. No item has been submitted by this preparation.
+Preview the listing. Submit for review only after the blocking items are resolved. Choose manual publication after approval if you want to control the launch date. Monitor review notices in the dashboard and publisher email; respond with actual evidence. No item has been submitted by this preparation.
 
 ## 6. After approval
 
 - [ ] Install from the approved Store listing in clean Chrome profiles, verify the extension ID and actual permissions, and exercise the acceptance checklist. Confirm updates preserve saved presets.
-- [ ] Review tester feedback, then set public visibility and publish when ready. A visibility change may prompt another review.
+- [ ] Confirm the public listing and availability in the intended regions.
 - [ ] Copy the exact Store listing URL. Edit `landing/install/index.html` to point to it, update preview wording and CTA labels on the homepage and support page, and test public links before deploying the website.
 - [ ] Optional later updates include additional localized screenshots, video using the [future storyboard](future/promotional-video-plan.md), and approved marketing assets. Respect review requirements for changes.

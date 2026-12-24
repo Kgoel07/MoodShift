@@ -3,6 +3,9 @@
 | Dashboard field | Value |
 |---|---|
 | Name | musicmonkey |
+| Publisher | musicmonkey |
+| Visibility | Public after approval |
+| Regions | All regions, subject to applicable requirements |
 | Summary | Adjust pitch, EQ and reverb in one Chrome tab. Switch between original audio and your live mix, and save custom presets. |
 | Category | Entertainment |
 | Primary language | English |
@@ -14,6 +17,8 @@
 The name and summary come from the Store manifest. The summary uses 120 of 132 characters. [Chrome manifest description](https://developer.chrome.com/docs/extensions/reference/manifest/description)
 
 ## Detailed description
+
+Add a little spice to your music.
 
 Same song. Different feeling.
 
@@ -32,9 +37,11 @@ Your selected tab’s audio is processed on your device. The extension reads the
 
 Requires desktop Chrome 116 or later. Protected audio, browser pages and some embedded players may be unavailable. Pitch processing adds a short delay. Live effects reset on detected track, video or ad changes. Slowed + Reverb can change playback speed on supported YouTube players.
 
+musicmonkey was co-founded by Kartikey and Aayushman.
+
 ## Listing notes
 
-The description uses pitch, equalizer, reverb, bass, presets and live playback in context. Use the [five screenshots in order](../assets/README.md) and the [release notes](release-notes.md). Verify the three public URLs after deploying the matching site.
+Use the 1.0.7 manifest summary in the package field and the new headline in the detailed description. Use the [five screenshots in order](../assets/README.md) and the [release notes](release-notes.md). Verify the three public URLs after deploying the matching site.
 
 ## Reviewer instructions
 
@@ -44,3 +51,15 @@ Use desktop Chrome 116+ with unprotected audio you may play. No sign-in, paid se
 2. Choose Dreamy, compare Original and Live mix, adjust Pitch and open Effects → Shape → Open Domain Expansion EQ. On Presets, save a mix, change a control and recall the saved mix.
 3. Select Original and verify the settings stay in place. Choose Live mix to hear the same effects again.
 4. Close the panel and confirm capture continues. Reopen from the toolbar, switch to another playing tab via its toolbar action, then choose Settings → End session and check direct playback.
+
+## Publisher decisions
+
+| Field | Confirmed choice or remaining action |
+|---|---|
+| Co-founders | Kartikey and Aayushman, with equal credit. |
+| Publisher | musicmonkey. Keep private verification details in the Developer Dashboard. |
+| Public support email | Pending. Add the verified address to the support page and confirm the dashboard contact separately. |
+| Trader status | Pending publisher determination before submission. |
+| Package | Verify the draft version and compare it with the [approved 1.0.7 ZIP](../1.0.7/musicmonkey-1.0.7.zip). |
+| Distribution | Free, Public after approval, All regions subject to licensing and regional requirements. |
+| Review | Both founders will review public credits and the [privacy disclosures](../privacy/dashboard-declarations.md) before submission. |

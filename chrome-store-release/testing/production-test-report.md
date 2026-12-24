@@ -17,11 +17,15 @@ Windows, Chrome 159.0.8154.113, Node 22.20.0. [Approved ZIP](../1.0.7/musicmonke
 
 Initial archive comparison found checkout line endings. The first Chrome attempt lacked an extracted directory. Staging now checks normalized text and preserves original archive bytes. The validator recognizes the schema.org metadata identifier. Reruns passed. Store lyrics lookup, synchronization and recording tests are inapplicable to the approved three-tab runtime. No live Gemini inference or commercial media was used.
 
+## Homepage and artwork refresh
+
+Chrome 159 verified the headline, founder credit, header spacing and responsive layout at 1440×900, 1024×768, 900×700, 768×1024, 601×800, 390×844 and 320×640. The initial 768 px layout overlapped the record. The smaller headline and narrow-screen header passed the rerun. Local demo playback, vinyl animation, sliders, presets, preview switching, mute, pause and information pages passed. All eight Store graphics passed RGB PNG and dimension checks. The new overview matches the website preview. The approved extension ZIP retains the checksum above.
+
 ## Manual acceptance remaining
 
 1. Listen on Windows and macOS with authorized music, headphones and speakers. Check volume transitions, clipping, pitch timing, speed restoration, ads, protected players and embedded media.
 2. Check Chrome 116, hardware changes, sleep/wake and two-hour CPU/memory behavior with capture active, panel closed and the offscreen document idle. No long-duration measurements were made.
-3. Test Store-channel installation, update migration and uninstall after private approval. Test keyboard-only use and screen readers, physical mobile landing layouts and non-Chromium browsers.
+3. Test Store-channel installation, update migration and uninstall after approval. Test keyboard-only use and screen readers, physical mobile landing layouts and non-Chromium browsers.
 4. Confirm publisher contact, live policy and domain. Verify the dashboard version before upload.
 
 ## Reproduction

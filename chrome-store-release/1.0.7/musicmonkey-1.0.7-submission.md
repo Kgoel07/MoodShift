@@ -4,6 +4,8 @@ The centered logo and Settings gear appear above the track. Original bypasses ef
 
 ## Dashboard copy
 
+Co-founders · Kartikey and Aayushman. See the [current listing and publisher decisions](../listing/store-listing.md#publisher-decisions).
+
 **Suggested manifest description** (included in the ZIP)
 
 Adjust pitch, EQ and reverb in one Chrome tab. Switch between original audio and your live mix, and save custom presets.
@@ -13,6 +15,8 @@ Adjust pitch, EQ and reverb in one Chrome tab. Switch between original audio and
 Customize the sound of a single selected Chrome tab in real time.
 
 **Detailed description**
+
+Add a little spice to your music.
 
 Click musicmonkey on a playing tab to open the side panel. Adjust pitch, shape the sound with an equalizer, add reverb and save presets. Select Original to bypass effects or Live mix to hear them again. To release the tab, choose Settings → End session.
 
@@ -51,7 +55,7 @@ Confirm the Limited Use statement and contact details in the [dashboard workshee
 ## Submission checklist
 
 - Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), accept terms, pay the one-time fee if new, verify contact email and enable Google 2-Step Verification. Complete trader status and any required identity or business verification for your markets.
-- Upload the final ZIP with manifest.json at root. Increase the version if replacing an already uploaded build. Choose language, category (consider Music & Radio if available), detailed description, visibility and regions. Declare paid features if applicable.
+- Upload the final ZIP with manifest.json at root. Increase the version if replacing an already uploaded build. Use publisher musicmonkey, English, Free, Public and All regions. Verify regional eligibility. Use the detailed description and category in the listing guide.
 - Provide the 128 × 128 icon and 1–5 actual screenshots at 1280 × 800 or 640 × 400. Show Listen, Effects and Presets with rights-cleared content.
 - Enter the privacy URL, purpose, permission explanations, remote code answer, data disclosures and certifications. Keep listing, policy and UI consistent.
 - In a clean Chrome profile, test a public playable page, pitch/EQ/reverb, preset persistence, End session, closing the panel, closing or navigating the tab, switching tabs and restoring player speed. Verify only one tab is processed. Test the minimum supported Chrome version and current stable.

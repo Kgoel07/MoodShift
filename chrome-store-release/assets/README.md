@@ -19,9 +19,9 @@ The 1.0.7 screenshots use real Chrome 159 captures at 2× pixel density. Listen,
 
 The hero pairs the landing vinyl with Listen. The equalizer shows the real Bass Boost curve and live spectrum. Pitch crops the active −2 semitone controls and uses a decorative wave outside them. Space shows reverb and echo beside amber rings. Presets pairs the actual saved mix with original sleeve illustrations for Dreamy, Underwater and Bass Boost. All decorative artwork is separate from the captured controls.
 
-The [1.0.3 archive](../backups/1.0.3/assets/README.md) preserves earlier originals and templates. The 1.0.4 backup holds the approved campaign. The renderer refreshes four panels and preserves the standalone EQ capture from 1.0.4. The icon, small tile and marquee are byte-identical to the prior versions.
+The [1.0.3 archive](../backups/1.0.3/assets/README.md) preserves earlier originals and templates. The 1.0.4 backup holds the approved campaign. The renderer refreshes four panels and preserves the standalone EQ capture from 1.0.4. The [original 1.0.7 artwork](../backups/1.0.7/assets/contact-sheet.png) is archived. The overview and both promotional tiles now lead with “Add a little spice to your music.” The icon is unchanged.
 
-From the repository root after the Store build, run:
+For copy changes, run the renderer with `--headline-only`, then run the contact sheet tool. Copy `screenshots/01-overview.png` to `landing/listen.png` for the site preview and social card. For new panel captures, run these commands from the repository root after the Store build.
 
 ```powershell
 $env:MUSICMONKEY_STORE_CAPTURE_DIR = 'chrome-store-release/assets/source/raw'

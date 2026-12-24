@@ -1,6 +1,6 @@
 # musicmonkey privacy policy
 
-This policy covers the Chrome Web Store edition of musicmonkey, version 1.0.7. The developer is Kgoel07. The website demo loads its audio from musicmonkey.net when you start playback or seek. The website host receives ordinary web requests, including IP addresses.
+This policy explains how musicmonkey handles data in its Chrome extension (version 1.0.7) and on this website. The website demo loads its audio from musicmonkey.net when you start playback or seek. The website host receives ordinary web requests, including IP addresses.
 
 ## What happens when you select a tab
 
