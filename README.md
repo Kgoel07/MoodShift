@@ -1,10 +1,10 @@
 # musicmonkey
 
-musicmonkey applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or click **Stop** to restore normal playback.
+musicmonkey applies live audio effects to the Chrome tab you select. Click its toolbar icon on a playing tab to start capture and open the side panel. The audio keeps playing when the panel closes or you switch tabs. Click the icon on another playing tab to change sources, or choose **Settings → End session** to restore normal playback.
 
-## Chrome Web Store 1.0 · local audio and lyrics
+## Chrome Web Store 1.0 · local audio
 
-Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the Store package. It includes Listen, Effects, Lyrics and Presets. Opening Lyrics starts LRCLIB lookup. New tracks are looked up only while Lyrics stays open. Chords, AI, voice and remote artwork stay in development. Vocal separation is outside the release.
+Use the [release checklist and download](CHROME_STORE_CHECKLIST.md). Run `npm run build:extension:store` followed by `npm run package:extension:store` for the Store package. The Store commands stage and verify the approved 1.0.7 snapshot with Listen, Effects and Presets. The TypeScript development and cloud builds support separate online features.
 
 ## Install and build the connected development edition
 
@@ -49,7 +49,7 @@ Sound Preferences saves notes locally. Enable **Use remembered sound preferences
 
 ## Lyrics and locally estimated chords
 
-Opening **Lyrics** looks up title and artist with LRCLIB and uses available playback clocks to follow the song. You can correct the search, change the Lyric offset, and use page captions when available. Playback and latency compensation account for pause, seeks, player rate, and the active pitch stage. LRCLIB remains part of this release. See the [release checklist](CHROME_STORE_CHECKLIST.md) for provider and release requirements.
+In connected builds, opening **Lyrics** looks up title and artist with LRCLIB and uses available playback clocks to follow the song. You can correct the search, change the Lyric offset, and use page captions when available. Playback and latency compensation account for pause, seeks, player rate, and the active pitch stage. LRCLIB is available in connected builds. See the [release checklist](CHROME_STORE_CHECKLIST.md) for provider and release requirements.
 
 In development builds, open **Lyrics → Chords** while a captured tab plays. **Locally estimated chords** shows recent major and minor triad estimates and corresponding guitar and piano diagrams. Select a recent estimate to inspect it. Chords follow the captured signal on YouTube and other tabs. Highlighting uses the measured output delay when available. Complex or quiet passages may produce few estimates. YouTube ads pause chord estimates when the player identifies an ad.
 

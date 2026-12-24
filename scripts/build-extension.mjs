@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'dotenv';
 import { build } from 'esbuild';
+import { unzipSync } from 'fflate';
 import { deploymentFromEnv } from '../extension/src/shared/deployment.ts';
 
 const dir = new URL('../extension/', import.meta.url);
@@ -34,63 +35,58 @@ for (const part of workspacePath.split(sep)) {
   if (entry && (!entry.isDirectory() || entry.isSymbolicLink())) throw new Error('The output path contains a link or file.');
 }
 await rm(outdir, { recursive: true, force: true });
-const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
-const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
-const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
-const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'assets/space-grotesk.woff2'];
+// The approved Store runtime is a versioned snapshot. The TypeScript tree
+// builds the connected editions and has a different panel and privacy model.
 if (store) {
-  manifest.host_permissions = ['https://lrclib.net/*'];
-  delete manifest.commands;
-  manifest.version = '1.0.4';
-  manifest.description = 'Transform your browser audio with live pitch shifting, equalizer, reverb, and personalized sound presets.';
-  manifest.content_security_policy.extension_pages += " connect-src 'self' https://lrclib.net; img-src 'self'; font-src 'self';";
+  const release = new URL('../chrome-store-release/1.0.7/', import.meta.url);
+  const files = unzipSync(await readFile(new URL('musicmonkey-1.0.7.zip', release)));
+  await mkdir(resolve(outdir, 'assets'), { recursive: true });
+  for (const file of ['manifest.json', 'THIRD_PARTY_LICENSES.txt', 'background.js', 'domain.html',
+    'domain.js', 'offscreen.html', 'offscreen.js', 'pitch-processor.mjs', 'sidepanel.css',
+    'sidepanel.html', 'sidepanel.js', 'tuning.css', 'youtube-playback.js', 'assets/dm-sans.woff2',
+    'assets/space-grotesk.woff2', ...[16, 32, 48, 128].map(size => 'assets/icon-' + size + '.png')]) {
+    const checkedOut = await readFile(new URL('extension/' + file, release));
+    const approved = Buffer.from(files[file]);
+    // Git can change text line endings on checkout. Preserve the original archive bytes.
+    const normalize = bytes => bytes.toString('utf8').replaceAll('\r\n', '\n');
+    if (!checkedOut.equals(approved) && (file.startsWith('assets/') || normalize(checkedOut) !== normalize(approved))) {
+      throw new Error('Store snapshot differs from its archive: ' + file);
+    }
+    await writeFile(resolve(outdir, file), approved);
+  }
+  console.log('Staged musicmonkey 1.0.7 Store runtime.');
 } else {
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
+  const entries = ['background', 'offscreen', 'sidepanel', 'domain', 'voice', 'youtube-playback'];
+  const pages = ['offscreen.html', 'sidepanel.html', 'sidepanel.css', 'domain.html', 'tuning.css', 'voice.html', 'voice.css'];
+  const assets = [...Object.values(manifest.icons), 'assets/dm-sans.woff2', 'assets/space-grotesk.woff2'];
   const apiUrl = new URL(config.apiBaseUrl);
   const apiPattern = apiUrl.protocol + '//' + apiUrl.hostname + '/*';
   manifest.host_permissions = [apiPattern, ...manifest.host_permissions.filter(pattern => pattern !== 'http://127.0.0.1/*')];
   manifest.content_security_policy.extension_pages += " connect-src 'self' " + config.apiBaseUrl
     + " https://lrclib.net; img-src 'self' https://i.ytimg.com;";
-}
 
-await mkdir(resolve(outdir, 'assets'), { recursive: true });
-await build({
-  // The command registry constructs descriptors at import time. Drop the entire
-  // module when all online consumers have been compiled out.
-  plugins: store ? [{
-    name: 'store-tree-shaking',
-    setup(builder) {
-      builder.onResolve({ filter: /\/(controls|display-settings|unsupported-command)(\.js)?$/ }, args => ({
-        path: resolve(args.resolveDir, args.path.replace(/\.js$/, '') + '.ts'),
-        sideEffects: false,
-      }));
+  await mkdir(resolve(outdir, 'assets'), { recursive: true });
+  await build({
+    entryPoints: entries.map(name => `extension/src/${name}.ts`),
+    outdir,
+    define: {
+      'globalThis.MOODSHIFT_OFFLINE': JSON.stringify(false),
+      __MOODSHIFT_BUILD_MODE__: JSON.stringify(config.mode),
+      __MOODSHIFT_API_ORIGIN__: JSON.stringify(config.apiBaseUrl),
     },
-  }] : [],
-  entryPoints: entries.filter(name => !store || name !== 'voice')
-    .map(name => `extension/src/${name}.ts`),
-  outdir,
-  define: {
-    'globalThis.MOODSHIFT_OFFLINE': JSON.stringify(store),
-    __MOODSHIFT_BUILD_MODE__: JSON.stringify(config.mode),
-    __MOODSHIFT_API_ORIGIN__: JSON.stringify(config.apiBaseUrl),
-  },
-  bundle: true,
-  minifySyntax: config.mode !== 'development',
-  format: 'iife',
-  target: 'chrome116',
-  logLevel: 'info',
-});
-await Promise.all([
-  copyFile(fileURLToPath(import.meta.resolve('signalsmith-stretch')), resolve(outdir, 'pitch-processor.mjs')),
-  copyFile(new URL('../THIRD_PARTY_LICENSES.txt', import.meta.url), resolve(outdir, 'THIRD_PARTY_LICENSES.txt')),
-  ...assets.map(path => copyFile(new URL(path, dir), resolve(outdir, path))),
-  writeFile(resolve(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n'),
-  ...pages.filter(name => !store || !name.startsWith('voice.')).map(async name => {
-    const source = new URL(`src/${name}`, dir);
-    if (!store || !['sidepanel.html', 'sidepanel.css'].includes(name)) return copyFile(source, resolve(outdir, name));
-    const content = (await readFile(source, 'utf8'))
-      .replace(/<!-- online -->[\s\S]*?<!-- \/online -->/g, '')
-      .replace(/\/\* online \*\/[\s\S]*?\/\* \/online \*\//g, '');
-    return writeFile(resolve(outdir, name), content);
-  }),
-]);
-if (!store && config.mode !== 'development') console.log(`musicmonkey ${target} API: ${config.apiBaseUrl}`);
+    bundle: true,
+    minifySyntax: config.mode !== 'development',
+    format: 'iife',
+    target: 'chrome116',
+    logLevel: 'info',
+  });
+  await Promise.all([
+    copyFile(fileURLToPath(import.meta.resolve('signalsmith-stretch')), resolve(outdir, 'pitch-processor.mjs')),
+    copyFile(new URL('../THIRD_PARTY_LICENSES.txt', import.meta.url), resolve(outdir, 'THIRD_PARTY_LICENSES.txt')),
+    ...assets.map(path => copyFile(new URL(path, dir), resolve(outdir, path))),
+    writeFile(resolve(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n'),
+    ...pages.map(name => copyFile(new URL(`src/${name}`, dir), resolve(outdir, name))),
+  ]);
+  if (config.mode !== 'development') console.log(`musicmonkey ${target} API: ${config.apiBaseUrl}`);
+}

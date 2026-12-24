@@ -22,7 +22,7 @@ export async function checkPanelScroll({ send, evaluate, panel }) {
         const source = document.querySelector('.source').getBoundingClientRect();
         return {
           navAtBottom: Math.abs(nav.bottom - innerHeight) <= 1,
-          sourceAtTop: Math.abs(source.top) <= 1,
+          sourceAtTop: Math.abs(source.top - (document.querySelector('.brand-bar')?.getBoundingClientRect().bottom ?? 0)) <= 1,
           innerScroll: scroll.clientHeight > 0 && scroll.scrollTop <= scroll.scrollHeight - scroll.clientHeight + 1,
           documentLocked: window.scrollY === 0 && document.body.scrollTop === 0 && document.documentElement.scrollHeight <= innerHeight,
           fits: document.documentElement.scrollWidth <= innerWidth,

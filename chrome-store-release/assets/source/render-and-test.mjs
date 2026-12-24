@@ -24,7 +24,7 @@ const server=createServer(async (req,res)=>{
   }catch{res.writeHead(404);res.end('Not found');}
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
-const origin=`http://127.0.0.1:${server.address().port}`;
+const origin=process.argv.includes('--live')?'https://musicmonkey.net':`http://127.0.0.1:${server.address().port}`;
 let proxy;
 if(process.argv.includes('--proxy-health')){
   const {config}=await import('dotenv');config({path:'server/.env',quiet:true});
@@ -52,9 +52,9 @@ try{
     const result=await until(()=>evaluate(sessionId,"(()=>{try{return JSON.parse(document.body.innerText)}catch{return null}})()"),value=>value?.ok===true);
     console.log('Loopback proxy health: '+JSON.stringify(result));await send('Target.closeTarget',{targetId});
   }
-  if(!process.argv.includes('--landing-only')){
+  if(!process.argv.includes('--landing-only') && !process.argv.includes('--live')){
     for(const [feature,name,width,height] of [
-      ['listen','screenshots/01-overview.png',1280,800],['equalizer','screenshots/02-equalizer.png',1280,800],['pitch','screenshots/03-pitch.png',1280,800],['reverb','screenshots/04-reverb.png',1280,800],['presets','screenshots/05-presets.png',1280,800]]){
+      ['listen','screenshots/01-overview.png',1280,800],['pitch','screenshots/03-pitch.png',1280,800],['reverb','screenshots/04-reverb.png',1280,800],['presets','screenshots/05-presets.png',1280,800]]){
       const {targetId,sessionId}=await page('/release-source/artwork.html?feature='+feature,width,height);
       assert.equal(await evaluate(sessionId,'Promise.all([...document.images].map(i=>i.decode())).then(()=>true)'),true);
       const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},sessionId);
@@ -70,11 +70,16 @@ try{
   }
   await dimensions(1440,900,sessionId);
   assert.ok(await check("Boolean(document.querySelector('meta[property=\"og:title\"]') && document.querySelector('link[rel=canonical]'))"));
+  assert.ok(await check("document.body.innerText.includes('End session')"));
   const resourceTiming=await check("({loadMs:Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd),transferBytes:performance.getEntriesByType('resource').reduce((n,r)=>n+r.transferSize,0),audioRequests:performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.m4a')).length})");
-  assert.equal(resourceTiming.audioRequests,0,'Audio downloads are deferred until playback');console.log('Landing local navigation metrics: '+JSON.stringify(resourceTiming));
+  assert.equal(resourceTiming.audioRequests,0,'Audio downloads are deferred until playback');console.log('Landing navigation metrics: '+JSON.stringify(resourceTiming));
   const links=await check("[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')).filter(h=>h.startsWith('/')&&!h.startsWith('//')).map(h=>h.split('#')[0]).filter(Boolean))]");
   for(const link of links)assert.ok(await check(`fetch(${JSON.stringify(link)}).then(r=>r.ok)`),link);
-  for(const link of ['/privacy/','/support/','/install/','/licenses/']){const p=await page(link,390,844);assert.ok(await evaluate(p.sessionId,'Boolean(document.querySelector("main h1")) && document.documentElement.scrollWidth <= innerWidth+1'));await send('Target.closeTarget',{targetId:p.targetId});}
+  for(const link of ['/privacy/','/support/','/install/','/licenses/']){const p=await page(link,390,844);assert.ok(await evaluate(p.sessionId,'Boolean(document.querySelector("main h1")) && document.documentElement.scrollWidth <= innerWidth+1'));const text=await evaluate(p.sessionId,'document.body.innerText');
+    assert.doesNotMatch(text, /LRCLIB|lyrics|chords|Gemini/i);
+    if(link==='/privacy/')assert.match(text,/1[.]0[.]7/);
+    if(link==='/support/')assert.match(text,/End session/);
+    await send('Target.closeTarget',{targetId:p.targetId});}
   await check("document.querySelector('[data-play]').click()");await until(()=>check("document.querySelector('#stage-status').textContent"),text=>text==='Now playing');
   await until(()=>check("getComputedStyle(document.querySelector('.record')).animationPlayState"),state=>state==='running');
   await check("document.querySelector('[data-mode=live]').click(); document.querySelector('[data-preset=dreamy]').click()");assert.ok(await check("document.querySelector('[data-mode=live]').getAttribute('aria-pressed')==='true'"));

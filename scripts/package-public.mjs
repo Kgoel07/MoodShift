@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { lstat, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parse } from 'dotenv';
-import { zipSync } from 'fflate';
+import { createHash } from 'node:crypto';
+import { unzipSync, zipSync } from 'fflate';
 import { deploymentFromEnv } from '../extension/src/shared/deployment.ts';
 
 const store = process.argv[2] === '--store';
 const test = process.argv[2] === '--test-package';
 if (process.argv.length > (test || store ? 3 : 2)) throw new Error('Use --test-package for an isolated QA package.');
 const root = resolve(store ? 'extension/dist-store' : 'extension/dist-public');
-const env = { ...parse(await readFile('extension/.env.local', 'utf8').catch(error => {
+const env = store ? {} : { ...parse(await readFile('extension/.env.local', 'utf8').catch(error => {
   if (error.code !== 'ENOENT') throw error;
   return '';
 })), ...process.env };
@@ -38,13 +39,17 @@ assert.equal(manifest.action.default_popup, undefined);
 assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'tabCapture', 'offscreen', 'sidePanel', 'storage']);
 assert.equal(manifest.content_scripts, undefined);
 if (store) {
-  assert.deepEqual(manifest.host_permissions, ['https://lrclib.net/*']);
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.optional_host_permissions, undefined);
+  assert.equal(manifest.name, 'musicmonkey');
+  assert.equal(manifest.version, '1.0.7');
+  assert.equal(manifest.description, 'Adjust pitch, EQ and reverb in one Chrome tab. Switch between original audio and your live mix, and save custom presets.');
   assert.equal(manifest.commands, undefined);
   assert.equal(manifest.content_security_policy.extension_pages,
-    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://lrclib.net; img-src 'self'; font-src 'self';");
+    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self';");
   const panel = entries['sidepanel.html'].toString();
-  assert.deepEqual([...panel.matchAll(/id="nav-([a-z]+)"/g)].map(match => match[1]), ['listen', 'shape', 'lyrics', 'presets']);
-  assert.doesNotMatch(panel, /id="(?:interpret|personalization|voice-command|lyric-tabs|view-tab-chords|view-chords|chords)"/);
+  assert.deepEqual([...panel.matchAll(/id="nav-([a-z]+)"/g)].map(match => match[1]), ['listen', 'shape', 'presets']);
+  assert.doesNotMatch(panel, /id="(?:nav-lyrics|page-lyrics|lyrics|interpret|personalization|voice-command|lyric-tabs|view-tab-chords|view-chords|chords)"/);
 } else {
   assert.deepEqual(manifest.host_permissions, [publicUrl + '/*', 'https://lrclib.net/*']);
   assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'self' " + publicUrl));
@@ -56,9 +61,7 @@ for (const [name, bytes] of Object.entries(entries)) {
   if (store) {
     const source = bytes.toString();
     assert.doesNotMatch(source, /XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|moodshiftInstallationId|Gemini|moodshift-live-chords|APPLY_CONTROLS|OPEN_VOICE|#interpret|api\/interpret/i, name);
-    const allowedUrls = new Set(['https://lrclib.net/api/search', 'https://lrclib.net/*', 'https://lrclib.net', 'https://musicmonkey.net/', 'https://schema.org/MusicRecording']);
-    for (const url of source.match(/https:\/\/[^\s;"'`)]+/g) ?? []) assert.ok(allowedUrls.has(url), `Unexpected URL in ${name}: ${url}`);
-    if (name !== 'background.js') assert.doesNotMatch(source, /\bfetch\s*[.(]/, name);
+    assert.doesNotMatch(source, /lrclib|https:\/\/(?!schema\.org\/MusicRecording\b)|\bfetch\s*[.(]|LYRICS_LOOKUP/i, name);
   }
   assert.ok(!retired.test(bytes.toString()) && !bytes.includes(new URL(developer).origin), `Unexpected private or development content in ${name}.`);
 }
@@ -67,6 +70,18 @@ assert.ok(entries['pitch-processor.mjs'].equals(packagedPitch));
 const target = store ? 'extension/moodshift-offline-store.zip' : test ? '.moodshift-test/public-refinement/moodshift-public-test.zip' : 'extension/moodshift-chrome-store.zip';
 if (test) await mkdir('.moodshift-test/public-refinement', { recursive: true });
 const temporary = target + '.tmp';
-await writeFile(temporary, zipSync(entries, { level: 9, mtime: new Date(2020, 0, 1) }));
+let archive;
+if (store) {
+  // Preserve the approved archive format and verify every staged byte before reuse.
+  archive = await readFile('chrome-store-release/1.0.7/musicmonkey-1.0.7.zip');
+  assert.equal(createHash('sha256').update(archive).digest('hex'),
+    '02209ce6ce1b11eefeb40dfec9b3f21195a311f1a62a98c7f43e8fdfbaac6026');
+  const approved = unzipSync(archive);
+  assert.deepEqual(Object.keys(approved).sort(), files);
+  for (const name of files) assert.ok(entries[name].equals(approved[name]), name);
+} else {
+  archive = zipSync(entries, { level: 9, mtime: new Date(2020, 0, 1) });
+}
+await writeFile(temporary, archive);
 await rename(temporary, target);
 console.log(`Verified and packaged ${files.length} public extension files to ${target}.`);

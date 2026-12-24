@@ -303,7 +303,7 @@ audio.addEventListener('error', () => {
   updatePlayback();
   showError('The demo could not play. Try selecting another track.');
 });
-const productImages = { listen: 'Listen panel with real pitch, reverb and Original / Live mix controls', shape: 'Effects panel with the six-band equalizer', presets: 'Presets panel with built-in and saved presets' };
+const productImages = { listen: 'Listen panel with real pitch, reverb and Original / Live mix controls', shape: 'interactive equalizer with the Bass Boost curve', presets: 'Presets panel with built-in and saved presets' };
 $$('[data-product]').forEach(button => button.addEventListener('click', () => {
   $$('[data-product]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
   $('#product-image').src = button.dataset.product + '.png'; $('#product-image').alt = 'Actual musicmonkey ' + productImages[button.dataset.product];

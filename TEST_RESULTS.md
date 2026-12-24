@@ -1,3 +1,7 @@
+## musicmonkey 1.0.7 · December 24, 2026
+
+The [production report](chrome-store-release/testing/production-test-report.md) supersedes the earlier simulated 1.0.7 checks. Windows Chrome 159 loaded the extracted ZIP with real tab capture, three tabs, monitor switching, pitch, EQ, reverb, preset restart, reload and cleanup. The 19-file archive, three builds, typecheck, 145 unit tests, npm audit, local website and proxy checks passed. Store lyrics tests were retired for this runtime. Hardware, listening, long sessions and Store lifecycle remain pending.
+
 ## musicmonkey 1.0.4 · Lyrics privacy and final Store package · 2026-12-22
 
 - **Build and package passed.** Dependency install and audit (zero reported vulnerabilities), typecheck, 145 tests in 18 files, local/cloud/Store builds and the 19-file ZIP passed. The [candidate](chrome-store-release/musicmonkey-1.0.4.zip) has SHA-256 `0cc6bb626426fde0573629cc8627c60b0a064436289583286e71d9fd06c8fbeb`.

@@ -1,24 +1,24 @@
-# Manual submission walkthrough · musicmonkey 1.0.4
+# Manual submission walkthrough · musicmonkey 1.0.7
 
 ## 1. Prepare the owner and candidate
 
 - [ ] Use a long-lived Google account owned by the publisher. Register in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), review Google's terms, enable two-step verification, and pay the registration fee displayed by Google if required.
 - [ ] Complete publisher display name, verified contact details and any identity verification. Determine and declare trader/non-trader status as appropriate. See [registration](https://developer.chrome.com/docs/webstore/register) and [trader verification FAQ](https://developer.chrome.com/docs/webstore/program-policies/trader-verification-faq).
-- [ ] Confirm brand rights, permission to display LRCLIB lyrics in your chosen territories, provider logging and retention, the policy’s Limited Use statement and the existing developer name Kgoel07. Software licensing alone does not settle lyrics rights.
+- [ ] Confirm brand rights, the policy’s Limited Use statement and the developer name Kgoel07.
 - [ ] Review [test results and manual acceptance](testing/production-test-report.md).
 - [ ] Deploy the matching website using the steps below and confirm public privacy and support links work without authentication.
-- [x] Package format, manifest root, permissions, allowlist and checksum verified. Upload the [1.0.4 ZIP](musicmonkey-1.0.4.zip), SHA-256 `0cc6bb626426fde0573629cc8627c60b0a064436289583286e71d9fd06c8fbeb`.
+- [x] Package format, manifest root, permissions, allowlist and checksum verified. Upload the [1.0.7 ZIP](1.0.7/musicmonkey-1.0.7.zip), SHA-256 `02209ce6ce1b11eefeb40dfec9b3f21195a311f1a62a98c7f43e8fdfbaac6026`.
 
 ### Website and email
 
 1. In [landing/support/index.html](../landing/support/index.html), replace `PUBLISHER_EMAIL` with the verified address. Remove the surrounding comment including the instruction line, leaving the paragraph and mail link visible. This is the only website address setting. Verify your publisher contact email separately in the dashboard account settings.
 2. Preview locally with `python -m http.server 8123 --bind 127.0.0.1 --directory landing`. Check the email link and the policy at `/privacy/`.
-3. Use the existing Vercel landing project associated with musicmonkey.net. Supply the updated `landing/` directory as its static project root. Keep its existing `vercel.json` settings. Verify the preview includes 1.0.4, the Lyrics disclosure, audio demo and invitation instructions. Promote the verified site to production when ready.
-4. Recheck `https://musicmonkey.net/`, `/support/`, `/privacy/`, `/licenses/` and `/install/` in a signed-out browser. Confirm the live copy describes the four Store views and the contact link works. Keep preview installation instructions until the listing is public.
+3. Use the existing Vercel landing project associated with musicmonkey.net. Supply the updated `landing/` directory as its static project root. Keep its existing `vercel.json` settings. Verify the preview includes 1.0.7, the local processing disclosure, audio demo and invitation instructions. Promote the verified site to production when ready.
+4. Recheck `https://musicmonkey.net/`, `/support/`, `/privacy/`, `/licenses/` and `/install/` in a signed-out browser. Confirm the live copy describes the three Store views and the contact link works. Keep preview installation instructions until the listing is public.
 
 ## 2. Dashboard item and package
 
-Check the developer account for a musicmonkey draft or published item, including any upload of 1.0.3. Use **Package → Upload new package** on the existing item where available. Choose **New item** only if none exists. Confirm the latest uploaded version is lower than 1.0.4 before uploading. If it is already 1.0.4 or higher, compare the package and increment, rebuild and retest if a new upload is necessary. Inspect the item ID, name, version, Chrome 116 minimum and requested permissions. [Publishing](https://developer.chrome.com/docs/webstore/publish) · [Updating an item](https://developer.chrome.com/docs/webstore/update)
+Check the developer account for a musicmonkey draft or published item, including any upload of 1.0.7. Use **Package → Upload new package** on the existing item where available. Choose **New item** only if none exists. Confirm the latest uploaded version is lower than 1.0.7 before uploading. If 1.0.7 is already uploaded, verify its contents and use that draft if identical. For any replacement increase the version above the latest upload and retest. Inspect the item ID, name, version, Chrome 116 minimum and requested permissions. [Publishing](https://developer.chrome.com/docs/webstore/publish) · [Updating an item](https://developer.chrome.com/docs/webstore/update)
 
 ## 3. Store listing tab
 
@@ -34,7 +34,7 @@ See [listing fields](https://developer.chrome.com/docs/webstore/cws-dashboard-li
 ## 4. Privacy practices and review instructions
 
 1. Paste [single purpose](privacy/dashboard-declarations.md#single-purpose).
-2. Paste each API and host permission justification from [permission-justifications.md](privacy/permission-justifications.md).
+2. Paste each API permission justification from [permission-justifications.md](privacy/permission-justifications.md).
 3. Select the remote-code answer after checking the matching manifest. Use the same document's explanation of bundled WASM.
 4. Review [data categories and certifications](privacy/dashboard-declarations.md) against [source audit](privacy/privacy-audit.md), the provider's terms and business practices. Select all applicable categories and certify only after owner verification.
 5. Add privacy policy URL `https://musicmonkey.net/privacy/`.

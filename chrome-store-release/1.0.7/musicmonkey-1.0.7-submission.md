@@ -36,9 +36,9 @@ musicmonkey processes the selected tab’s audio on your device. It reads the se
 
 ## Privacy policy draft for your website
 
-Complete the bracketed items and publish at a public HTTPS URL before submission.
+Use the [current public policy](../../landing/privacy/index.html) and confirm the publisher contact.
 
-**musicmonkey privacy policy · Effective [date] · [publisher and contact email]**
+**musicmonkey privacy policy · 1.0.7**
 
 When you select a tab, musicmonkey processes its audio on your device to apply effects and play the result. It does not upload audio. It uses the selected tab’s URL, title, media identifiers, playback timing and player metadata to connect controls, detect track changes and synchronize playback.
 
@@ -46,7 +46,7 @@ The extension does not send audio, page addresses or music metadata to an extern
 
 Presets and display preferences are stored locally. Remove saved presets from Presets. Temporary capture and tuning state use browser session storage. Uninstalling the extension removes its extension storage.
 
-[Confirm before publishing] We do not sell user data or use it for advertising or credit decisions. The use of information received from Google APIs will adhere to the Chrome Web Store User Data Policy, including the Limited Use requirements. Contact [email] for privacy questions.
+Confirm the Limited Use statement and contact details in the [dashboard worksheet](../privacy/dashboard-declarations.md).
 
 ## Submission checklist
 

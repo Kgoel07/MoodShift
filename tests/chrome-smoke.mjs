@@ -1,4 +1,4 @@
-import { checkLyricsPrivacy, checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
+import { checkRecordings, recordingFixture } from './lyrics-versions-browser.mjs';
 import { checkPanelScroll, checkRedesign } from './redesign-browser.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -21,7 +21,7 @@ const tuning = process.env.MOODSHIFT_TUNING_TEST ? tuningTone() : undefined;
 const commands = process.env.MOODSHIFT_COMMAND_TEST ? commandFixture() : undefined;
 const recording = process.env.MOODSHIFT_RECORDING_TEST === '1';
 const store = process.argv.includes('--store');
-const lyricPlayer = store || recording ? recordingFixture() : undefined;
+const lyricPlayer = recording ? recordingFixture() : undefined;
 if (store) extensionPath = resolve('extension/dist-store');
 const pitchOnly = process.argv.includes('--pitch-only');
 const pitchModule = pitchOnly ? await readFile(resolve(extensionPath, 'pitch-processor.mjs')) : null;
@@ -223,19 +223,30 @@ async function checkExtension() {
   if (store) {
     const view = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Store panel')).targetId);
     const query = expression => evaluate(view, expression);
-    await until(() => query("document.querySelector('#stop-live')?.disabled"), disabled => disabled === false, 'Live controls');
-    await checkLyricsPrivacy({ query, evaluate, source, until, wait });
+    await until(() => query("document.querySelector('#stop')?.disabled"), disabled => disabled === false, 'Live controls');
+    assert.equal(await query('chrome.runtime.getManifest().host_permissions === undefined'), true);
+    assert.equal(await query("document.querySelector('#stop').textContent"), 'End session');
+    await query("document.querySelector('#open-settings').click()");
+    assert.equal(await query("document.querySelector('#settings-dialog').open"), true);
+    await query("document.querySelector('#settings-dialog').close()");
     if (process.env.MOODSHIFT_UI_TEST) await checkPanelScroll({ send, evaluate, panel: view });
     assert.equal(await query("document.querySelectorAll('#interpret,#voice-command,#personalization,#chords,#lyric-tabs').length"), 0);
-    assert.deepEqual(await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.textContent)"), ['Listen', 'Effects', 'Lyrics', 'Presets']);
+    assert.deepEqual(await query("[...document.querySelectorAll('#primary-nav button')].map(b => b.textContent)"), ['Listen', 'Effects', 'Presets']);
     await query("document.querySelector('#nav-listen').focus()");
     await query("document.querySelector('#nav-listen').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}))");
     assert.equal(await query("document.activeElement.id"), 'nav-presets');
-    assert.equal(await query("document.querySelectorAll('#nav-lyrics,#page-lyrics,#playback-preview,#lyrics').length"), 4);
-    assert.equal(await query("document.querySelector('#preview-label').textContent"), 'Current lyrics');
-    assert.equal(await query("document.querySelector('#playback-preview').click(); document.querySelector('#page-lyrics').hidden"), false);
-    for (const name of ['shape', 'lyrics', 'presets', 'listen']) {
+    assert.equal(await query("document.querySelectorAll('#nav-lyrics,#page-lyrics,#playback-preview,#lyrics').length"), 0);
+    for (const name of ['shape', 'presets', 'listen']) {
       assert.equal(await query(`document.querySelector('#nav-${name}').click(); document.querySelector('#page-${name}').hidden`), false);
+    }
+    assert.equal(await query("performance.getEntriesByType('resource').some(r => /^https?:/.test(r.name))"), false);
+    const mix = async () => (await evaluate(sw, read)).status;
+    await query("document.querySelector('#presets [data-audio-preset=Dreamy]').click()");
+    await until(mix, state => state.effects.reverbMix === 0.33, 'Dreamy mix');
+    for (const mode of ['original', 'modified']) {
+      await query(`document.querySelector('[data-mode=${mode}]').click()`);
+      const state = await until(mix, state => state.monitor === mode, 'Monitor ' + mode);
+      assert.equal(state.effects.reverbMix, 0.33);
     }
     if (process.env.MUSICMONKEY_STORE_CAPTURE_DIR) {
       const { captureListingPanels } = await import('../chrome-store-release/assets/source/capture-panels.mjs');
@@ -498,6 +509,7 @@ async function checkExtension() {
   const panel = await find(t => t.url === origin + '/sidepanel.html', 'side panel');
   const view = await attach(panel.targetId);
   await until(() => evaluate(view, "!document.querySelector('#stop').disabled"), Boolean, 'Stop is available');
+  if (store) await evaluate(view, "document.querySelector('#open-settings').click()");
   await evaluate(view, "document.querySelector('#stop').click()");
   await until(async () => (await evaluate(sw, read)).status.phase, phase => phase === 'ready', 'Stop acknowledged');
   await until(async () => (await evaluate(sw, 'chrome.tabCapture.getCapturedTabs()'))
@@ -538,7 +550,7 @@ async function checkExtension() {
     assert.equal(reloaded.status.effects.bassDb, 0);
     const reloadedPanel = await attach((await find(t => t.url === origin + '/sidepanel.html', 'Reloaded panel')).targetId);
     await until(() => evaluate(reloadedPanel, "Boolean(document.querySelector('#stop') && !document.querySelector('#stop').disabled)"), Boolean, 'Reloaded Stop');
-    await evaluate(reloadedPanel, "document.querySelector('#stop').click()");
+    await evaluate(reloadedPanel, "document.querySelector('#open-settings').click(); document.querySelector('#stop').click()");
     await until(async () => (await evaluate(sw, read)).status.phase, phase => phase === 'ready', 'Reloaded capture stopped');
     console.log('Extensions page Reload, new capture and Stop passed.');
   }
