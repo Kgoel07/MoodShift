@@ -246,7 +246,7 @@ em {
   color: var(--amber);
 }
 
-nav {
+.site-header nav {
   display: flex;
   align-items: center;
   gap: clamp(18px,3.1vw,49px);
@@ -254,7 +254,7 @@ nav {
   font-weight: 550;
 }
 
-nav a {
+.site-header nav a {
   padding: 10px 0;
 }
 
@@ -1832,13 +1832,92 @@ input[type=range] {
   scrollbar-width: none;
 }
 
+.landing-scroll.sliding { scroll-snap-type: none; }
 .landing-scroll::-webkit-scrollbar { display: none; }
+
+.section-rail {
+  --mark: #f7dfb97a;
+  --current: var(--amber);
+  position: fixed;
+  z-index: 7;
+  top: 50%;
+  right: clamp(9px, 1.1vw, 20px);
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity .25s;
+}
+
+.section-rail.on-light {
+  --mark: #39241466;
+  --current: #a64b08;
+}
+
+.section-rail.visible,
+.section-rail:has(:focus-visible) {
+  opacity: 1;
+}
+
+.section-rail a {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: clamp(24px, 3vw, 42px);
+  height: min(29px, 8dvh);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.section-rail a::after {
+  content: "";
+  width: 34%;
+  height: 3px;
+  background: var(--mark);
+  border-radius: 4px;
+  transition: width .18s, background .18s;
+}
+
+.section-rail a[aria-current]::after,
+.section-rail a:focus-visible::after {
+  width: 78%;
+  background: var(--current);
+}
+
+.section-rail span {
+  position: absolute;
+  right: 100%;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  background: #211e1b;
+  color: var(--text);
+  font: 600 13px DM, sans-serif;
+  padding: 5px 10px;
+  border-radius: 7px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.section-rail a:focus-visible span { opacity: 1; }
+
+@media (hover: hover) {
+  .section-rail:hover, .section-rail a:hover span { opacity: 1; }
+  .section-rail a:hover::after { background: var(--current); width: 78%; }
+}
+
+@media (max-width: 700px) {
+  .section-rail { right: 5px; }
+  .section-rail a { width: 15px; height: min(34px, 8dvh); }
+  .section-rail:not(.visible):not(:focus-within) { pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-rail, .section-rail a::after { transition: none; }
+}
 
 .landing-pane {
   block-size: 100vh;
   block-size: 100dvh;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;

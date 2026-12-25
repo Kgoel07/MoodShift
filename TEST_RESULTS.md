@@ -1,3 +1,7 @@
+## Homepage scrolling and section shortcuts
+
+Playwright with local Chrome on Windows passed at 1440 × 900 and emulated 390 × 844. A single wheel step advanced one section. After tuning sensitivity, repeated wheel input moved from section two to four, reversed to two and advanced to five, settling exactly at each boundary. The How it works shortcut, active indicator, idle fade, mobile inner scroll, simulated swipe and reduced motion passed. No page or console errors appeared. Physical trackpads and mobile hardware remain untested.
+
 ## musicmonkey 1.0.7 · December 24, 2026
 
 The [production report](chrome-store-release/testing/production-test-report.md) supersedes the earlier simulated 1.0.7 checks. Windows Chrome 159 loaded the extracted ZIP with real tab capture, three tabs, monitor switching, pitch, EQ, reverb, preset restart, reload and cleanup. The 19-file archive, three builds, typecheck, 145 unit tests, npm audit, local website and proxy checks passed. Store lyrics tests were retired for this runtime. Hardware, listening, long sessions and Store lifecycle remain pending.
