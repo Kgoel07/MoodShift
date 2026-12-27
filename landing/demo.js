@@ -16,7 +16,6 @@ const presets = {
   slowed: { name: 'Slowed + Reverb', ...neutral, reverb: reverbPresets.slowed.amount, space: 'slowed', speed: .85 },
   bass: { name: 'Bass Boost', ...neutral, bass: 5 },
 };
-const colors = { original: '#ffb45e', dreamy: '#c6a7ff', hall: '#ffc775', slowed: '#9fbfff', bass: '#ff929c', custom: '#a7dfc3' };
 const audio = new Audio();
 audio.loop = true;
 audio.preload = 'none';
@@ -73,15 +72,47 @@ function renderMixNote() {
   const note = mode === 'original' ? 'Hear the original recording.' : pitchPhase === 'starting' ? 'Preparing pitch processing…' : 'Live Mix · changes are applied as you listen.';
   $('#mix-note').textContent = note;
 }
+function paintRange(input) {
+  const position = (input.valueAsNumber - input.min) / (input.max - input.min);
+  input.style.setProperty('--level', (position * 100) + '%');
+}
+
+// Keep zero at twelve o'clock even for asymmetric EQ limits.
+function dialPosition(input, value) {
+  if (+input.min === 0) return value / input.max;
+  return .5 + .5 * value / (value < 0 ? -input.min : input.max);
+}
+
+function paintDial(input) {
+  const scale = input.parentElement;
+  const neutral = dialPosition(input, 0) * 270;
+  const angle = dialPosition(input, input.valueAsNumber) * 270;
+  scale.style.setProperty('--angle', (angle - 135) + 'deg');
+  scale.style.setProperty('--neutral', neutral + 'deg');
+  scale.style.setProperty('--from', Math.min(angle, neutral) + 'deg');
+  scale.style.setProperty('--to', Math.max(angle, neutral) + 'deg');
+}
+
+const artwork = $('.now-art');
+const defaultArt = artwork.firstElementChild;
 function renderMix() {
   const atmosphere = mode === 'original' ? 'original' : preset;
-  $('#studio').dataset.atmosphere = atmosphere;
+  if ($('#studio').dataset.atmosphere !== atmosphere) {
+    $('#studio').dataset.atmosphere = atmosphere;
+    const sleeve = $(`[data-preset="${atmosphere}"] .cover`);
+    artwork.replaceChildren(sleeve ? sleeve.cloneNode(true) : defaultArt);
+  }
   for (const button of $$('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   for (const button of $$('[data-preset]')) button.setAttribute('aria-pressed', String(button.dataset.preset === atmosphere));
   $$('[data-mix-name]').forEach(el => el.textContent = currentName());
   for (const name of ['pitch', 'reverb', 'bass', 'treble']) {
-    $$(`[data-effect="${name}"]`).forEach(input => input.value = mix[name]);
     const value = name === 'reverb' ? Math.round(mix[name] * 100) + '%' : `${mix[name] > 0 ? '+' : ''}${mix[name].toFixed(1)} ${name === 'pitch' ? 'st' : 'dB'}`;
+    $$(`[data-effect="${name}"]`).forEach(input => {
+      input.value = mix[name];
+      input.setAttribute('aria-valuetext', value);
+      if (input.closest('.dial')) paintDial(input);
+      else paintRange(input);
+    });
     $$(`[data-effect-value="${name}"]`).forEach(output => output.textContent = value);
   }
   renderMixNote();
@@ -173,21 +204,24 @@ function updateTime() {
   const duration = loadedTrack === track && audio.readyState >= 1 && Number.isFinite(audio.duration) ? audio.duration : tracks[track].duration;
   const time = loadedTrack === track ? audio.currentTime : 0;
   $('#seek').max = duration; $('#seek').value = time; $('#seek').setAttribute('aria-valuetext', formatTime(time));
+  paintRange($('#seek'));
   $$('[data-elapsed]').forEach(el => el.textContent = formatTime(time));
   $$('[data-duration]').forEach(el => el.textContent = formatTime(duration));
 }
 function renderVolume() {
   $('#volume').value = volume; $('#volume-value').textContent = Math.round(volume * 100) + '%';
+  paintRange($('#volume'));
   $$('[data-mute]').forEach(button => {
     button.setAttribute('aria-pressed', String(muted));
     button.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
-    button.textContent = muted ? 'Muted' : 'Sound on';
+    if (!button.querySelector('svg')) button.textContent = muted ? 'Muted' : 'Sound on';
   });
   if (engine) ramp(engine.master.gain, muted ? 0 : volume);
 }
 let studioVisible = false, heroVisible = false;
 function updateMini() {
-  const visible = started && !studioVisible && !heroVisible;
+  // Keep pause and resume in the same place once the compact player appears.
+  const visible = (!audio.paused || !$('#mini-player').hidden) && !studioVisible && !heroVisible;
   $('#mini-player').hidden = !visible;
   document.body.classList.toggle('has-mini', visible);
 }
@@ -206,9 +240,7 @@ const meters = $$('[data-meter]').map(meter => Array.from({ length: 22 }, () => 
 let frame = 0, lastFrame = 0, energy = 0, redrawAll = true;
 const spectrum = new Uint8Array(1024), waveform = new Uint8Array(2048);
 const smooth = new Float32Array(96);
-let ringColor = [255, 180, 94];
-function colorComponents(hex) { return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); }
-function drawRings(canvas, compact = false) {
+function drawRings(canvas) {
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const dpr = Math.min(devicePixelRatio, 1.8);
@@ -217,9 +249,8 @@ function drawRings(canvas, compact = false) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, width, height);
   const cx = width / 2, cy = height / 2, size = Math.min(width, height);
-  const base = size * (compact ? .30 : .09), spacing = size * (compact ? .012 : .018);
-  const rings = compact ? 11 : 19;
-  const color = compact ? '255,180,94' : ringColor.map(Math.round).join(',');
+  const base = size * .30, spacing = size * .012;
+  const rings = 11;
   const movement = reducedMotion.matches ? 0 : 1;
   for (let line = 0; line < rings; line++) {
     ctx.beginPath();
@@ -230,24 +261,22 @@ function drawRings(canvas, compact = false) {
       const bin = (1 - Math.abs(1 - i / 96)) * (smooth.length - 1);
       const lower = Math.floor(bin), upper = Math.min(lower + 1, smooth.length - 1);
       const level = smooth[lower] + (smooth[upper] - smooth[lower]) * (bin - lower);
-      const actual = level * size * (compact ? .038 : .043) * movement;
+      const actual = level * size * .038 * movement;
       const wave = Math.sin(angle * 6 + line * .45) * (size * .006 + actual * .45);
       const r = radius + (actual + wave) * (line / rings) + energy * size * .014 * movement;
       const x = cx + Math.cos(angle) * r, y = cy + Math.sin(angle) * r;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    const alpha = (line % 4 === 0 ? .65 : .25) * (compact ? .60 : 1) + energy * .18;
-    ctx.strokeStyle = `rgba(${color},${Math.min(.95, alpha)})`; ctx.lineWidth = (line % 4 === 0 ? 1.25 : .75) * dpr;
-    if (!compact && line % 4 === 0 && !reducedMotion.matches) { ctx.shadowColor = `rgba(${color},.48)`; ctx.shadowBlur = 12 * dpr; } else ctx.shadowBlur = 0;
+    const alpha = (line % 4 === 0 ? .65 : .25) * .60 + energy * .18 * movement;
+    ctx.strokeStyle = `rgba(255,180,94,${Math.min(.95, alpha)})`; ctx.lineWidth = (line % 4 === 0 ? 1.25 : .75) * dpr;
     ctx.stroke();
   }
 }
 function draw(timestamp) {
   frame = 0;
   if (document.hidden) return;
-  const playing = !audio.paused && Boolean(engine);
-  const target = colorComponents(colors[mode === 'original' ? 'original' : preset]);
+  const playing = !audio.paused && Boolean(engine) && !reducedMotion.matches;
   if (playing) { engine.analyser.getByteFrequencyData(spectrum); engine.analyser.getByteTimeDomainData(waveform); }
   let amplitude = 0;
   if (playing) { for (const value of waveform) amplitude += ((value - 128) / 128) ** 2; amplitude = Math.min(1, Math.sqrt(amplitude / waveform.length) * 3); }
@@ -257,15 +286,23 @@ function draw(timestamp) {
     const value = playing ? spectrum[index] / 255 : 0;
     smooth[i] += (value - smooth[i]) * .2;
   }
-  for (let i = 0; i < 3; i++) ringColor[i] += (target[i] - ringColor[i]) * .12;
   if (timestamp - lastFrame >= 32 || !lastFrame) {
     lastFrame = timestamp;
-    if (heroVisible || redrawAll) { drawRings($('#hero-wave'), true); $('#hero-art').style.setProperty('--energy', energy.toFixed(3)); }
-    if (studioVisible || redrawAll) drawRings($('#visualizer'));
+    const level = reducedMotion.matches ? '0' : energy.toFixed(3);
+    if (heroVisible || redrawAll) {
+      drawRings($('#hero-wave'));
+      $('#hero-art').style.setProperty('--energy', level);
+    }
+    if (studioVisible || redrawAll) artwork.style.setProperty('--energy', level);
     redrawAll = false;
-    for (const bars of meters) if (bars[0].parentElement.getClientRects().length) bars.forEach((bar, i) => { bar.style.transform = `scaleY(${(.13 + .87 * smooth[i * 4]).toFixed(3)})`; });
+    for (const bars of meters) {
+      if (!bars[0].parentElement.getClientRects().length) continue;
+      bars.forEach((bar, i) => {
+        bar.style.transform = `scaleY(${(.13 + .87 * smooth[i * 4]).toFixed(3)})`;
+      });
+    }
   }
-  const changing = energy > .003 || smooth.some(value => value > .01) || ringColor.some((value, i) => Math.abs(value - target[i]) > .6);
+  const changing = energy > .003 || smooth.some(value => value > .01);
   if ((playing || changing) && (heroVisible || studioVisible || !$('#mini-player').hidden)) requestDraw();
 }
 function requestDraw() { if (!frame && !document.hidden) frame = requestAnimationFrame(draw); }
@@ -273,9 +310,92 @@ function requestDraw() { if (!frame && !document.hidden) frame = requestAnimatio
 $$('[data-play]').forEach(button => button.addEventListener('click', togglePlay));
 $$('[data-preset]').forEach(button => button.addEventListener('click', () => {
   choosePreset(button.dataset.preset);
-  if (button.classList.contains('sleeve') && audio.paused) void playDemo();
 }));
 $$('[data-mode]').forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; applyMix(); renderMix(); }));
+// The underlying range owns focus, keyboard steps, Home/End and assistive input.
+for (const input of $$('.dial input')) {
+  const setValue = value => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  function setPosition(position) {
+    const signed = position * 2 - 1;
+    setValue(+input.min === 0 ? position * input.max : signed * (signed < 0 ? -input.min : input.max));
+  }
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const angle = (x, y) => Math.atan2(x, -y) * 180 / Math.PI;
+  // Capture on the dial face. Native touch handling on a range would
+  // otherwise also set the value from the finger's horizontal position.
+  const face = input.parentElement;
+  let drag, previousTap;
+  face.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0 || matchMedia('(forced-colors: active)').matches) return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    face.setPointerCapture(event.pointerId);
+    const rect = input.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const x = event.clientX - cx, y = event.clientY - cy;
+    const degrees = angle(x, y);
+    // Choose the gesture once, so crossing the center never changes the controls.
+    const rim = Math.hypot(x, y) >= rect.width * .27 && Math.abs(degrees) <= 145;
+    const position = rim && !event.shiftKey ? clamp((degrees + 135) / 270) : dialPosition(input, input.valueAsNumber);
+    if (rim && !event.shiftKey) setPosition(position);
+    drag = {
+      id: event.pointerId, cx, cy, radius: rect.width / 2, x, y,
+      mode: rim ? 'turn' : null, moved: false, degrees,
+      position,
+    };
+  });
+
+  function moveDial(event) {
+    if (drag?.id !== event.pointerId) return;
+    const x = event.clientX - drag.cx, y = event.clientY - drag.cy;
+    const dx = x - drag.x, dy = y - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    const fine = event.shiftKey ? .25 : 1;
+    drag.mode ??= Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
+    if (drag.mode === 'turn') {
+      // Angles wrap at the bottom. Keep a continuous angle across that gap
+      // so an overshoot holds the endpoint instead of jumping to the other end.
+      if (Math.hypot(x, y) < drag.radius * .3) {
+        drag.degrees = null;
+        return;
+      }
+      const degrees = angle(x, y);
+      if (drag.degrees !== null) {
+        const delta = (degrees - drag.degrees + 540) % 360 - 180;
+        drag.position += delta * fine / 270;
+      }
+      drag.degrees = degrees;
+    } else {
+      const distance = drag.mode === 'horizontal' ? dx : -dy;
+      drag.position = clamp(drag.position + distance * fine / 160);
+    }
+    drag.moved = true;
+    drag.x = x;
+    drag.y = y;
+    setPosition(clamp(drag.position));
+  }
+  face.addEventListener('pointermove', moveDial);
+  face.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    moveDial(event);
+    const last = previousTap;
+    previousTap = null;
+    if (!drag.moved) {
+      if (last && event.timeStamp - last.time < 350 && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 8) {
+        setValue(0);
+      } else {
+        previousTap = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+      }
+    }
+    drag = null;
+  });
+  face.addEventListener('lostpointercapture', event => {
+    if (drag?.id === event.pointerId) drag = null;
+  });
+}
 $$('.effect-range').forEach(input => input.addEventListener('input', () => {
   mix[input.dataset.effect] = Number(input.value); mode = 'live'; preset = 'custom'; applyMix(); renderMix();
 }));
@@ -303,15 +423,26 @@ audio.addEventListener('error', () => {
   updatePlayback();
   showError('The demo could not play. Try selecting another track.');
 });
-const productImages = { listen: 'Listen panel with real pitch, reverb and Original / Live mix controls', shape: 'interactive equalizer with the Bass Boost curve', presets: 'Presets panel with built-in and saved presets' };
+const productImages = {
+  listen: ['panel-listen.png', 'Listen panel with pitch, reverb and Original or Live Mix controls'],
+  shape: ['panel-equalizer.png', 'expanded six-band equalizer with the Bass Boost curve'],
+  presets: ['panel-presets.png', 'Presets panel with built-in and saved presets'],
+};
+const preview = $('#product-image');
 $$('[data-product]').forEach(button => button.addEventListener('click', () => {
+  const view = button.dataset.product;
+  if (button.getAttribute('aria-pressed') === 'true') return;
   $$('[data-product]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-  $('#product-image').src = button.dataset.product + '.png'; $('#product-image').alt = 'Actual musicmonkey ' + productImages[button.dataset.product];
+  const [src, description] = productImages[view];
+  $('.product-preview').dataset.view = view;
+  preview.src = src;
+  preview.alt = 'Actual musicmonkey ' + description;
+  if (!reducedMotion.matches) preview.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220 });
 }));
 const resize = () => { redrawAll = true; lastFrame = 0; requestDraw(); };
 new ResizeObserver(resize).observe($('#hero-art'));
 new ResizeObserver(resize).observe($('#studio'));
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else requestDraw(); });
-reducedMotion.addEventListener('change', requestDraw);
+reducedMotion.addEventListener('change', resize);
 renderTrack(); renderMix(); renderVolume(); updateTime();
